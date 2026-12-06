@@ -8,7 +8,8 @@ exactly what the live app would send. The front end reads them in "static mode" 
     creature-lab app --export-static demo/ --robot unitree_g1 --robot unitree_h1
 
 Only robots with saved check-ups are exported, and a robot whose files are non-commercial
-(Microduck's meshes are CC BY-NC-SA) only with ``include_non_commercial=True``.
+(Microduck's meshes are CC BY-NC-SA) only with ``include_non_commercial=True``. The license
+texts of the exported robots' files go with them, in ``LICENSES.txt`` (linked from the page).
 """
 
 from __future__ import annotations
@@ -163,6 +164,7 @@ def _export(
             run_id = run["id"]
             detail = json.loads(fetch(f"/api/runs/{run_id}"))
             detail["whatIfs"] = []  # a recorded demo cannot run a new "what if"
+            detail.pop("shoveRange", None)  # nor your own shove
             _write(data / "runs" / run_id / "detail.json", json.dumps(detail))
             _write(data / "runs" / run_id / "poses.bin", fetch(f"/api/runs/{run_id}/poses"))
             _write(data / "runs" / run_id / "overlay.bin", fetch(f"/api/runs/{run_id}/overlay"))
@@ -179,6 +181,7 @@ def _export(
         if robot.get("checkup"):
             robot["checkup"]["folder"] = ""
     _write(data / "robots.json", json.dumps({"robots": chosen, "missingPackages": []}))
+    _write(out / "LICENSES.txt", _licenses(chosen))
 
     say("the app")
     _copy_app(out)
@@ -189,6 +192,44 @@ def _export(
         "files": len(files),
         "bytes": sum(p.stat().st_size for p in files),
     }
+
+
+#: License texts of built-in robots whose files have no ``LICENSE.txt`` beside them.
+_BUILT_IN_LICENSES = {"unitree_g1": "UNITREE_RL_GYM_LICENSE.txt"}
+
+
+def _license_text(key: str) -> str | None:
+    """The license text of a robot's files: beside them, in its packaged data, or built in."""
+    from creature_lab.robots.fetch import robot_dir
+
+    data = Path(__file__).resolve().parents[1] / "robots" / "data"
+    candidates = [data / "packs" / key / "LICENSE.txt"]
+    try:
+        candidates.insert(0, robot_dir(key) / "LICENSE.txt")
+    except KeyError:
+        pass
+    if key in _BUILT_IN_LICENSES:
+        candidates.append(data / _BUILT_IN_LICENSES[key])
+    found = next((path for path in candidates if path.is_file()), None)
+    return found.read_text(encoding="utf-8") if found is not None else None
+
+
+def _licenses(robots: list[dict]) -> str:
+    """One file with the credit, notice and license text of every exported robot's files."""
+    title = "Licenses of the robot models, meshes and policies in this demo"
+    parts = [
+        f"{title}\n{'=' * len(title)}\n\n"
+        "The page itself is Creature Lab (Apache-2.0, github.com/oney-erge/Creature-Lab). The\n"
+        "robots' files it shows belong to their makers, under these licenses.\n"
+    ]
+    for robot in robots:
+        header = f"{robot['title']} ({robot['key']})"
+        parts.append(f"\n\n{header}\n{'-' * len(header)}\n\n")
+        parts.append(f"{robot.get('credit') or ''}\n\n{robot.get('licenseNotice') or ''}\n")
+        text = _license_text(robot["key"])
+        if text is not None:  # else the notice above is all the robot provides
+            parts.append(f"\n{text.strip()}\n")
+    return "".join(parts)
 
 
 def _picture(local: _Local, path: str, target: Path) -> None:

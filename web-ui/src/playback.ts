@@ -111,7 +111,8 @@ export class Playback {
 
   /** Advance by `dtSeconds` of wall-clock time. Loops back after holding the last frame. */
   tick(dtSeconds: number): void {
-    if (!this.state.playing || this.state.duration <= 0) return;
+    // A frame's timestamp can come before the moment the loop started: never run backwards.
+    if (!this.state.playing || this.state.duration <= 0 || !(dtSeconds > 0)) return;
     const rate = rateAt(this.state.time, this.events, this.state.auto, this.state.speed);
     let time = this.state.time + dtSeconds * rate;
     if (time >= this.state.duration + HOLD_S) time = this.loopFrom;

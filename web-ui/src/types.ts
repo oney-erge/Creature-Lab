@@ -127,6 +127,64 @@ export interface RunCard {
 export interface WhatIfOption {
   key: string;
   label: string;
+  /** A sandbox plug-in: its kind, its settings (they can be changed) and what it does. */
+  kind?: "disturbance" | "technique";
+  params?: Record<string, PluginValue>;
+  summary?: string;
+}
+
+export type PluginValue = number | string | boolean;
+
+/** What "your own shove" allows on a run, and where its controls start. */
+export interface ShoveRange {
+  maxN: number;
+  defaultN: number;
+  maxAtS: number;
+  defaultAtS: number;
+  side: "left" | "right";
+}
+
+export interface OwnShove {
+  push_n: number;
+  push_side: "left" | "right";
+  push_at_s: number;
+}
+
+export interface PluginInfo {
+  kind: "disturbance" | "technique" | "fall_rule";
+  name: string;
+  label: string;
+  summary: string;
+  params: Record<string, PluginValue>;
+  source: string;
+  menu: boolean;
+}
+
+export interface PluginsResponse {
+  plugins: PluginInfo[];
+  failed: { file: string; error: string }[];
+  folders: string[];
+}
+
+/** A check-up run with sandbox plug-ins, compared with the plain one. */
+export interface SandboxCheckup {
+  folder: string;
+  policy: string;
+  policyTitle: string;
+  with: string;
+  neverFallsUpTo: number | null;
+  comparison: {
+    summary: string;
+    better: string[];
+    worse: string[];
+    neverFallsUpToBefore: number | null;
+  } | null;
+}
+
+export interface ShareCard {
+  claim: string;
+  markdown: string;
+  svg: string;
 }
 
 /** Stairs, a ramp, rough ground or stepping stones under a run (``null`` for a flat floor). */
@@ -169,6 +227,8 @@ export interface RunDetail extends RunCard {
   credit: string;
   /** One-click changes offered for this run (none for a "what if" run). */
   whatIfs: WhatIfOption[];
+  /** Limits for "your own shove" (none for a what-if run). */
+  shoveRange?: ShoveRange | null;
   /** The ground the robot walked on, when it was not a flat floor. */
   terrain?: TerrainDescription | null;
 }
@@ -204,6 +264,8 @@ export interface Job {
   outcome_unknown: boolean;
   cancel_signal_failed: boolean;
   cancel_signal_sent: boolean;
+  /** A check-up with sandbox plug-ins: its --technique/--disturb arguments. */
+  sandbox?: string[];
 }
 
 export interface BuilderInfo {
@@ -218,6 +280,8 @@ export interface CreatureParam {
   step: number;
   initial: number;
   integer: boolean;
+  /** Shown beside the value: m, kg, rad, Hz (none for counts and percentages). */
+  unit?: string;
 }
 
 export interface CreaturePresetInfo {

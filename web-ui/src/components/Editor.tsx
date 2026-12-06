@@ -30,7 +30,10 @@ function Slider({ param, value, onChange }: { param: CreatureParam; value: numbe
     <label className="slider">
       <span className="slider-head">
         <span>{param.label}</span>
-        <output className="mono">{value.toFixed(digits(param.step))}</output>
+        <output className="mono">
+          {value.toFixed(digits(param.step))}
+          {param.unit ? ` ${param.unit}` : ""}
+        </output>
       </span>
       <input
         type="range"

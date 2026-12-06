@@ -17,6 +17,22 @@ from creature_lab.schema import CreatureSpec, TaskSpec
 ParamKind = Literal["float", "int"]
 
 
+#: Units shown beside the sliders: lengths in metres, masses in kilograms, the motors' swing in
+#: radians (target = offset + amplitude x sin(2 pi f t)) and their beat in hertz.
+UNITS = {
+    "body_length": "m",
+    "body_width": "m",
+    "leg_length": "m",
+    "height": "m",
+    "radius": "m",
+    "segment_length": "m",
+    "mass": "kg",
+    "segment_mass": "kg",
+    "amplitude": "rad",
+    "frequency": "Hz",
+}
+
+
 @dataclass(frozen=True)
 class ParamSpec:
     key: str

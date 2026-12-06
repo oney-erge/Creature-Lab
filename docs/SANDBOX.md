@@ -123,7 +123,10 @@ the analysis. Fall rules never change whether a run fell.
   ```
 
 - **The browser app**: plug-ins declared with `menu=True` (the default for disturbances and
-  techniques) appear under **What if**, each added on top of what the run already had.
+  techniques) appear under **What if**, each added on top of what the run already had; the ⚙
+  button beside one changes its settings. **Prove a fix**, at the end of the panel, runs the whole
+  check-up with a technique and says which tests got better or worse than the plain one, and
+  *Reload plug-ins* picks up a file you have just saved. See [the browser app](WEB_APP.md).
 - **Python and notebooks**: `from creature_lab.sandbox import run_test, run_checkup, compare`;
   a plug-in defined in a notebook cell is usable straight away. See the
   [Colab notebook](../examples/sandbox.ipynb).

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { STATIC, api } from "./api";
 import { Editor } from "./components/Editor";
-import { Inspector } from "./components/Inspector";
+import { Inspector, type WhatIfExtra } from "./components/Inspector";
 import { AddRobotDialog } from "./components/AddRobotDialog";
 import { LicenseDialog } from "./components/LicenseDialog";
 import { Library } from "./components/Library";
@@ -17,7 +17,7 @@ function placeFromHash(hash: string) {
   const place = parseHash(hash);
   return STATIC && place.view === "build" ? { ...place, view: "robots" as const } : place;
 }
-import type { Job, RobotInfo, RunCard, RunDetail } from "./types";
+import type { Job, PluginsResponse, RobotInfo, RunCard, RunDetail, SandboxCheckup } from "./types";
 
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -211,6 +211,9 @@ export default function App() {
   const [buildNote, setBuildNote] = useState<string | null>(null);
   // The change being run for a "what if", and the run to open side by side once it has loaded.
   const [asking, setAsking] = useState<string | null>(null);
+  // The sandbox: loaded plug-ins, and check-ups run with a technique (compared with the plain one).
+  const [plugins, setPlugins] = useState<PluginsResponse | null>(null);
+  const [sandboxResults, setSandboxResults] = useState<SandboxCheckup[]>([]);
   const wantCompare = useRef<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -470,13 +473,49 @@ export default function App() {
     } catch (e) { setBanner(errorText(e)); }
   };
 
+  useEffect(() => {
+    if (STATIC) return;
+    api.plugins().then(setPlugins).catch(() => setPlugins(null));
+  }, []);
+
+  useEffect(() => {
+    if (STATIC || !robotKey) {
+      setSandboxResults([]);
+      return;
+    }
+    let cancelled = false;
+    api
+      .sandboxCheckups(robotKey)
+      .then((found) => !cancelled && setSandboxResults(found))
+      .catch(() => !cancelled && setSandboxResults([]));
+    return () => {
+      cancelled = true;
+    };
+  }, [robotKey]);
+
+  const reloadPlugins = () =>
+    void api
+      .reloadPlugins()
+      .then(setPlugins)
+      .catch((e) => setBanner(errorText(e)));
+
+  // "Prove a fix": the whole check-up again with a technique; the plain one stays the main view.
+  const checkupWith = (technique: string) => {
+    if (!robotKey) return;
+    const key = robotKey;
+    void track(
+      () => api.startCheckup(key, [{ name: technique }]),
+      async () => setSandboxResults(await api.sandboxCheckups(key)),
+    );
+  };
+
   // "What if…": run the same test with one thing changed, then show it next to the original.
-  const askWhatIf = async (key: string) => {
+  const askWhatIf = async (key: string, extra?: WhatIfExtra) => {
     if (!detail || !robotKey) return;
     setAsking(key);
     setBanner(null);
     try {
-      const made = await api.whatIf(detail.id, key);
+      const made = await api.whatIf(detail.id, key, extra ?? {});
       setRuns(await api.runs(robotKey));
       userNav.current = true;
       wantCompare.current = made.id;
@@ -621,9 +660,14 @@ export default function App() {
             A recorded demo: every shove here was run on a laptop and saved. To shove a robot yourself,
             run <code>uvx --from "creature-lab[app]" creature-lab</code>.
           </span>
-          <a href="https://github.com/oney-erge/Creature-Lab" target="_blank" rel="noopener noreferrer">
-            Creature Lab on GitHub
-          </a>
+          <span className="static-links">
+            <a href="https://github.com/oney-erge/Creature-Lab" target="_blank" rel="noopener noreferrer">
+              Creature Lab on GitHub
+            </a>
+            <a href="./LICENSES.txt" target="_blank" rel="noopener">
+              Robot licenses
+            </a>
+          </span>
         </div>
       )}
 
@@ -746,8 +790,19 @@ export default function App() {
             onTwin={setTwinPick}
             compare={pairShown}
             onCompare={setCompareOn}
-            onWhatIf={(key) => void askWhatIf(key)}
+            onWhatIf={(key, extra) => void askWhatIf(key, extra)}
             asking={asking}
+            sandbox={
+              STATIC
+                ? undefined
+                : {
+                    plugins,
+                    results: sandboxResults,
+                    busy: !!job && (job.state === "running" || job.state === "cancelling"),
+                    onCheckupWith: checkupWith,
+                    onReload: reloadPlugins,
+                  }
+            }
           />
         )}
       </div>

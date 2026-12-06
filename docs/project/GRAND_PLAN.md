@@ -494,6 +494,14 @@ breeze, write a five-line balance reflex that keeps it up at 40 N where the plai
 20 N, prove it with the full check-up ("never falls" 9.4 N to 19 N, 2 tests better, none worse),
 write a fall rule, and optionally the G1 after its license. No download is needed until then.
 
+#### 6.3a The sandbox in the app ✅ (this change, from a user test)
+
+What a user test of the app asked for, in the app rather than the command line: *your own shove*
+(strength, side and moment, checked against twice the check-up's strongest), the ⚙ settings of
+every plug-in in the What if menu, **Prove a fix** (the whole check-up with a technique, compared
+test by test with the plain one, which stays the main view) and **Share this result** (the
+robustness card as SVG plus a README line). The designer's sliders show their units.
+
 #### 6.4 Recipes: shareable experiments (next)
 
 A recipe file (TOML) names a set of tests with their plug-ins and settings, e.g. "warehouse

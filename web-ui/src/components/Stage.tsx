@@ -79,7 +79,7 @@ export function Stage({ source, run, playback, follower = false, label }: Props)
     let last = performance.now();
     let frame = 0;
     const loop = (now: number) => {
-      if (!follower) playback.tick(Math.min((now - last) / 1000, 0.1));
+      if (!follower) playback.tick(Math.min(Math.max((now - last) / 1000, 0), 0.1));
       last = now;
       v.setTime(playback.getSnapshot().time);
       frame = requestAnimationFrame(loop);

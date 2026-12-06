@@ -22,6 +22,15 @@
   nothing to install.
 - **A shove timed after the end of a run** no longer breaks the explanation (it never happened, and
   the verdict no longer mentions it). A What if run is now validated as a whole scenario.
+- **The sandbox in the app.** Under **What if**: *Your own shove* (how hard, which way, when;
+  up to twice the check-up's strongest) and the loaded plug-ins, each with a ⚙ button to change
+  its settings before it runs. **Prove a fix** runs the whole check-up with a technique and says
+  which tests got better or worse than the plain check-up, which stays the main view; it also
+  lists the loaded plug-ins and reloads them after you save a file. **Share this result** opens
+  the robustness card as an SVG and copies a sentence and a README line.
+- The designer's sliders show their units (m, kg, rad, Hz).
+- The timeline no longer starts a moment before 0 s (a frame's timestamp could come before the
+  clock started, and the browser logged a negative width).
 - Roadmap: Phase 6 (sandbox, assistants and reach) in docs/project/GRAND_PLAN.md.
 
 Found by a user test of the app (G1, 29-joint G1 and H1 check-ups, the designer, side by side,

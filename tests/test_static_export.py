@@ -87,6 +87,12 @@ def test_the_export_holds_the_page_and_every_file_it_will_ask_for(results, tmp_p
     for run in runs:
         folder = out / "data" / "runs" / run["id"]
         assert {p.name for p in folder.iterdir()} >= {"detail.json", "poses.bin", "overlay.bin"}
+        detail = _json(folder / "detail.json")
+        assert detail["whatIfs"] == [] and "shoveRange" not in detail  # nothing to run here
+
+    licenses = (out / "LICENSES.txt").read_text(encoding="utf-8")
+    assert "Unitree G1 (unitree_g1)" in licenses and "BSD 3-Clause License" in licenses
+    assert "Redistributions in binary form must reproduce" in licenses
 
 
 def _assets(page: str) -> list[str]:

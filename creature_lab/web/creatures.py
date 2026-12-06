@@ -317,6 +317,7 @@ def preset_catalog() -> dict:
                         "step": p.step,
                         "initial": p.initial,
                         "integer": p.kind == "int",
+                        "unit": presets.UNITS.get(p.key, ""),
                     }
                     for p in preset.params
                 ],

@@ -149,6 +149,16 @@ describe("playback timing", () => {
     expect(clock.getSnapshot().time).toBe(0);
   });
 
+  it("never runs backwards, even when a frame's timestamp is early", () => {
+    const clock = new Playback();
+    clock.load(10, events);
+    clock.play();
+    clock.tick(-0.2);
+    expect(clock.getSnapshot().time).toBe(0);
+    clock.tick(Number.NaN);
+    expect(clock.getSnapshot().time).toBe(0);
+  });
+
   it("does not advance while paused, and pressing play at the end starts over", () => {
     const clock = new Playback();
     clock.load(10, events, 2);
