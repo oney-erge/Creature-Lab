@@ -550,9 +550,21 @@ code {
   background: var(--red);
   color: #2a0706;
 }
-.hud.bl {
+.hud-stack {
+  position: absolute;
   left: 14px;
   bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  max-width: calc(100% - 210px);
+  pointer-events: none;
+}
+.hud-stack > .hud {
+  position: static;
+}
+.hud.bl {
   font-size: 11px;
   color: #c3cde0;
   background: rgba(10, 15, 26, 0.7);
@@ -651,6 +663,14 @@ code {
   width: 100%;
   height: 10px;
   accent-color: var(--accent);
+}
+.hero-progress button {
+  align-self: flex-start;
+}
+.filters .count {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.7;
+  font-weight: 600;
 }
 @media (max-width: 720px) {
   .hero {
@@ -1066,8 +1086,15 @@ code {
   .hud.tl span:not(.hud-robot) {
     display: none;
   }
+  .hud-stack {
+    max-width: calc(100% - 204px); /* clear of the view toolbar */
+  }
+  /* The marker legend would cover the robot on a phone; the timeline keeps its own legend.
+     (More specific than the base .key3d rule, which comes later in this file.) */
+  .hud-stack .key3d {
+    display: none;
+  }
   .hud.bl {
-    max-width: calc(100% - 170px);
     font-size: 10px;
     line-height: 1.25;
   }
@@ -1103,8 +1130,6 @@ code {
 
 /* ---- 3D marker legend ---- */
 .key3d {
-  left: 14px;
-  bottom: 44px;
   list-style: none;
   margin: 0;
   display: flex;
@@ -1150,11 +1175,6 @@ code {
   top: -6px;
   border: 5px solid transparent;
   border-left: 7px solid var(--accent);
-}
-@media (max-width: 560px) {
-  .key3d {
-    bottom: 56px;
-  }
 }
 
 /* ---- timeline axis ---- */
@@ -1267,11 +1287,10 @@ code {
 .stage.follower .key3d {
   display: none;
 }
-.pair .hud.bl {
+.pair .hud-stack {
   max-width: calc(100% - 28px);
 }
 .pair .key3d {
-  bottom: 40px;
   font-size: 11px;
   gap: 3px;
   padding: 6px 9px;
@@ -1453,7 +1472,10 @@ code {
 }
 .pack-facts dt {
   color: var(--muted);
-  text-transform: capitalize;
+}
+/* Sentence case ("Trial walk (stand)"): capitalize would uppercase every word. */
+.pack-facts dt::first-letter {
+  text-transform: uppercase;
 }
 .pack-facts dd {
   margin: 0;

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -118,6 +119,15 @@ def _kind(name: str) -> str:
         if name.startswith(word):
             return word
     return "other"
+
+
+def _natural(name: str) -> tuple:
+    """Sort key that reads numbers as numbers: 4 cm before 16 cm, 50 N before 300 N, a 0.15x grip
+    before 0.3x (as text, "16" < "4" and "300N" < "50N")."""
+    return tuple(
+        (0, float(part), "") if part[0].isdigit() else (1, 0.0, part)
+        for part in re.findall(r"\d+(?:\.\d+)?|\D+", name)
+    )
 
 
 def _pair_key(entry: RunEntry) -> tuple:
@@ -235,7 +245,11 @@ class Library:
         rank = {word: index for index, word in enumerate(_ORDER)}
         info = robot_info(robot)
         entries.sort(
-            key=lambda e: (rank.get(e.kind, len(rank)), info.policy(e.policy).gets_up, e.name)
+            key=lambda e: (
+                rank.get(e.kind, len(rank)),
+                info.policy(e.policy).gets_up,
+                _natural(e.name),
+            )
         )
         _not_stuck_when_standing_is_normal(entries)
         _link_pairs(entries)

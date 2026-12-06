@@ -148,8 +148,10 @@ export function Stage({ source, run, playback, follower = false, label }: Props)
         needFrame.current = false;
         // Start a moment before the shove, like the films, and play.
         if (!follower) {
-          const start = run.events.pushAt !== null ? Math.max(run.events.pushAt - 1.2, 0) : 0;
-          playback.load(run.duration, run.events, start);
+          // A designed creature starts where it has landed (it is placed in the air), not mid-drop.
+          const landed = run.startAt ?? 0;
+          const start = run.events.pushAt !== null ? Math.max(run.events.pushAt - 1.2, 0) : landed;
+          playback.load(run.duration, run.events, start, landed);
           // Someone who asked their system for less motion presses play themselves.
           if (prefersReducedMotion()) playback.pause();
           else playback.play();
@@ -209,27 +211,29 @@ export function Stage({ source, run, playback, follower = false, label }: Props)
         {run && (label ?? run.policyTitle) !== source.title && <span>{label ?? run.policyTitle}</span>}
       </div>
       {run && <div className={`hud tr badge-${tone}`}>{run.outcomeText}</div>}
-      {overlays && run && source.markers !== false && (
-        <ul className="hud key3d" aria-label="What the markers show">
-          <li>
-            <i className="key-area" /> Where the feet hold it up
-          </li>
-          <li>
-            <i className="key-dot" /> Where its weight would land
-          </li>
-          {run.events.pushAt !== null && (
-            <li>
-              <i className="key-arrow" /> The shove
-            </li>
-          )}
-        </ul>
-      )}
       {lite && (
         <div className="hud lite" role="status">
           Simplified view: this computer is drawing 3D without graphics acceleration.
         </div>
       )}
-      <div className="hud bl">Simulation · {source.credit}</div>
+      <div className="hud-stack">
+        {overlays && run && source.markers !== false && (
+          <ul className="hud key3d" aria-label="What the markers show">
+            <li>
+              <i className="key-area" /> Where the feet hold it up
+            </li>
+            <li>
+              <i className="key-dot" /> Where its weight would land
+            </li>
+            {run.events.pushAt !== null && (
+              <li>
+                <i className="key-arrow" /> The shove
+              </li>
+            )}
+          </ul>
+        )}
+        <div className="hud bl">Simulation · {source.credit}</div>
+      </div>
       <div className="hud br toolbar" role="toolbar" aria-label="View">
         <button type="button" aria-label="Frame the robot" title="Frame the robot" onClick={() => view.current?.frameCamera()}>
           <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">

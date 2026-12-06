@@ -29,6 +29,9 @@ interface Props {
 export function Timeline({ playback, run, other = null }: Props) {
   const state = useSyncExternalStore(playback.subscribe, playback.getSnapshot);
   const duration = run?.duration ?? 0;
+  // A finished replay holds its last frame for a moment past the end before looping; the clock
+  // and the playhead stay at the end meanwhile ("5.0 s / 5.0 s", not "5.7 s / 5.0 s").
+  const shown = duration > 0 ? Math.min(state.time, duration) : state.time;
   const x = (t: number) => (duration > 0 ? (W * t) / duration : 0);
   const events = run?.events;
   const slow = state.rate < 0.99;
@@ -55,7 +58,7 @@ export function Timeline({ playback, run, other = null }: Props) {
           )}
         </button>
         <span className="mono clock" data-testid="clock">
-          {formatTime(state.time)} / {formatTime(duration)}
+          {formatTime(shown)} / {formatTime(duration)}
         </span>
         <span className={`slow-pill${slow ? " on" : ""}`} aria-live="polite">
           {slow ? `${state.rate.toFixed(2).replace(/0$/, "")}× slow motion` : "Normal speed"}
@@ -116,8 +119,8 @@ export function Timeline({ playback, run, other = null }: Props) {
           {other && <polyline points={pathFor(other.tilt)} className="tilt b" />}
           {run && <polyline points={pathFor(run.tilt)} className="tilt" />}
           <rect x="0" y={H + 2} width={W} height="5" rx="2.5" className="rail" />
-          <rect x="0" y={H + 2} width={x(state.time)} height="5" rx="2.5" className="rail-fill" />
-          <line x1={x(state.time)} x2={x(state.time)} y1="0" y2={H} className="playhead" />
+          <rect x="0" y={H + 2} width={x(shown)} height="5" rx="2.5" className="rail-fill" />
+          <line x1={x(shown)} x2={x(shown)} y1="0" y2={H} className="playhead" />
         </svg>
         <input
           className="scrub"
@@ -128,7 +131,7 @@ export function Timeline({ playback, run, other = null }: Props) {
           value={Math.min(state.time, duration || 1)}
           disabled={!run}
           aria-label="Playback position"
-          aria-valuetext={formatTime(state.time)}
+          aria-valuetext={formatTime(shown)}
           onChange={(e) => playback.seek(Number(e.target.value))}
         />
       </div>

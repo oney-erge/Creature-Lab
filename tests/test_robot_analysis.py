@@ -59,6 +59,16 @@ def test_a_shove_that_moves_the_balance_point_outside_the_feet_is_blamed():
     assert any("outside" in item.value for item in result.evidence)
 
 
+def test_feet_sliding_while_a_shove_knocks_it_over_on_a_normal_floor_blame_the_shove():
+    result = analyze(synthetic_run(fall_at=4.6, push_n=3.0, pushed_outside=True, slide=0.1))
+    assert result.cause == "pushed"
+    assert "outside the feet" in result.cause_text and "slid (median 0.10 m/s)" in result.cause_text
+    on_ice = analyze(
+        synthetic_run(fall_at=4.6, push_n=3.0, pushed_outside=True, slide=0.1, grip=0.15)
+    )
+    assert on_ice.cause == "slipped"  # on a slippery floor the slide stays the cause
+
+
 def test_sliding_feet_without_a_shove_are_blamed_on_grip():
     run = synthetic_run(fall_at=4.5, slide=0.3, grip=0.15)
     result = analyze(run)

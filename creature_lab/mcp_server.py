@@ -204,9 +204,10 @@ class Tools:
         disturbances: list[Any] | None = None,
         techniques: list[Any] | None = None,
     ) -> dict:
-        """Run one walk with an optional sideways shove (newtons, side, start time), floor grip
-        (1 = normal), trunk load, command delay, terrain course key, a weak motor, and sandbox
-        plug-ins; returns the verdict, the cause and the evidence, and saves the run."""
+        """Run one walk with an optional sideways shove (push_n newtons; push_side "left" pushes
+        the robot toward its left; push_at_s start time), floor grip (1 = normal), trunk load,
+        command delay, terrain course key, a weak motor, and sandbox plug-ins; returns the
+        verdict, the cause and the evidence, and saves the run."""
         from creature_lab.sandbox import LicenseNotAccepted, run_test
 
         fields: dict[str, Any] = {

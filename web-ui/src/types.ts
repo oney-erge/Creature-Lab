@@ -157,6 +157,8 @@ export interface RunDetail extends RunCard {
   fps: number;
   frames: number;
   duration: number;
+  /** Where playback starts and loops back (a designed creature drops onto the floor first). */
+  startAt?: number;
   scenario: Record<string, unknown>;
   cause: string | null;
   causeText: string | null;

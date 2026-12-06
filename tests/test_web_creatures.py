@@ -41,6 +41,17 @@ def test_a_cylinder_has_its_length_along_z():
     assert _extent(part)[2] == pytest.approx(0.2, abs=1e-6)
 
 
+def test_a_creature_dropped_onto_the_floor_has_landed_when_its_lowest_part_bottoms_out():
+    fps = 60.0
+    frames = 120
+    poses = np.zeros((frames, 2, creatures.POSE_STRIDE))
+    drop = np.clip(1.0 - np.arange(frames) / 30.0, 0.05, None)  # on the floor after 0.475 s
+    poses[:, 0, 2] = drop + 0.2
+    poses[:, 1, 2] = drop  # the lowest part
+    assert creatures._landed_at(poses, fps) == pytest.approx(0.483, abs=1.0 / fps)  # 1 cm up
+    assert creatures._landed_at(poses[:1], fps) == 0.0
+
+
 def test_parameters_are_clamped_to_their_range_and_integers_rounded():
     values = clean_params("worm", {"segments": 99, "radius": -5, "amplitude": "nope", "junk": 1})
     assert values["segments"] == 12.0 and values["radius"] == 0.01
@@ -102,6 +113,8 @@ def test_a_preview_and_a_run_come_back_as_meshes_and_poses(client):
     parts = len(run["scene"]["geoms"])
     cid = run["scene"]["robot"]
     assert run["run"]["simulated"] is True and run["run"]["frames"] > 100
+    # It is placed in the air: the replay starts where it has landed, the preview at rest.
+    assert 0.05 < run["run"]["startAt"] < 1.5 and preview["run"]["startAt"] == 0.0
     assert run["run"]["verdict"] and run["run"]["fps"] == pytest.approx(60.0)
     poses = client.get(f"/api/creatures/{cid}/poses").content
     assert len(poses) == run["run"]["frames"] * parts * creatures.POSE_STRIDE * 4

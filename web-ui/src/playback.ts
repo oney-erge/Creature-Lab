@@ -59,6 +59,8 @@ export class Playback {
     rate: 1,
   };
   private events: RunEvents | null = null;
+  /** Where a loop or a restart begins: 0, or where a dropped creature has landed. */
+  private loopFrom = 0;
   private listeners = new Set<Listener>();
 
   subscribe = (listener: Listener): (() => void) => {
@@ -73,15 +75,16 @@ export class Playback {
     for (const listener of this.listeners) listener();
   }
 
-  load(duration: number, events: RunEvents, startAt = 0): void {
+  load(duration: number, events: RunEvents, startAt = 0, loopFrom = 0): void {
     this.events = events;
+    this.loopFrom = Math.min(Math.max(loopFrom, 0), duration);
     this.set({ duration, time: startAt, rate: rateAt(startAt, events, this.state.auto, this.state.speed) });
   }
 
   play(): void {
     // Pressing play at the very end starts over.
     const atEnd = this.state.time >= this.state.duration;
-    this.set({ playing: true, time: atEnd ? 0 : this.state.time });
+    this.set({ playing: true, time: atEnd ? this.loopFrom : this.state.time });
   }
 
   pause(): void {
@@ -111,7 +114,7 @@ export class Playback {
     if (!this.state.playing || this.state.duration <= 0) return;
     const rate = rateAt(this.state.time, this.events, this.state.auto, this.state.speed);
     let time = this.state.time + dtSeconds * rate;
-    if (time >= this.state.duration + HOLD_S) time = 0;
+    if (time >= this.state.duration + HOLD_S) time = this.loopFrom;
     this.set({ time, rate });
   }
 }
