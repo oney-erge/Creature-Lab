@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://oneyerge.com/media/creature-lab-tour.mp4"><img src="https://raw.githubusercontent.com/oney-erge/Creature-Lab/main/docs/assets/creature-lab-demo.gif" width="800" alt="The Creature Lab app: a Unitree G1 humanoid takes a 150 N shove mid-stride and falls in slow motion while the side panel explains why. One click on 'A gentler shove' runs it again, and the two runs play side by side: at 100 N it keeps walking." /></a>
+  <a href="https://oneyerge.com/media/creature-lab-tour.mp4"><img src="https://raw.githubusercontent.com/oney-erge/Creature-Lab/main/docs/assets/creature-lab-demo.webp" width="800" alt="The Creature Lab app: a Unitree G1 humanoid takes a 150 N shove mid-stride and falls in slow motion while the side panel explains why. One click on 'A gentler shove' runs it again, and the two runs play side by side: at 100 N it keeps walking." /></a>
 </p>
 
 <p align="center"><sub>The real app on saved runs: a 150 N shove, why it fell, and one click to try it gentler.
@@ -69,13 +69,13 @@ took 47 s from an empty cache.
 - **Build your own** quadruped, hexapod, worm or humanoid with sliders, and run it.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/oney-erge/Creature-Lab/main/docs/assets/g1-two-policies.gif" width="720" alt="The Creature Lab app showing the 29-joint Unitree G1 twice, side by side, taking the same 400 N sideways shove at the same moment. The small-shove policy falls at 4.6 s and stays down; the strong-shove policy keeps walking. The panel says the strong-shove policy stayed on its feet." />
+  <img src="https://raw.githubusercontent.com/oney-erge/Creature-Lab/main/docs/assets/g1-two-policies.webp" width="720" alt="The Creature Lab app showing the 29-joint Unitree G1 twice, side by side, taking the same 400 N sideways shove at the same moment. The small-shove policy falls at 4.6 s and stays down; the strong-shove policy keeps walking. The panel says the strong-shove policy stayed on its feet." />
 </p>
 
 <p align="center"><sub>Same 400 N shove, same moment, two policies trained the same way except for how hard they were shoved in training (simulation). Over eight shoves at 400 N the small-shove policy fell 5 times, the strong-shove policy once. Unitree G1 model: Unitree Robotics, BSD 3-Clause.</sub></p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/oney-erge/Creature-Lab/main/docs/assets/g1-terrain.gif" width="720" alt="The Creature Lab app showing the 29-joint Unitree G1 on stairs with 4 cm steps: a toe catches a step and it falls at 2.8 s, and the panel names the step it caught, with the force on the step's edge. Then the G1 on stepping stones 11 cm apart: a foot goes down into a gap and it falls." />
+  <img src="https://raw.githubusercontent.com/oney-erge/Creature-Lab/main/docs/assets/g1-terrain.webp" width="720" alt="The Creature Lab app showing the 29-joint Unitree G1 on stairs with 4 cm steps: a toe catches a step and it falls at 2.8 s, and the panel names the step it caught, with the force on the step's edge. Then the G1 on stepping stones 11 cm apart: a foot goes down into a gap and it falls." />
 </p>
 
 <p align="center"><sub>Uneven ground (simulation): stairs with 4 cm steps and stepping stones 11 cm apart. Neither of the G1's policies was trained on anything but a flat floor, and both fall on every stair height the check-up tries. Unitree G1 model: Unitree Robotics, BSD 3-Clause.</sub></p>
