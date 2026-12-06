@@ -11,6 +11,7 @@
   <a href="https://pypi.org/project/creature-lab/"><img src="https://img.shields.io/pypi/v/creature-lab" alt="PyPI version" /></a>
   <img src="https://img.shields.io/badge/python-3.11%2B-blue" alt="Python 3.11+" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache-2.0 license" /></a>
+  <a href="https://colab.research.google.com/github/oney-erge/Creature-Lab/blob/main/examples/sandbox.ipynb"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open the sandbox notebook in Colab" /></a>
 </p>
 
 <p align="center">
@@ -48,6 +49,9 @@ Either way it installs prebuilt packages only (no compiler, about 300 MB) and op
 whole check-up (40 shoves, then uneven ground, weak motors, late commands, slippery floors and loads)
 took 47 s from an empty cache.
 
+Nothing to install: [open the sandbox notebook in Colab](https://colab.research.google.com/github/oney-erge/Creature-Lab/blob/main/examples/sandbox.ipynb),
+shove a robot, write a five-line balance reflex and prove it with a check-up.
+
 ## What you can do
 
 - **Watch a shove in 3D**, slowed down at the shove and the fall. The app draws the floor area that
@@ -67,6 +71,12 @@ took 47 s from an empty cache.
   worse between two check-ups (`--fail-on-regression` for CI), and `robots card` writes an SVG
   robustness card for a README or model card.
 - **Build your own** quadruped, hexapod, worm or humanoid with sliders, and run it.
+- **Add your own tests and fixes**: a few lines of Python make a *disturbance* (a gust, Moon gravity,
+  random kicks), a *technique* wrapped around the policy (a filter, sensor noise, a balance reflex)
+  or a *fall rule* that adds evidence to every explanation. They work in the CLI, the full
+  check-up, the app's What if menu and notebooks ([sandbox guide](docs/SANDBOX.md)).
+- **Ask an assistant**: `creature-lab mcp` lets Claude, Cursor or VS Code shove robots, try
+  plug-ins and compare check-ups in conversation ([MCP guide](docs/MCP.md)).
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/oney-erge/Creature-Lab/main/docs/assets/g1-two-policies.webp" width="720" alt="The Creature Lab app showing the 29-joint Unitree G1 twice, side by side, taking the same 400 N sideways shove at the same moment. The small-shove policy falls at 4.6 s and stays down; the strong-shove policy keeps walking. The panel says the strong-shove policy stayed on its feet." />
@@ -86,6 +96,9 @@ took 47 s from an empty cache.
 uv sync --inexact --extra robots
 uv run creature-lab robots checkup unitree-g1     # or: microduck
 uv run creature-lab robots compare BEFORE_DIR AFTER_DIR --fail-on-regression
+uv run creature-lab robots try unitree-g1-29dof --push 400 --disturb moon   # one test, explained
+uv run creature-lab robots checkup unitree-g1-29dof --technique smooth_actions:keep=0.6
+uv run creature-lab robots plugins new mine/my_plugins.py                    # write your own
 ```
 
 A check-up writes an HTML report; add `--film` for a 1080p film. See
@@ -110,6 +123,9 @@ still fall on a real floor.
 |---|---|
 | [Browser app](docs/WEB_APP.md) | Robots, replays, "what if" and check-ups in the app |
 | [Robot check-up](docs/ROBOT_CHECKUP.md) | The tests, how falls are explained, licenses |
+| [Sandbox](docs/SANDBOX.md) | Your own disturbances, techniques and fall rules |
+| [MCP](docs/MCP.md) | Creature Lab as tools for AI assistants |
+| [Colab notebook](examples/sandbox.ipynb) | Shove, write a reflex, prove it, with no install |
 | [Getting started](docs/GETTING_STARTED.md) | A first experiment, and troubleshooting |
 | [CLI reference](docs/CLI_REFERENCE.md) | Every command and export |
 | [Known issues](docs/KNOWN_ISSUES.md) | Current limitations |

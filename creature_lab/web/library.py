@@ -13,7 +13,7 @@ from pathlib import Path
 
 from creature_lab.robots.analysis import RunAnalysis, analyze
 from creature_lab.robots.catalog import all_robots, robot_info
-from creature_lab.robots.checkup import TWIN_FIELDS, Checkup
+from creature_lab.robots.checkup import Checkup, twin_key
 from creature_lab.robots.types import RobotRun
 
 #: Run folders in the order they are listed: the walk, shoves, then bad conditions.
@@ -121,11 +121,7 @@ def _kind(name: str) -> str:
 
 
 def _pair_key(entry: RunEntry) -> tuple:
-    # Terrain is a dict; its JSON text makes it comparable and hashable.
-    return (
-        entry.kind,
-        *(json.dumps(entry.scenario.get(field), sort_keys=True) for field in TWIN_FIELDS),
-    )
+    return (entry.kind, *twin_key(entry.scenario))
 
 
 def _link_pairs(entries: list[RunEntry]) -> None:

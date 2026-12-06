@@ -502,6 +502,33 @@ def _serve_app(port: int, host: str, open_browser: bool, checkups: Path) -> None
     uvicorn.run(create_app(checkups), host=host, port=port, log_level="warning")
 
 
+@app.command("mcp", rich_help_panel="Start Here")
+def mcp_command(
+    runs: Annotated[
+        Path | None,
+        typer.Option(
+            "--runs", help="Where runs and check-ups are saved (default: beside the robot cache)."
+        ),
+    ] = None,
+) -> None:
+    """Serve Creature Lab to AI assistants over MCP (stdio): shove robots, explain falls, try
+    sandbox plug-ins. See docs/MCP.md."""
+    from importlib.util import find_spec
+
+    missing = [name for name in ("mcp", "mujoco", "onnxruntime") if find_spec(name) is None]
+    if missing:
+        # stdout is the MCP channel, so this goes to stderr.
+        typer.echo(
+            f'Missing {", ".join(missing)}. Install: pip install "creature-lab[robots,mcp]" '
+            '(or run: uvx --from "creature-lab[robots,mcp]" creature-lab mcp)',
+            err=True,
+        )
+        raise typer.Exit(code=2)
+    from creature_lab.mcp_server import main
+
+    main(runs)
+
+
 @app.command("app", rich_help_panel="Start Here")
 def web_app(
     port: Annotated[int, typer.Option(help="Port to serve on (the next free one if busy).")] = 8080,

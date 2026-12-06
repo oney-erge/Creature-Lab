@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 import numpy as np
@@ -16,7 +16,7 @@ from creature_lab.robots.catalog import CheckupLevels, RobotInfo, robot_info
 from creature_lab.robots.terrain import course
 from creature_lab.robots.terrain import key as terrain_key
 from creature_lab.robots.terrain import label as terrain_label
-from creature_lab.robots.types import RobotRun, Scenario
+from creature_lab.robots.types import PluginUse, RobotRun, Scenario
 from creature_lab.schema.base import StrictModel
 
 #: Shoves per strength, spread evenly across one stride (alternating sides).
@@ -80,6 +80,9 @@ class Checkup(StrictModel):
     baseline_run: str
     shoves: list[ShoveRow]
     conditions: list[ConditionResult] = Field(default_factory=list)
+    #: Sandbox plug-ins every test in this check-up ran with (none for a plain check-up).
+    disturbances: list[PluginUse] = Field(default_factory=list)
+    techniques: list[PluginUse] = Field(default_factory=list)
 
     @property
     def never_falls_up_to_n(self) -> float | None:
@@ -114,8 +117,14 @@ def run_checkup(
     *,
     progress: Callable[[str], None] | None = None,
     command: float | None = None,
+    disturbances: Sequence[PluginUse] = (),
+    techniques: Sequence[PluginUse] = (),
 ) -> Checkup:
-    """Run the full check-up and save its featured runs plus ``checkup.json`` under ``out_dir``."""
+    """Run the full check-up and save its featured runs plus ``checkup.json`` under ``out_dir``.
+
+    ``disturbances`` and ``techniques`` (sandbox plug-ins) apply to every test, so the result
+    compares with a plain check-up of the same policy (``robots compare``).
+    """
     # Here, not at import: reading a saved check-up (the report, the app's listings) must not
     # need the simulator, which pulls in MuJoCo.
     from creature_lab.robots.api import run_scenario
@@ -126,8 +135,10 @@ def run_checkup(
     speed = info.walk_command if command is None else command
     say = progress or (lambda message: None)
 
+    sandbox = {"disturbances": list(disturbances), "techniques": list(techniques)}
+
     def base(**changes) -> Scenario:
-        return Scenario(robot=robot, policy=policy, command=speed, **changes)
+        return Scenario(robot=robot, policy=policy, command=speed, **sandbox, **changes)
 
     say("baseline walk")
     baseline_run = run_scenario(base(title="Baseline walk"))
@@ -221,6 +232,7 @@ def run_checkup(
         baseline_run=baseline_name,
         shoves=shoves,
         conditions=conditions,
+        **sandbox,
     )
     atomic_write_text(out_dir / "checkup.json", result.model_dump_json(indent=2) + "\n")
     return result
@@ -239,7 +251,25 @@ TWIN_FIELDS = (
     "weak_joint",
     "weak_strength",
     "delay_ms",
+    "disturbances",
+    "techniques",
 )
+
+
+#: What a field means when a run was saved before the field existed.
+_SAVED_BEFORE = {"disturbances": [], "techniques": []}
+
+
+def twin_key(scenario: dict) -> tuple[str, ...]:
+    """What makes two saved runs the same test, as hashable text.
+
+    Terrain is a dict and plug-ins are lists, so each field is compared as JSON; a run saved
+    before a field existed reads as that field's "not used" value.
+    """
+    return tuple(
+        json.dumps(scenario.get(field, _SAVED_BEFORE.get(field)), sort_keys=True)
+        for field in TWIN_FIELDS
+    )
 
 
 def _shoves(folder: Path) -> dict[tuple, dict]:
@@ -247,7 +277,7 @@ def _shoves(folder: Path) -> dict[tuple, dict]:
     found = {}
     for meta_file in sorted((Path(folder) / "runs").glob("shove*/robot_run.json")):
         scenario = json.loads(meta_file.read_text(encoding="utf-8"))["scenario"]
-        found[tuple(scenario.get(f) for f in TWIN_FIELDS)] = scenario
+        found[twin_key(scenario)] = scenario
     return found
 
 
@@ -273,7 +303,7 @@ def add_twins(folders: dict[str, Path], progress: Callable[[str], None] | None =
     added = 0
     seen: set[tuple] = set()
     for policy, scenario in wanted:
-        key = (policy, *(scenario.get(f) for f in TWIN_FIELDS))
+        key = (policy, *twin_key(scenario))
         if key in seen:
             continue
         seen.add(key)

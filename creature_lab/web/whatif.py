@@ -99,6 +99,35 @@ def options(scenario: dict, robot: str) -> list[WhatIf]:
                 {"battery_v": volts},
             )
         )
+    found.extend(_plugin_options(scenario))
+    return found
+
+
+def _plugin_options(scenario: dict) -> list[WhatIf]:
+    """Sandbox plug-ins offered in the menu, each added on top of the ones the run already has."""
+    from creature_lab.robots.plugins import PluginError, load_plugins, plugins, resolve
+
+    load_plugins()  # cheap; picks up an edited or newly added plug-in file
+    found = []
+    for plugin in plugins():
+        if not plugin.menu or plugin.kind == "fall_rule":
+            continue
+        field = "disturbances" if plugin.kind == "disturbance" else "techniques"
+        already = list(scenario.get(field) or [])
+        if any(item.get("name") == plugin.name for item in already):
+            continue
+        try:
+            use = resolve(plugin.kind, plugin.name)
+        except PluginError:
+            continue
+        found.append(
+            WhatIf(
+                f"{plugin.kind}_{plugin.name}",
+                plugin.label,
+                plugin.short,
+                {field: [*already, use.model_dump()]},
+            )
+        )
     return found
 
 
@@ -132,8 +161,13 @@ def run_what_if(source_folder: Path, scenario: dict, robot: str, title: str, key
         # A run titled "150 N shove" that is now a 100 N shove must say so.
         if "push_n" in option.change:
             title = re.sub(r"^\d+(?:\.\d+)? N shove", f"{option.change['push_n']:g} N shove", title)
-        changed = Scenario.model_validate(scenario).model_copy(
-            update={**option.change, "title": f"{title}, {option.short}"}
+        # Validated as a whole, so a plug-in added by the change is a real ``PluginUse``.
+        changed = Scenario.model_validate(
+            {
+                **Scenario.model_validate(scenario).model_dump(),
+                **option.change,
+                "title": f"{title}, {option.short}",
+            }
         )
         run = run_scenario(changed)
         run.provenance = {

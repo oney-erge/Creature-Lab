@@ -7,6 +7,10 @@ file, this file wins. Keep **one** active roadmap.
 
 ## Current priorities
 
+0. **Phase 6: sandbox, assistants and reach** (below). Release the MuJoCo 4.1 fix (0.4.3), then
+   the plug-ins, MCP server and notebook; then recipes, the online demo, the challenge and the
+   outreach, in that order. The robot check-up is the product people meet first; the items
+   below are about the classic creature workbench.
 1. Provide a supported compiler-free starter runtime on each platform actually offered; measure
    full download size and first use before making delivery claims.
 2. Verify project controller/backend/seed persistence, replay, the editor's active gait, restored
@@ -417,12 +421,144 @@ and its Back to Design action now pauses playback and restores the editable pose
 
 ---
 
+### Phase 6 — Sandbox, assistants and reach (started 2026-12-06)
+
+**Why.** A review on 2026-12-06 scored Creature Lab's check-up as new (no packaged tool shoves a
+published policy, explains each fall from the evidence and flags regressions; researchers write
+one-off scripts) but barely seen:
+
+| Measure | 2026-12-06 baseline |
+| --- | --- |
+| GitHub stars | 0 |
+| Repository page, last 14 days | 11 views, 8 unique visitors (3 from GitHub, 1 from Google) |
+| Release downloads | about one per file (the owner's own checks) |
+| Recommended install (`uvx`/`pip`) | crashed: MuJoCo 4.1 removed `solmix` (fixed in 0.4.3) |
+| Neighbours, for scale | microduck_rl ~3.0k stars, mjlab ~3.5k, mjswan ~380, humanoid-policy-viewer ~120 |
+
+Two causes: almost nobody finds it (no launch, no shared link card, no way to try it without an
+install), and what they find is a fixed menu: nobody can bring their own disturbance or fix
+without editing Creature Lab. Phase 6 opens the menu, meets people where they already work
+(notebooks, AI assistants, CI) and then tells one story to one audience.
+
+**Audience, first.** People who train or test walking policies: mjlab and Isaac Lab users, and the
+Open Duck Mini / Microduck community. The story: *crash-test your walking policy before the real
+robot falls, and prove the fix.* Students and hobbyists come second, through the notebook and the
+creature workbench.
+
+**Measures** (checked weekly from GitHub traffic and PyPI): unique visitors per 14 days, stars,
+PyPI downloads (without mirrors), notebook opens (Colab links), and how many people outside the
+owner open an issue, a discussion or a plug-in. Targets for the first 90 days: 300 unique
+visitors per 14 days, 100 stars, 5 plug-ins or robot packs from other people. These are targets,
+not forecasts; they are revisited after the first launch post.
+
+#### 6.0 Make the first install work ✅ (0.4.3 to release)
+
+- MuJoCo 4.1 compatibility (terrain copies only the contact fields the installed MuJoCo has),
+  MuJoCo capped below 4.2, uv.lock on 4.1, and a weekly `newest-deps.yml` run against the newest
+  releases and the newest MuJoCo past the cap, so a breaking release is caught before users meet
+  it.
+- README clips as animated WebP (16 MB of GIF to 8 MB), and the repository's social preview set,
+  so a shared link shows the robot.
+
+#### 6.1 Plug-ins: the sandbox core ✅ (this change)
+
+Three kinds, each a decorated function or class in an ordinary Python file
+([SANDBOX.md](../SANDBOX.md)):
+
+- **Disturbance**: acts on the world every 50 Hz step before physics (`world.push`, MuJoCo's own
+  `model`/`data`, a seeded `rng`). Examples shipped: `moon`, `gust`, `random_kicks`.
+- **Technique**: wraps the policy (observation in, action out; the policy may be called once per
+  step, so recurrent policies stay correct). Examples: `sensor_noise`, `smooth_actions`.
+- **Fall rule**: adds evidence to every explanation, and may explain a fall the built-in rules
+  call unclear. Example: `fall_direction`.
+
+Plug-ins work everywhere a scenario runs: `robots try` (new: one test in about a second),
+`robots checkup --disturb/--technique` (every test, so `robots compare` measures the fix), the
+app's What if menu (server-defined, no front-end change), Python (`creature_lab.sandbox`), and
+MCP. Scenarios carry them as `disturbances`/`techniques` (left out of the hash while empty, so old
+runs keep their hashes); runs record name, settings, source and the file's SHA-256. Sources:
+the examples, folders a person adds, `CREATURE_LAB_PLUGINS`, and `creature_lab.plugins` entry
+points (shareable with `pip`).
+
+#### 6.2 MCP server ✅ (this change)
+
+`creature-lab mcp` ([MCP.md](../MCP.md)): list robots and plug-ins, download a robot only after
+the person accepts its license, run a test, run a check-up, compare check-ups, explain a saved
+run, and the template and folders for writing a plug-in. Answers are plain JSON; mistakes come
+back as an `error` the assistant can act on. Listed afterwards in the MCP directories (6.8).
+
+#### 6.3 Colab notebook ✅ (this change)
+
+`examples/sandbox.ipynb`: on a free CPU in about ten minutes, shove the example robot, write a
+breeze, write a five-line balance reflex that keeps it up at 40 N where the plain policy falls at
+20 N, prove it with the full check-up ("never falls" 9.4 N to 19 N, 2 tests better, none worse),
+write a fall rule, and optionally the G1 after its license. No download is needed until then.
+
+#### 6.4 Recipes: shareable experiments (next)
+
+A recipe file (TOML) names a set of tests with their plug-ins and settings, e.g. "warehouse
+floor: 0.4 grip, 5 kg loads, random kicks". `robots checkup --recipe FILE` runs it and the report
+names it; `examples/recipes/` holds a few. A recipe plus its plug-in file is the unit people share
+in issues, discussions and papers.
+
+#### 6.5 The challenge: "keep the G1 up" (after 6.4)
+
+A fixed recipe on the 29-joint G1 and a score (strongest shove it never falls to, terrain and
+damage tests passed). A submission is a technique file in `challenges/keep-the-g1-up/` by pull
+request; CI runs the check-up in a container with no secrets and posts the robustness card; a
+leaderboard page lists the cards. Submissions are code: CI runs them isolated, and only the owner
+merges. The standing baseline is the two shipped policies.
+
+#### 6.6 The online demo (needs the G1 license accepted once)
+
+`creature-lab app --export-static` already writes the app plus saved check-ups as plain files.
+Remaining: a G1 check-up (the owner accepts Unitree's BSD license to download it), a Pages
+workflow that publishes the exported folder, and "Try it online" at the top of the README.
+Only the G1 goes online; the Microduck's meshes are non-commercial and are never published.
+
+#### 6.7 Live in-browser sandbox (later, large)
+
+MuJoCo's WebAssembly build and ONNX Runtime Web run the policy in the page: drag the robot to
+shove it, sliders for grip and gravity, no install and no server. It doubles as an interactive
+online demo. The Python analysis stays the reference; the browser shows live play and hands a
+recorded run back for the full explanation. Prior art to learn from: mjswan, muwanx,
+humanoid-policy-viewer.
+
+#### 6.8 Story and outreach (alongside 6.4-6.6; the owner posts)
+
+- README: lead with the audience and the before/after of a technique; Colab and "Try it online"
+  at the top.
+- A GitHub Action wrapping `robots compare --fail-on-regression` for policy repositories
+  (promoted from the deferred list).
+- Where the audience already is: a check-up of Pollen's own Microduck policies shared with the
+  Open Duck Mini community; "reads mjlab's ONNX metadata" for mjlab users; r/robotics,
+  r/reinforcementlearning, Show HN; MCP directories; awesome-lists for MuJoCo, humanoids and
+  legged locomotion. Drafts are prepared, the owner posts.
+
+#### Phase 6 guard rails
+
+- Plug-ins are code: load only from the sources above; the browser app and the MCP server never
+  add a folder; a plug-in that fails does not take the others down.
+- A license is the person's decision: nothing accepts one on their behalf (CLI `--yes`, the
+  notebook's `ACCEPT_LICENSE` and MCP's `accept_license` are the person's explicit choice).
+- The Microduck's meshes are never bundled or published; online demos use BSD/Apache robots.
+- Every answer says simulation, not hardware.
+- Keep the first-run path short: the sandbox, MCP and recipes live below "Try it".
+- Measure before claiming; the baseline table above is updated with each release.
+
+**Definition of done for Phase 6:** without installing anything, a newcomer opens the notebook,
+shoves a robot, writes a technique and sees a check-up prove or disprove it in ten minutes; an
+assistant does the same through MCP; a plug-in or recipe can be shared with `pip` or a file; the
+online demo shows a G1 check-up; and the measures are tracked weekly.
+
+---
+
 ## 6. Explicitly deferred / out of scope for now
 
 Real but later, and never at the cost of the core loop: waypoint & contact-adaptive controllers
 beyond Phase 5's balance/posture and RL work, external (non-`CreatureEnv`) learned-policy
-adapters, hardware-feasibility packs, MJCF import, a Creature Lab GitHub Action, the Failure Zoo
-teaching set.
+adapters, hardware-feasibility packs, MJCF import, the Failure Zoo teaching set. (The GitHub
+Action moved into Phase 6.8.)
 
 ---
 

@@ -887,7 +887,12 @@ def test_a_shove_run_offers_changes_that_make_sense_for_it(client):
 
     keys = [option["key"] for option in detail["whatIfs"]]
 
-    assert keys == ["other_side", "harder", "gentler", "ice", "slower", "faster", "weak_battery"]
+    builtin = ["other_side", "harder", "gentler", "ice", "slower", "faster", "weak_battery"]
+    assert keys[: len(builtin)] == builtin
+    # Then the sandbox plug-ins in the menu (docs/SANDBOX.md), after the built-in changes.
+    sandbox = keys[len(builtin) :]
+    assert "disturbance_moon" in sandbox and "technique_smooth_actions" in sandbox
+    assert all(key.startswith(("disturbance_", "technique_")) for key in sandbox)
     assert {o["label"] for o in detail["whatIfs"]} >= {
         "Shoved from the other side",
         "A harder shove",
@@ -899,7 +904,8 @@ def test_a_plain_walk_offers_no_shove_changes(client):
 
     keys = [o["key"] for o in client.get(f"/api/runs/{baseline['id']}").json()["whatIfs"]]
 
-    assert keys == ["ice", "slower", "faster", "weak_battery"]
+    builtin = [key for key in keys if not key.startswith(("disturbance_", "technique_"))]
+    assert builtin == ["ice", "slower", "faster", "weak_battery"]
 
 
 def test_asking_what_if_runs_the_changed_scenario_and_pairs_it_with_the_original(client, simulated):

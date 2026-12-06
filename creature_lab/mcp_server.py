@@ -1,0 +1,417 @@
+"""``creature-lab mcp``: Creature Lab as tools for AI assistants (Model Context Protocol, stdio).
+
+An assistant can list the robots and the sandbox plug-ins, shove a robot and read why it fell,
+run a full check-up with plug-ins on every test, and compare two check-ups. It cannot add a
+plug-in folder (plug-ins are code; a person adds folders with ``robots plugins add``) and it
+must not accept a robot's license for the person: ``download_robot`` returns the notice first.
+
+Every tool here is a plain function returning JSON-ready data, so it is tested without MCP;
+``build_server`` registers them with the MCP SDK (the optional ``mcp`` extra).
+"""
+
+from __future__ import annotations
+
+import functools
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from creature_lab import VERSION
+
+INSTRUCTIONS = """Creature Lab runs published walking robots (Unitree G1 and H1, Pollen's \
+Microduck, and robot packs people add) with their real trained policies in MuJoCo on the CPU, \
+shoves them, and explains every fall from the recorded evidence.
+
+Start with list_robots. A robot that is not downloaded needs its license accepted: call \
+download_robot without accept_license, show the person the notice, and only call it again with \
+accept_license=true after they agree. Never accept on their behalf.
+
+run_test runs one walk (about a second) with an optional shove, floor grip, load, delay, terrain \
+and sandbox plug-ins, and returns the verdict, the cause and the evidence. run_checkup runs the \
+full check-up (a minute or two). compare_checkups says what got better or worse, e.g. a policy \
+with and without a technique. list_plugins shows the disturbances (world changes), techniques \
+(wrappers around the policy) and fall rules that are loaded; plugin_template returns a starter \
+file to write into one of plugin_folders, then reload_plugins. Results are simulation, not \
+hardware."""
+
+
+def _runs_root(runs_dir: Path | None) -> Path:
+    if runs_dir is not None:
+        return Path(runs_dir)
+    from creature_lab.robots.fetch import cache_root
+
+    return cache_root().parent / "runs"
+
+
+def _stamp() -> str:
+    return datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+
+
+def _analysis(why: Any) -> dict:
+    return {
+        "outcome": why.outcome,
+        "fell": why.fell,
+        "verdict": why.verdict,
+        "cause": why.cause,
+        "cause_text": why.cause_text,
+        "fall_time_s": why.fall_time_s,
+        "distance_m": round(why.distance_m, 3),
+        "peak_tilt_deg": round(why.peak_tilt_deg, 1),
+        "evidence": [item.model_dump() for item in why.evidence],
+    }
+
+
+class Tools:
+    """The tools, bound to the folder runs and check-ups are saved in."""
+
+    def __init__(self, runs_dir: Path | None = None) -> None:
+        self.runs_dir = _runs_root(runs_dir)
+
+    # ---- what is there -------------------------------------------------------------------------
+
+    def list_robots(self) -> dict:
+        """The robots Creature Lab can run: policies, size, whether downloaded, license notice,
+        and the terrain courses run_test accepts."""
+        from creature_lab.robots.catalog import all_robots
+        from creature_lab.robots.fetch import is_installed
+        from creature_lab.robots.terrain import course
+        from creature_lab.robots.terrain import key as terrain_key
+
+        robots = []
+        for key, info in all_robots().items():
+            try:
+                installed = is_installed(key)
+            except Exception:
+                installed = False
+            robots.append(
+                {
+                    "key": key,
+                    "title": info.title,
+                    "maker": info.maker,
+                    "summary": info.summary,
+                    "height_cm": info.height_cm,
+                    "downloaded": installed,
+                    "non_commercial": info.non_commercial,
+                    "license_notice": info.license_notice,
+                    "walk_command": info.walk_command,
+                    "default_policy": info.default_policy,
+                    "policies": [
+                        {
+                            "key": p.key,
+                            "title": p.title,
+                            "summary": p.summary,
+                            "gets_up": p.gets_up,
+                        }
+                        for p in info.policies
+                    ],
+                    "checkup_shoves_n": list(info.levels.shoves_n),
+                    "terrains": [terrain_key(t) for t in course(info.height_cm)],
+                }
+            )
+        return {"robots": robots, "creature_lab": VERSION}
+
+    def list_plugins(self) -> dict:
+        """The loaded sandbox plug-ins (disturbances, techniques, fall rules) with their
+        settings and defaults, plus any plug-in file that failed to load."""
+        from creature_lab.robots.plugins import load_plugins, plugins
+
+        failed = load_plugins()
+        return {
+            "plugins": [plugin.card() for plugin in plugins()],
+            "failed_files": failed,
+            "how_to_use": (
+                "Pass names to run_test or run_checkup, e.g. disturbances=['moon'] or "
+                "techniques=[{'name': 'smooth_actions', 'params': {'keep': 0.7}}]."
+            ),
+        }
+
+    def plugin_folders(self) -> dict:
+        """The folders plug-in files are loaded from (a person adds them), for writing a new
+        plug-in file into one."""
+        from creature_lab.robots.plugins import plugin_folders
+
+        folders = [str(folder) for folder in plugin_folders()]
+        return {
+            "folders": folders,
+            "note": (
+                "Write a new .py file into one of these, then call reload_plugins."
+                if folders
+                else "No plug-in folder yet: ask the person to run "
+                "`creature-lab robots plugins add FOLDER` (plug-ins are code)."
+            ),
+        }
+
+    def plugin_template(self) -> dict:
+        """A starter plug-in file with one disturbance, one technique and one fall rule, and the
+        rules for writing them."""
+        from creature_lab.robots.plugins import template
+
+        return {
+            "file": template(),
+            "rules": [
+                "A disturbance is fn(world, t, **settings) or a class with setup(world) and "
+                "step(world, t); world.push((fx, fy, fz)) adds a force for one 50 Hz step; "
+                "world.model / world.data are MuJoCo's; world.rng is seeded per run.",
+                "A technique is fn(observation, policy, ctx, **settings) or a class with "
+                "act(observation, policy, ctx) and reset(); call policy.act at most once per step "
+                "and return an action of the same shape.",
+                "A fall rule is fn(run, analysis) returning Finding(sentence, evidence=[(label, "
+                "value, detail)], explains_fall=False) or None.",
+                "Settings are declared as params={name: default}; the default's type is the "
+                "setting's type. Robots walk along +x, +y is their left.",
+            ],
+        }
+
+    def reload_plugins(self) -> dict:
+        """Load the plug-in folders again (after a file was written or edited)."""
+        from creature_lab.robots.plugins import load_plugins, plugins
+
+        failed = load_plugins(force=True)
+        return {"loaded": [f"{p.kind}:{p.name}" for p in plugins()], "failed_files": failed}
+
+    # ---- running -------------------------------------------------------------------------------
+
+    def download_robot(self, robot: str, accept_license: bool = False) -> dict:
+        """Download a robot's files. Without accept_license it only returns the license notice:
+        show it to the person and set accept_license=true only after they agree to it."""
+        from creature_lab.sandbox import LicenseNotAccepted, download_robot
+
+        try:
+            folder = download_robot(robot, accept_license=accept_license)
+        except LicenseNotAccepted as error:
+            return {
+                "downloaded": False,
+                "needs_license_acceptance": True,
+                "license_notice": error.notice,
+            }
+        return {"downloaded": True, "folder": str(folder)}
+
+    def run_test(
+        self,
+        robot: str,
+        policy: str | None = None,
+        push_n: float = 0.0,
+        push_side: str = "left",
+        push_at_s: float = 4.0,
+        seconds: float = 10.0,
+        command: float | None = None,
+        grip: float = 1.0,
+        payload_kg: float = 0.0,
+        delay_ms: float = 0.0,
+        terrain: str | None = None,
+        weak_joint: str | None = None,
+        weak_strength: float = 1.0,
+        disturbances: list[Any] | None = None,
+        techniques: list[Any] | None = None,
+    ) -> dict:
+        """Run one walk with an optional sideways shove (newtons, side, start time), floor grip
+        (1 = normal), trunk load, command delay, terrain course key, a weak motor, and sandbox
+        plug-ins; returns the verdict, the cause and the evidence, and saves the run."""
+        from creature_lab.sandbox import LicenseNotAccepted, run_test
+
+        fields: dict[str, Any] = {
+            "push_n": push_n,
+            "push_side": push_side,
+            "push_at_s": push_at_s,
+            "seconds": seconds,
+            "grip": grip,
+            "payload_kg": payload_kg,
+            "delay_ms": delay_ms,
+            "terrain": terrain,
+            "weak_joint": weak_joint,
+            "weak_strength": weak_strength,
+        }
+        if command is not None:
+            fields["command"] = command
+        folder = self.runs_dir / f"{robot.replace('-', '_')}-{_stamp()}"
+        try:
+            run, why = run_test(
+                robot,
+                policy,
+                disturbances=disturbances or [],
+                techniques=techniques or [],
+                save_to=folder,
+                **fields,
+            )
+        except LicenseNotAccepted as error:
+            return {
+                "ran": False,
+                "needs_license_acceptance": True,
+                "license_notice": error.notice,
+                "next": "Show the person the notice; if they agree, call download_robot with "
+                "accept_license=true.",
+            }
+        return {
+            "ran": True,
+            "robot": run.scenario.robot,
+            "policy": run.scenario.policy,
+            "scenario": run.scenario.model_dump(mode="json"),
+            **_analysis(why),
+            "plugins": run.provenance.get("plugins", []),
+            "run_folder": str(folder),
+        }
+
+    def explain_run(self, run_folder: str) -> dict:
+        """Explain a saved run again (with the plug-ins and fall rules loaded now)."""
+        from creature_lab.robots.analysis import analyze
+        from creature_lab.robots.plugins import load_plugins
+        from creature_lab.robots.types import RobotRun
+
+        folder = Path(run_folder)
+        if not (folder / "robot_run.json").is_file():
+            return {"error": f"no robot_run.json in {folder}"}
+        load_plugins()
+        run = RobotRun.read(folder)
+        return {"scenario": run.scenario.model_dump(mode="json"), **_analysis(analyze(run))}
+
+    def run_checkup(
+        self,
+        robot: str,
+        policy: str | None = None,
+        disturbances: list[Any] | None = None,
+        techniques: list[Any] | None = None,
+    ) -> dict:
+        """The full check-up of one policy: shoves of rising strength at several moments of the
+        stride, stairs, ramps, rough ground, stepping stones, weak motors, late commands, slippery
+        floors and loads, with the plug-ins on every test. Takes a minute or two."""
+        from creature_lab.robots.catalog import robot_info
+        from creature_lab.robots.report import PolicyResult, write_report
+        from creature_lab.sandbox import LicenseNotAccepted, robot_key
+        from creature_lab.sandbox import run_checkup as full_checkup
+
+        key = robot_key(robot)
+        chosen = policy or robot_info(key).default_policy
+        out_root = self.runs_dir / f"checkup-{key}-{_stamp()}"
+        folder = out_root / chosen
+        try:
+            checkup = full_checkup(
+                key,
+                chosen,
+                folder,
+                disturbances=disturbances or [],
+                techniques=techniques or [],
+            )
+        except LicenseNotAccepted as error:
+            return {
+                "ran": False,
+                "needs_license_acceptance": True,
+                "license_notice": error.notice,
+            }
+        report = write_report(out_root, [PolicyResult(checkup, folder)])
+        return {
+            "ran": True,
+            "robot": key,
+            "policy": checkup.policy,
+            "never_falls_up_to_n": checkup.never_falls_up_to_n,
+            "never_stays_down_up_to_n": checkup.never_stays_down_up_to_n,
+            "baseline": checkup.baseline.verdict,
+            "shoves": [
+                {
+                    "force_n": row.force_n,
+                    "of": row.total,
+                    "stayed_up": row.stayed_up,
+                    "got_up": row.got_up,
+                    "stayed_down": row.stayed_down,
+                }
+                for row in checkup.shoves
+            ],
+            "conditions": [
+                {
+                    "test": item.label,
+                    "passed": item.passed,
+                    "verdict": item.analysis.verdict,
+                    "cause": item.analysis.cause,
+                }
+                for item in checkup.conditions
+            ],
+            "disturbances": [item.model_dump() for item in checkup.disturbances],
+            "techniques": [item.model_dump() for item in checkup.techniques],
+            "checkup_folder": str(folder),
+            "report_html": str(report),
+        }
+
+    def compare_checkups(self, before_folder: str, after_folder: str) -> dict:
+        """What got better or worse between two check-ups of the same robot (folders returned by
+        run_checkup or written by `creature-lab robots checkup`)."""
+        from creature_lab.robots.compare import CompareError
+        from creature_lab.sandbox import compare
+
+        try:
+            comparison = compare(before_folder, after_folder)
+        except (CompareError, FileNotFoundError) as error:
+            return {"error": str(error)}
+        return {
+            "summary": comparison.summary(),
+            "worse": [change.label for change in comparison.regressions],
+            "better": [change.label for change in comparison.improvements],
+            **comparison.model_dump(mode="json"),
+        }
+
+
+#: Tools that only read: a client may call them without asking each time.
+READ_ONLY = ("list_robots", "list_plugins", "plugin_folders", "plugin_template", "explain_run")
+TOOL_NAMES = (
+    "list_robots",
+    "list_plugins",
+    "plugin_folders",
+    "plugin_template",
+    "reload_plugins",
+    "download_robot",
+    "run_test",
+    "explain_run",
+    "run_checkup",
+    "compare_checkups",
+)
+
+
+def _answer_mistakes(method):
+    """A tool that returns ``{"error": ...}`` for a wrong robot, plug-in, setting or folder, so
+    the assistant reads what to fix instead of a generic tool failure."""
+    from pydantic import ValidationError
+
+    from creature_lab.robots.plugins import PluginError
+
+    @functools.wraps(method)
+    def tool(*args, **kwargs):
+        try:
+            return method(*args, **kwargs)
+        except ValidationError as error:
+            problems = "; ".join(
+                f"{'.'.join(str(part) for part in item['loc'])}: {item['msg']}"
+                for item in error.errors()
+            )
+            return {"error": f"invalid value: {problems}"}
+        except KeyError as error:
+            return {"error": str(error.args[0]) if error.args else "not found"}
+        except (PluginError, ValueError, FileNotFoundError) as error:
+            return {"error": str(error)}
+
+    return tool
+
+
+def build_server(runs_dir: Path | None = None):
+    """The MCP server with every tool registered (needs the ``mcp`` extra)."""
+    from mcp.server.mcpserver import MCPServer
+    from mcp.types import ToolAnnotations
+
+    tools = Tools(runs_dir)
+    server = MCPServer(
+        "creature-lab",
+        title="Creature Lab",
+        instructions=INSTRUCTIONS,
+        version=VERSION,
+        website_url="https://github.com/oney-erge/Creature-Lab",
+    )
+    for name in TOOL_NAMES:
+        method = getattr(tools, name)
+        annotations = ToolAnnotations(
+            read_only_hint=name in READ_ONLY,
+            destructive_hint=False,
+            open_world_hint=name == "download_robot",
+        )
+        server.tool(name=name, annotations=annotations)(_answer_mistakes(method))
+    return server
+
+
+def main(runs_dir: Path | None = None) -> None:
+    build_server(runs_dir).run("stdio")

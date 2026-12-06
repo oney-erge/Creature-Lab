@@ -78,6 +78,40 @@ def _robot_arg(robot: str) -> str:
     return key
 
 
+DisturbOption = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--disturb",
+        help="A sandbox disturbance, e.g. moon or gust:weight_fraction=0.3 (repeatable). "
+        "See: creature-lab robots plugins list",
+    ),
+]
+TechniqueOption = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--technique",
+        help="A sandbox technique wrapped around the policy, e.g. smooth_actions:keep=0.7 "
+        "(repeatable, innermost first).",
+    ),
+]
+
+
+def _sandbox(disturb: list[str] | None, technique: list[str] | None) -> tuple[list, list]:
+    """Load the plug-ins and read ``--disturb`` / ``--technique`` into settings-complete uses."""
+    from creature_lab.robots.plugins import PluginError, load_plugins, parse_spec
+
+    for file, why in load_plugins().items():
+        console.print(f"[yellow]Plug-in file skipped:[/yellow] {file}: {why}")
+    try:
+        return (
+            [parse_spec("disturbance", text) for text in disturb or []],
+            [parse_spec("technique", text) for text in technique or []],
+        )
+    except PluginError as error:
+        console.print(f"[red]{error}[/red]")
+        raise typer.Exit(code=2) from error
+
+
 @robots_app.command("list")
 def list_robots() -> None:
     """Show the robots Creature Lab can check up and whether they are downloaded."""
@@ -259,11 +293,18 @@ def checkup(
     out: Annotated[Path | None, typer.Option("--out", help="Output folder.")] = None,
     film: Annotated[bool, typer.Option("--film", help="Also encode the 1080p film.")] = False,
     yes: Annotated[bool, typer.Option("--yes", help="Accept the license notice.")] = False,
+    disturb: DisturbOption = None,
+    technique: TechniqueOption = None,
 ) -> None:
-    """Run the full check-up and write an HTML report (and optionally a film)."""
+    """Run the full check-up and write an HTML report (and optionally a film).
+
+    With --disturb or --technique every test runs with those sandbox plug-ins, so the result
+    compares with a plain check-up: creature-lab robots compare PLAIN_DIR WITH_DIR
+    """
     key = _robot_arg(robot)
     info = robot_info(key)
     _require_extra()
+    disturbances, techniques = _sandbox(disturb, technique)
     from creature_lab.robots.checkup import add_twins, run_checkup
     from creature_lab.robots.film import film_name, make_film
     from creature_lab.robots.report import PolicyResult, limit_text, write_report
@@ -279,7 +320,14 @@ def checkup(
     for name in keys:
         console.print(f"[bold]{info.title} · {info.policy(name).title}[/bold]")
         folder = out_dir / name
-        result = run_checkup(key, name, folder, progress=lambda m: console.print(f"  {m}"))
+        result = run_checkup(
+            key,
+            name,
+            folder,
+            progress=lambda m: console.print(f"  {m}"),
+            disturbances=disturbances,
+            techniques=techniques,
+        )
         results.append(PolicyResult(result, folder))
     if len(results) > 1:  # so every shove can be watched under both policies, side by side
         add_twins(
@@ -435,3 +483,155 @@ def card_command(
     console.print(f"Card: [bold]{path}[/bold]\n")
     console.print("Paste this into your README or model card:\n")
     console.print(markdown(checkup, path.name), markup=False, highlight=False)
+
+
+@robots_app.command("try")
+def try_command(
+    robot: Annotated[str, typer.Argument(help="a robot from `creature-lab robots list`")],
+    policy: Annotated[
+        str | None, typer.Option("--policy", help="Policy to run (default: the robot's own).")
+    ] = None,
+    push: Annotated[float, typer.Option("--push", help="Sideways shove in newtons.")] = 0.0,
+    side: Annotated[str, typer.Option("--side", help="Shove from the left or right.")] = "left",
+    at: Annotated[float, typer.Option("--at", help="When the shove starts, in seconds.")] = 4.0,
+    seconds: Annotated[float, typer.Option("--seconds", help="How long it walks.")] = 10.0,
+    grip: Annotated[float, typer.Option("--grip", help="Floor grip; 1 is normal.")] = 1.0,
+    payload: Annotated[float, typer.Option("--payload", help="Kilograms on the trunk.")] = 0.0,
+    delay: Annotated[
+        float, typer.Option("--delay", help="Milliseconds every command is late.")
+    ] = 0.0,
+    terrain: Annotated[
+        str | None,
+        typer.Option("--terrain", help="A course, e.g. terrain_stairs_4cm (wrong names list all)."),
+    ] = None,
+    disturb: DisturbOption = None,
+    technique: TechniqueOption = None,
+    out: Annotated[
+        Path | None, typer.Option("--out", help="Save the run (robot_run.json + states.npz).")
+    ] = None,
+    yes: Annotated[bool, typer.Option("--yes", help="Accept the license notice.")] = False,
+) -> None:
+    """Run one test and explain it: a shove, a slippery floor, your plug-ins. About a second."""
+    from pydantic import ValidationError
+
+    from creature_lab.robots.plugins import PluginError
+    from creature_lab.sandbox import run_test
+
+    key = _robot_arg(robot)
+    _require_extra()
+    _ensure_downloaded(key, yes)
+    disturbances, techniques = _sandbox(disturb, technique)
+    try:
+        run, why = run_test(
+            key,
+            policy,
+            disturbances=disturbances,
+            techniques=techniques,
+            save_to=out,
+            push_n=push,
+            push_side=side,
+            push_at_s=at,
+            seconds=seconds,
+            grip=grip,
+            payload_kg=payload,
+            delay_ms=delay,
+            terrain=terrain,
+        )
+    except (KeyError, PluginError, ValidationError) as error:
+        console.print(f"[red]{error}[/red]")
+        raise typer.Exit(code=2) from error
+    color = "green" if not why.fell else "red"
+    lines = [f"[bold {color}]{why.verdict}[/bold {color}]"]
+    if why.cause_text:
+        lines.append(why.cause_text)
+    console.print(Panel("\n".join(lines), title=f"{robot_info(key).title} · {run.scenario.policy}"))
+    table = Table(show_header=False, box=None)
+    for item in why.evidence:
+        table.add_row(f"[bold]{item.label}[/bold]", item.value, f"[dim]{item.detail}[/dim]")
+    console.print(table)
+    if out is not None:
+        console.print(f"Saved to [bold]{out}[/bold]")
+
+
+plugins_app = typer.Typer(
+    help="Sandbox plug-ins: your own disturbances, techniques and fall rules (docs/SANDBOX.md)."
+)
+robots_app.add_typer(plugins_app, name="plugins")
+
+
+@plugins_app.command("list")
+def plugins_list() -> None:
+    """Every loaded plug-in, its settings and where it comes from."""
+    from creature_lab.robots.plugins import load_plugins, plugin_folders, plugins
+
+    failed = load_plugins(force=True)
+    table = Table(title="Sandbox plug-ins")
+    for column in ("Kind", "Name", "What it does", "Settings", "From"):
+        table.add_column(column)
+    for plugin in plugins():
+        settings = ", ".join(f"{key}={value}" for key, value in plugin.params.items())
+        table.add_row(
+            plugin.kind.replace("_", " "),
+            plugin.name,
+            plugin.summary or plugin.label,
+            settings,
+            plugin.source,
+        )
+    console.print(table)
+    folders = plugin_folders()
+    console.print(
+        "Folders: "
+        + (", ".join(str(f) for f in folders) if folders else "none added yet")
+        + "  (add one: creature-lab robots plugins add FOLDER)"
+    )
+    for file, why in failed.items():
+        console.print(f"[yellow]Skipped {file}:[/yellow] {why}")
+
+
+@plugins_app.command("add")
+def plugins_add(
+    folder: Annotated[Path, typer.Argument(help="A folder of plug-in .py files you trust.")],
+) -> None:
+    """Load a folder's plug-ins now and every time. Plug-ins are code: add folders you trust."""
+    from creature_lab.robots.plugins import PluginError, add_folder, plugins
+
+    try:
+        added = add_folder(folder)
+    except PluginError as error:
+        console.print(f"[red]{error}[/red]")
+        raise typer.Exit(code=2) from error
+    mine = [p for p in plugins() if p.source.startswith(str(added))]
+    names = ", ".join(f"{p.name} ({p.kind.replace('_', ' ')})" for p in mine) or "no plug-ins yet"
+    console.print(f"Added {added}: {names}")
+
+
+@plugins_app.command("remove")
+def plugins_remove(folder: Annotated[Path, typer.Argument(help="A folder added before.")]) -> None:
+    """Stop loading a folder's plug-ins (its files are left alone)."""
+    from creature_lab.robots.plugins import remove_folder
+
+    try:
+        removed = remove_folder(folder)
+    except KeyError as error:
+        console.print(f"[red]{folder} was not added[/red]")
+        raise typer.Exit(code=1) from error
+    console.print(f"Removed {removed}")
+
+
+@plugins_app.command("new")
+def plugins_new(
+    file: Annotated[
+        Path, typer.Argument(help="Where to write the starter file, e.g. mine/my_plugins.py")
+    ],
+) -> None:
+    """Write a starter plug-in file with one disturbance, one technique and one fall rule."""
+    from creature_lab.robots.plugins import template
+
+    if file.suffix != ".py":
+        file = file.with_suffix(".py")
+    if file.exists():
+        console.print(f"[red]{file} already exists[/red]")
+        raise typer.Exit(code=1)
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(template(), encoding="utf-8")
+    console.print(f"Wrote {file}. Next: creature-lab robots plugins add {file.parent}")
