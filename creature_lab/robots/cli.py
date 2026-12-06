@@ -45,6 +45,18 @@ def _require_extra() -> None:
         raise typer.Exit(code=2)
 
 
+def _require_mujoco() -> None:
+    """Importing a robot and sizing its motors need MuJoCo, not the policy runtime."""
+    import importlib.util
+
+    if importlib.util.find_spec("mujoco") is None:
+        console.print(
+            "[red]Missing mujoco.[/red] Install the robots extra: "
+            "[bold]uv sync --inexact --extra robots[/bold]"
+        )
+        raise typer.Exit(code=2)
+
+
 def _ensure_downloaded(robot: str, accept: bool) -> None:
     if is_installed(robot):
         return
@@ -304,7 +316,7 @@ def import_command(
     legs gets `robots checkup` (shoves while standing, a weak motor, loads); an arm gets the
     holding check (`robots checkup`) and motor sizing (`robots torques`).
     """
-    _require_extra()
+    _require_mujoco()
     from creature_lab.robots.importer import ImportFailed, import_robot
     from creature_lab.robots.packcheck import validate_pack
 
@@ -400,7 +412,7 @@ def torques_command(
     import json
 
     key = _robot_arg(robot)
-    _require_extra()
+    _require_mujoco()
     from creature_lab.robots.torques import motor_sizing
 
     if not 0 <= load <= 2000 or not 0 <= samples <= 100_000:
