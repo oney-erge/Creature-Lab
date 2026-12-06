@@ -461,11 +461,11 @@ def _driven_joints(model: mujoco.MjModel) -> list[int]:
     """Hinge and slide joints the hold controller drives: all but those the model already moves
     another way (a tendon actuator, as on a gripper, or an equality that ties one joint to
     another)."""
-    hinge, slide = mujoco.mjtJoint.mjJNT_HINGE, mujoco.mjtJoint.mjJNT_SLIDE
+    # Plain ints: "numpy value in (enum, enum)" asks the enum to compare, and MuJoCo's enums do
+    # not take a numpy int32 on Linux or macOS (it silently found no joints there).
+    kinds = (int(mujoco.mjtJoint.mjJNT_HINGE), int(mujoco.mjtJoint.mjJNT_SLIDE))
     coupled = _coupled_joints(model)
-    return [
-        j for j in range(model.njnt) if model.jnt_type[j] in (hinge, slide) and j not in coupled
-    ]
+    return [j for j in range(model.njnt) if int(model.jnt_type[j]) in kinds and j not in coupled]
 
 
 def _coupled_joints(model: mujoco.MjModel) -> set[int]:
