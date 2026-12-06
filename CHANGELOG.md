@@ -28,13 +28,23 @@
   MuJoCo Menagerie's Franka Panda holds 10.6 kg at its hand in its home pose; with its rated 3 kg,
   the worst pose asks 95% of joint 2's torque.
 - **The app's *Add your own robot*** takes a URDF or MuJoCo model as well as a robot pack, and shows
-  what was assumed. Arms are added but listed in the app with live play (Phase 7.2).
+  what was assumed.
 - **The assistant (MCP)** gets `import_robot` and `robot_torques`; `run_checkup` runs an arm's
   holding check.
 - **Robot packs:** a policy can be `builtin = "hold"` instead of a file, `base = "fixed"` with a
   `tip` for an arm, and a scenario's load goes up to 2000 kg (it was 50).
 - **Fixed:** a weakened motor on a robot with position servos (the 29-joint G1) reported more than
   100% of its torque. The torque now read is what reaches the joint after its limit.
+- **Play live in the app.** *Play live* runs a robot in MuJoCo in real time on this computer.
+  - **Push:** drag any part of it to push it, or push it from a side at a chosen strength.
+  - **Pose:** a slider per joint, each with a bar for how hard its motor works; joints move at a
+    servo's speed, and a walking policy steps aside while you pose and takes over again on request.
+  - **The world:** a load on its trunk or an arm's tip, gravity (Moon, Mars, Earth or up to twice
+    Earth's) and floor grip, all while it runs.
+  - **Save a pose:** *Save this pose as its default* writes an imported robot's `robot.toml`.
+
+  Arms come to the app here: an arm's page is live play, with its motor sizing following the
+  load slider.
 - Roadmap: Phase 7 (your robot, today: import, live play, documents to robot, training) in
   docs/project/GRAND_PLAN.md.
 

@@ -4,6 +4,7 @@ import { Editor } from "./components/Editor";
 import { Inspector, type WhatIfExtra } from "./components/Inspector";
 import { AddRobotDialog } from "./components/AddRobotDialog";
 import { LicenseDialog } from "./components/LicenseDialog";
+import { LivePlay } from "./components/LivePlay";
 import { Library } from "./components/Library";
 import { Stage, robotSource } from "./components/Stage";
 import { Timeline } from "./components/Timeline";
@@ -219,6 +220,9 @@ export default function App() {
   const [attempt, setAttempt] = useState(0);
   const [canRetry, setCanRetry] = useState(false);
   const [compare, setCompare] = useState(false);
+  // Live play of the robot on show; it ends when another robot is picked.
+  const [playing, setPlaying] = useState(false);
+  useEffect(() => setPlaying(false), [robotKey]);
   const [other, setOther] = useState<RunDetail | null>(null);
   const [ready, setReady] = useState<string | null>(null);
   const [view, setView] = useState<"robots" | "build">(() => placeFromHash(window.location.hash).view);
@@ -577,7 +581,10 @@ export default function App() {
     }
   };
 
-  const hasStage = !!robot && robot.installed && robot.hasResults;
+  // An arm has no shoves to replay: playing it live is its page.
+  const isArm = robot?.base === "fixed";
+  const livePlay = !STATIC && !!robot && robot.installed && (playing || isArm);
+  const hasStage = !!robot && robot.installed && robot.hasResults && !livePlay;
   const busy = job?.state === "running" || job?.state === "cancelling" || job?.outcome_unknown;
   live.current = { robotKey, hasStage, robots };
 
@@ -639,7 +646,12 @@ export default function App() {
             Open report
           </a>
         )}
-        {view === "robots" && !STATIC && (
+        {view === "robots" && !STATIC && robot?.installed && !isArm && (
+          <button type="button" className="ghost" aria-pressed={playing} onClick={() => setPlaying(!playing)}>
+            {playing ? "Back to the check-up" : "Play live"}
+          </button>
+        )}
+        {view === "robots" && !STATIC && !isArm && (
           <button
             type="button"
             className="primary"
@@ -727,7 +739,7 @@ export default function App() {
       )}
 
       {view === "robots" && (
-      <div className={`shell${hasStage ? "" : " solo"}`}>
+      <div className={`shell${hasStage || livePlay ? "" : " solo"}`}>
         <Library
           robots={robots}
           selected={robotKey ?? ""}
@@ -745,37 +757,42 @@ export default function App() {
           onAddRobot={() => setAdding(true)}
         />
 
-        <main className="center" id="player" tabIndex={-1}>
-          {!loaded && <div className="stage-note">Loading…</div>}
-          {loaded && robot && source && hasStage && !pairShown && <Stage source={source} run={detail} playback={playback} />}
-          {loaded && robot && source && hasStage && pairShown && detail && other && (
-            <div className="pair" data-testid="pair">
-              {(mirrored ? [other, detail] : [detail, other]).map((r) => (
-                <Stage
-                  key={r.id}
-                  source={source}
-                  run={r}
-                  playback={playback}
-                  follower={r.id !== detail.id}
-                  label={pairName(r, r.id === detail.id ? other : detail)}
-                />
-              ))}
-            </div>
-          )}
-          {loaded && robot && !hasStage && (
-            <Hero
-              robot={robot}
-              job={job}
-              missing={missing}
-              onDownload={() => setLicenseFor(robot)}
-              onCheckup={() => checkup(robot)}
-              onRemove={() => removeRobot(robot)}
-              onCancel={() => void cancelJob()}
-              onConfirmStopped={() => void confirmStopped()}
-            />
-          )}
-          {hasStage && <Timeline playback={playback} run={detail} other={pairShown ? other : null} />}
-        </main>
+        {livePlay && robot && (
+          <LivePlay key={robot.key} robot={robot} onClose={isArm ? undefined : () => setPlaying(false)} />
+        )}
+        {!livePlay && (
+          <main className="center" id="player" tabIndex={-1}>
+            {!loaded && <div className="stage-note">Loading…</div>}
+            {loaded && robot && source && hasStage && !pairShown && <Stage source={source} run={detail} playback={playback} />}
+            {loaded && robot && source && hasStage && pairShown && detail && other && (
+              <div className="pair" data-testid="pair">
+                {(mirrored ? [other, detail] : [detail, other]).map((r) => (
+                  <Stage
+                    key={r.id}
+                    source={source}
+                    run={r}
+                    playback={playback}
+                    follower={r.id !== detail.id}
+                    label={pairName(r, r.id === detail.id ? other : detail)}
+                  />
+                ))}
+              </div>
+            )}
+            {loaded && robot && !hasStage && (
+              <Hero
+                robot={robot}
+                job={job}
+                missing={missing}
+                onDownload={() => setLicenseFor(robot)}
+                onCheckup={() => checkup(robot)}
+                onRemove={() => removeRobot(robot)}
+                onCancel={() => void cancelJob()}
+                onConfirmStopped={() => void confirmStopped()}
+              />
+            )}
+            {hasStage && <Timeline playback={playback} run={detail} other={pairShown ? other : null} />}
+          </main>
+        )}
 
         {robot && hasStage && (
           <Inspector

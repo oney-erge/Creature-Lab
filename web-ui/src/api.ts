@@ -4,6 +4,9 @@ import type {
   CreatureCatalog,
   ImproveResponse,
   Job,
+  LiveCommand,
+  LiveDescription,
+  LiveFrame,
   OwnShove,
   PackReport,
   PluginValue,
@@ -15,6 +18,7 @@ import type {
   SceneDescription,
   ShareCard,
   ShoveResult,
+  TorqueReport,
 } from "./types";
 
 declare global {
@@ -141,4 +145,10 @@ export const api = {
   creatureMesh: (id: string, mesh: number) => getBuffer(`/api/creatures/${id}/mesh/${mesh}`),
   creaturePoses: (id: string) => getBuffer(`/api/creatures/${id}/poses`),
   creatureOverlay: (id: string) => getBuffer(`/api/creatures/${id}/overlay`),
+  liveStart: (robot: string, policy?: string) => postJSON<LiveDescription>("/api/live/start", { robot, policy }),
+  liveFrame: (id: string) => getJSON<LiveFrame>(`/api/live/${id}/frame`),
+  liveCommand: (id: string, command: LiveCommand) => postJSON<{ ok: boolean }>(`/api/live/${id}/command`, command),
+  liveStop: (id: string) => postJSON<{ stopped: string }>(`/api/live/${id}/stop`),
+  liveSavePose: (id: string) => postJSON<{ saved: string }>(`/api/live/${id}/save-pose`),
+  torques: (robot: string, loadKg = 0) => getJSON<TorqueReport>(`/api/robots/${robot}/torques?load_kg=${loadKg}`),
 };

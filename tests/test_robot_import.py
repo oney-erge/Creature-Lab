@@ -299,7 +299,7 @@ def test_the_assistant_imports_a_robot_and_sizes_its_motors(tmp_path):
     assert tools.import_robot(str(tmp_path / "missing.urdf"))["imported"] is False
 
 
-def test_the_app_imports_a_model_file_and_keeps_arms_for_live_play(tmp_path):
+def test_the_app_imports_a_model_file_and_lists_an_arm_as_bolted_down(tmp_path):
     pytest.importorskip("fastapi")
     from fastapi.testclient import TestClient
 
@@ -324,5 +324,5 @@ def test_the_app_imports_a_model_file_and_keeps_arms_for_live_play(tmp_path):
 
     arm = client.post("/api/robots/add", json={"path": str(arm_urdf(tmp_path / "ws"))}).json()
     assert arm["added"] and "This is an arm" in arm["warnings"][0]
-    keys = [r["key"] for r in client.get("/api/robots").json()["robots"]]
-    assert "test_arm" not in keys  # arms come to the app with live play
+    listed = {r["key"]: r for r in client.get("/api/robots").json()["robots"]}
+    assert listed["test_arm"]["base"] == "fixed" and listed["test_dog"]["base"] == "free"

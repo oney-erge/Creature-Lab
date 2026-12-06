@@ -27,6 +27,7 @@ from creature_lab.web.creatures import (
 )
 from creature_lab.web.jobs import Jobs, RecoveryError, known_robot
 from creature_lab.web.library import Library
+from creature_lab.web.live import LiveError, LiveRunner, save_pose
 from creature_lab.web.scene import load_scene, overlay_payload
 from creature_lab.web.thumbs import Thumbnails, pick_time
 from creature_lab.web.whatif import (
@@ -80,6 +81,33 @@ class BuilderRequest(BaseModel):
 
 
 PluginValue = bool | int | float | str
+
+
+class LiveStart(BaseModel):
+    """Play a robot live: which robot, and which policy (default: holding still if it can)."""
+
+    robot: str
+    policy: str | None = None
+
+
+class LiveCommand(BaseModel):
+    """Changes to a live robot; anything left out stays as it is."""
+
+    #: Joint angles to move to, by joint name (posing by hand; the policy steps aside).
+    targets: dict[str, float] | None = None
+    #: Give the robot back to its policy (or to its default pose).
+    release: bool = False
+    #: A push: newtons along x, y and z, on a body (an index into the scene's bodies).
+    push: list[float] | None = Field(default=None, min_length=3, max_length=3)
+    push_body: int | None = Field(default=None, alias="pushBody")
+    push_seconds: float = Field(default=0.2, alias="pushSeconds")
+    load_kg: float | None = Field(default=None, alias="loadKg")
+    gravity: float | None = None
+    grip: float | None = None
+    paused: bool | None = None
+    reset: bool = False
+
+    model_config = {"populate_by_name": True}
 
 
 class OwnShove(BaseModel):
@@ -158,6 +186,7 @@ def create_app(
     app = FastAPI(title="Creature Lab", version=VERSION, docs_url=None, redoc_url=None)
     library = Library(checkup_root)
     jobs = jobs or Jobs(checkup_root)
+    live = LiveRunner()
     designer = designer or Designer()
     thumbnails = thumbnails or Thumbnails()
     builder = builder or Builder()
@@ -185,8 +214,6 @@ def create_app(
         have = library.robots_with_results()
         items = []
         for key, info in all_robots().items():
-            if info.base == "fixed":  # an arm: the app shows arms with live play (Phase 7.2)
-                continue
             summary = library.checkup_summary(key) if key in have else None
             clip = static / "clips" / f"{key}.webp"
             # A picture to show before the robot is downloaded (rendered from its model; shipped
@@ -199,6 +226,7 @@ def create_app(
                     "maker": info.maker,
                     "summary": info.summary,
                     "heightCm": info.height_cm,
+                    "base": info.base,
                     "credit": info.credit,
                     "licenseNotice": info.license_notice,
                     "nonCommercial": info.non_commercial,
@@ -266,9 +294,9 @@ def create_app(
         if arm:
             shown = result.key.replace("_", "-")
             report["warnings"] = [
-                "This is an arm. The app shows arms once it can play them live; for now check it "
-                f"from a terminal: creature-lab robots checkup {shown} (holding loads) and "
-                f"creature-lab robots torques {shown} (motor sizing).",
+                "This is an arm: the app plays it live (pose it, drag it, hang a load on its tip) "
+                "and sizes its motors. Its holding check runs from a terminal: "
+                f"creature-lab robots checkup {shown}",
                 *report["warnings"],
             ]
         if scratch is not None:
@@ -335,6 +363,73 @@ def create_app(
         _require_robot(key)
         if not is_installed(key):
             raise HTTPException(409, f"{robot_info(key).title} is not downloaded yet")
+
+    # ---- live play ------------------------------------------------------------------------
+    @app.post("/api/live/start")
+    def live_start(body: LiveStart) -> dict:
+        """Start simulating a robot live (stopping any other live robot)."""
+        _require_installed(body.robot)
+        try:
+            session = live.start(body.robot, body.policy)
+        except KeyError as error:
+            raise HTTPException(422, str(error).strip("'")) from error
+        return session.describe()
+
+    def _live(session_id: str):
+        try:
+            return live.get(session_id)
+        except KeyError as error:
+            raise HTTPException(404, "that live robot has stopped; start it again") from error
+
+    @app.get("/api/live/{session_id}/frame")
+    def live_frame(session_id: str) -> dict:
+        return _live(session_id).frame()
+
+    @app.post("/api/live/{session_id}/command")
+    def live_command(session_id: str, body: LiveCommand) -> dict:
+        session = _live(session_id)
+        try:
+            if body.reset:
+                session.reset()
+            if body.release:
+                session.release()
+            if body.targets:
+                session.set_targets(body.targets)
+            if body.push is not None:
+                session.push(body.push, body.push_body, body.push_seconds)
+            if body.load_kg is not None or body.gravity is not None or body.grip is not None:
+                session.set_world(load_kg=body.load_kg, gravity=body.gravity, grip=body.grip)
+            if body.paused is not None:
+                session.set_paused(body.paused)
+        except LiveError as error:
+            raise HTTPException(422, str(error)) from error
+        return {"ok": True}
+
+    @app.post("/api/live/{session_id}/stop")
+    def live_stop(session_id: str) -> dict:
+        live.stop(session_id)
+        return {"stopped": session_id}
+
+    @app.post("/api/live/{session_id}/save-pose")
+    def live_save_pose(session_id: str) -> dict:
+        """Write the live pose as the robot's default pose (an imported robot's robot.toml)."""
+        session = _live(session_id)
+        try:
+            path = save_pose(session.robot, session.targets())
+        except LiveError as error:
+            raise HTTPException(409, str(error)) from error
+        load_scene.cache_clear()
+        return {"saved": path.name}
+
+    @app.get("/api/robots/{key}/torques")
+    def robot_torques(key: str, load_kg: float = 0.0) -> dict:
+        """Motor sizing: the torque each joint needs to hold the robot up (see torques.py)."""
+        _require_installed(key)
+        if not 0 <= load_kg <= 2000:
+            raise HTTPException(422, "load_kg is 0 to 2000")
+        from creature_lab.robots.torques import motor_sizing
+
+        return motor_sizing(key, load_kg=load_kg, samples=300).to_dict()
 
     # ---- robot meshes --------------------------------------------------------------------
     @app.get("/api/robots/{key}/scene")

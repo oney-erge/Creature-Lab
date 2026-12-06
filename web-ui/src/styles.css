@@ -1658,3 +1658,81 @@ code {
   display: flex;
   gap: 16px;
 }
+
+/* ---- live play ---- */
+.live-stage .stage-canvas {
+  touch-action: none; /* a drag pushes the robot rather than scrolling the page */
+}
+.live-hint {
+  position: absolute;
+  left: 14px;
+  bottom: 12px;
+}
+.live-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.live-buttons button[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.push-pad {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.live-joints {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 46vh;
+  overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-width: thin;
+}
+.live-joint .slider-head span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.torque-bar {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+  overflow: hidden;
+}
+.torque-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--teal);
+  transition: width 0.12s linear;
+}
+.torque-bar.warn > span {
+  background: var(--amber);
+}
+.torque-bar.bad > span {
+  background: var(--red);
+}
+table.sizing {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+table.sizing th,
+table.sizing td {
+  text-align: left;
+  padding: 4px 6px 4px 0;
+  border-bottom: 1px solid var(--line);
+}
+table.sizing th {
+  color: var(--muted);
+  font-weight: 600;
+}
+.load-warn {
+  color: var(--amber);
+}
+.load-bad {
+  color: var(--red);
+  font-weight: 700;
+}
