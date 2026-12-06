@@ -121,6 +121,18 @@ def _kind(name: str) -> str:
     return "other"
 
 
+def _folder_kind(folder: Path) -> tuple[str | None, bool]:
+    """A results folder's robot, and whether it ran with sandbox plug-ins."""
+    first = next(folder.glob("*/checkup.json"), None)
+    if first is None:
+        return None, False
+    try:
+        data = json.loads(first.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None, False
+    return data.get("robot"), bool(data.get("techniques") or data.get("disturbances"))
+
+
 def _natural(name: str) -> tuple:
     """Sort key that reads numbers as numbers: 4 cm before 16 cm, 50 N before 300 N, a 0.15x grip
     before 0.3x (as text, "16" < "4" and "300N" < "50N")."""
@@ -198,11 +210,23 @@ class Library:
         return sorted(found, key=lambda path: path.stat().st_mtime, reverse=True)
 
     def newest_folder(self, robot: str) -> Path | None:
+        """The newest plain check-up of ``robot`` (one with sandbox plug-ins only when there is no
+        plain one): the app's main view, so testing a technique never replaces it."""
+        fallback = None
         for folder in self.checkup_folders():
-            first = next(folder.glob("*/checkup.json"))
-            if json.loads(first.read_text(encoding="utf-8")).get("robot") == robot:
+            owner, with_plugins = _folder_kind(folder)
+            if owner != robot:
+                continue
+            if not with_plugins:
                 return folder
-        return None
+            fallback = fallback or folder
+        return fallback
+
+    def sandbox_folders(self, robot: str) -> list[Path]:
+        """Check-ups of ``robot`` that ran with sandbox plug-ins, newest first."""
+        return [
+            folder for folder in self.checkup_folders() if _folder_kind(folder) == (robot, True)
+        ]
 
     def robots_with_results(self) -> set[str]:
         return {robot for robot in all_robots() if self.newest_folder(robot) is not None}

@@ -39,8 +39,20 @@ build editor.
   harder or gentler shove, a very slippery floor, half speed or faster walking, a 6 kg load on the
   G1, a weak battery on the Microduck) and runs the robot again, about a second or two on a laptop.
   The new run opens next to the original with a sentence saying what the change did. It is saved
-  with the check-up under **What if**, and asking again reuses it. The browser only picks a change
-  from a fixed menu; it never sends numbers.
+  with the check-up under **What if**, and asking again reuses it.
+  - **Your own shove**: set how hard (up to twice the check-up's strongest shove), which way and
+    when, then *Shove it*.
+  - **Sandbox plug-ins**: the [disturbances and techniques](SANDBOX.md) you have loaded (a gust,
+    the Moon's gravity, noisy sensors, smoothed actions, your own) are in the same menu. The ⚙
+    button beside one shows its settings; change them and *Run with these settings*.
+- **Prove a fix.** At the end of the panel, pick a technique and *Run the check-up with it*: the
+  whole check-up runs again with the technique wrapped around the policy (as long as a check-up
+  takes), and the panel says which tests got better or worse than the plain check-up. The main
+  view stays on the plain check-up. *Sandbox plug-ins* lists what is loaded, any file that failed
+  to load, and *Reload plug-ins* picks up a file you have just saved.
+- **Share this result.** *Share this result* under the check-up's summary opens the robustness
+  card (an SVG image: the shove grid and every terrain, damage, grip and load test) in a new tab,
+  and copies a sentence and a Markdown line for a README.
 - **Watch a run.** The robot is drawn from its real meshes with a follow camera. The first run
   shown is a middle-strength shove that the robot got up from. Playback slows to 0.3x through
   the shove and the fall, as in the films; you can switch that off, pause, scrub, or change speed
@@ -65,8 +77,8 @@ build editor.
 - **Save a clip.** The camera button on the 3D view records the run from a moment before the
   shove to two seconds after the outcome, slow motion included, with the credit line on the
   video, and saves it as a WebM file.
-- **Build your own.** Pick a quadruped, hexapod, worm or humanoid, reshape it with sliders, and
-  see it in 3D as you move them. *Run simulation* runs it toward a goal (move forward, reach a
+- **Build your own.** Pick a quadruped, hexapod, worm or humanoid, reshape it with sliders (each
+  shows its unit: m, kg, rad, Hz), and see it in 3D as you move them. *Run simulation* runs it toward a goal (move forward, reach a
   target, stay balanced) with its packaged gait and shows what happened. After a run:
   - **Test shoves** kicks it sideways from each side at nine strengths (0.2 to 5 m/s of sideways
     speed, which is also stated as the force that gives that speed in 0.2 s, the length of a robot
@@ -111,7 +123,9 @@ and explanation (`data/runs/<run>/`), and card pictures. Open `demo/index.html` 
 (the paths are relative, so `/demo/` works as well as `/`). The page is the same app in *static
 mode*: the same library, 3D view, timeline, side-by-side view and explanations, with a banner that
 says it is a recording and how to run the real thing. The buttons that need a server (download,
-check-up, "what if", Build your own, Add your own robot) are not there.
+check-up, "what if", your own shove, Prove a fix, Share, Build your own, Add your own robot) are
+not there. `LICENSES.txt` holds each exported robot's credit, notice and license text (the BSD
+3-Clause text of Unitree's files, for example), and the banner links to it.
 
 - Only robots with a saved check-up are exported (`--robot` narrows it). A robot whose files are
   non-commercial, such as Microduck (CC BY-NC-SA meshes), is left out unless you pass
@@ -120,6 +134,11 @@ check-up, "what if", Build your own, Add your own robot) are not there.
   hands such as the H1-2 is the largest).
 - The export folder must be empty, new, or an earlier export: the command refuses to write into
   anything else, and a repeat run replaces only its own `data/` and `assets/`.
+
+The [online demo](https://oneyerge.com/Creature-Lab/) is made this way by
+`.github/workflows/demo.yml`: on each published release (or by hand), a fresh Linux machine checks
+up the Unitree G1, the 29-joint G1 and the H1, exports them and publishes the folder to GitHub
+Pages. Nothing of it is committed to the repository.
 
 ## How it is built
 
@@ -164,6 +183,10 @@ The app is meant for your own machine.
   sends no CORS headers.
 - The browser never supplies a file path. Runs are addressed by opaque ids the server derived,
   and static files cannot escape the bundle folder.
+- Numbers from the browser are checked before anything runs: your own shove must be within twice
+  the check-up's strongest shove and inside the run, and a plug-in's settings must be ones it
+  declares, of the same type. The browser can use and reload plug-ins, but never add a folder of
+  them (that is `creature-lab robots plugins add`, on your command line).
 - Robot downloads need an explicit license acknowledgement in the request, in addition to the
   dialog.
 - `--host` other than a loopback address prints a warning: the app can start CPU-heavy jobs and

@@ -1398,6 +1398,112 @@ code {
   font-size: 13px;
   padding: 6px 12px;
 }
+.eyebrow.sub {
+  margin-top: 14px;
+}
+
+/* ---- the sandbox: plug-ins with settings, your own shove, proving a fix, sharing ---- */
+.plugin-option {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.plugin-option.open {
+  flex-basis: 100%;
+}
+.plugin-buttons {
+  display: inline-flex;
+  gap: 4px;
+}
+.whatifs .gear {
+  padding: 6px 9px;
+  min-height: 0;
+}
+.plugin-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+}
+.setting {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--soft);
+}
+.setting input[type="number"],
+.setting input[type="text"],
+.prove-row select {
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  padding: 5px 8px;
+}
+.setting input[type="number"],
+.setting input[type="text"] {
+  width: 110px;
+}
+.setting.check {
+  justify-content: flex-start;
+}
+.own-shove {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-2);
+}
+.own-shove .primary {
+  align-self: flex-start;
+}
+.prove-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 6px;
+}
+.prove-row select {
+  flex: 1 1 140px;
+  min-height: 40px;
+}
+.sandbox-result {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-2);
+}
+.sandbox-result p {
+  margin: 4px 0;
+}
+.small-verdict {
+  font-size: 15px;
+}
+.plugins-list {
+  margin-top: 12px;
+  font-size: 13px;
+}
+.plugins-list summary {
+  cursor: pointer;
+  color: var(--soft);
+}
+.plugins-list ul {
+  margin: 8px 0;
+  padding-left: 18px;
+}
+.plugins-list li {
+  margin: 3px 0;
+}
+.share {
+  margin-top: 10px;
+}
 
 /* ---- adding your own robot ---- */
 .add-robot {
@@ -1529,6 +1635,8 @@ code {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
 /* ---- an exported, recorded copy of the app ---- */
 .static-note {
   display: flex;
@@ -1545,4 +1653,8 @@ code {
 .static-note a {
   font-weight: 600;
   white-space: nowrap;
+}
+.static-links {
+  display: flex;
+  gap: 16px;
 }

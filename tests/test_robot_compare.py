@@ -159,6 +159,9 @@ def test_the_compare_command_can_fail_a_build(good, bad, tmp_path):
     assert plain.exit_code == 0, plain.stdout
     assert strict.exit_code == 1  # worse, and asked to fail
     assert clean.exit_code == 0 and "No change" in clean.stdout
+    # A Windows pipe's encoding (Rich swaps its own box lines there, not the words).
+    title = next(line for line in plain.stdout.splitlines() if "->" in line)
+    title.strip().encode("cp1252")
     assert (out / "c.json").is_file() and "worse" in (out / "c.md").read_text(encoding="utf-8")
 
 

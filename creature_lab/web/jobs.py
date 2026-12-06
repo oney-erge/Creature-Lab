@@ -49,6 +49,8 @@ class Job:
     outcome_unknown: bool = False
     cancel_signal_failed: bool = False
     cancel_signal_sent: bool = False
+    #: For a check-up with sandbox plug-ins: the CLI's --technique/--disturb arguments.
+    sandbox: list[str] = field(default_factory=list)
 
     def snapshot(self) -> dict:
         return {
@@ -65,6 +67,7 @@ class Job:
             "outcome_unknown": self.outcome_unknown,
             "cancel_signal_failed": self.cancel_signal_failed,
             "cancel_signal_sent": self.cancel_signal_sent,
+            "sandbox": list(self.sandbox),
         }
 
 
@@ -244,10 +247,12 @@ class Jobs:
             self._persist(job)
 
     # ---- check-up ------------------------------------------------------------------------
-    def start_checkup(self, robot: str) -> Job:
+    def start_checkup(self, robot: str, sandbox: Sequence[str] = ()) -> Job:
+        """Start a check-up; ``sandbox`` is validated --technique/--disturb CLI arguments."""
         job, created = self._register("checkup", robot)
         if not created:
             return job
+        job.sandbox = list(sandbox)
         assert job.output is not None  # Assigned with the durable admission record.
         out = self._root / job.output
         threading.Thread(target=self._checkup, args=(job, out), daemon=True).start()
@@ -258,7 +263,7 @@ class Jobs:
         steps = 0
         try:
             process = self._launcher(
-                ["robots", "checkup", job.robot.replace("_", "-"), "--out", str(out)]
+                ["robots", "checkup", job.robot.replace("_", "-"), "--out", str(out), *job.sandbox]
             )
             with self._lock:
                 job.process = process

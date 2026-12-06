@@ -1,0 +1,62 @@
+name: Online demo
+
+# The recorded demo on GitHub Pages: the check-ups of the Unitree G1, the 29-joint G1 and the H1
+# (BSD 3-Clause and Apache-2.0 files; `--yes` accepts their notices), exported as plain files with
+# `creature-lab app --export-static`, and LICENSES.txt beside them. Microduck's meshes are
+# non-commercial and are never published. Runs when a release is published, and by hand.
+
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      MUJOCO_GL: osmesa # card pictures are rendered on the CPU
+      PYOPENGL_PLATFORM: osmesa
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          cache-suffix: demo
+      - run: uv python install 3.11
+      - run: sudo apt-get update && sudo apt-get install -y libosmesa6
+      - run: uv sync --extra robots --extra web
+      - name: Check up the robots
+        run: |
+          for robot in unitree_g1 unitree_g1_29dof unitree_h1; do
+            uv run creature-lab robots checkup "$robot" --yes
+          done
+      - name: Export the demo
+        run: |
+          uv run creature-lab app --checkups outputs/checkup --export-static _site \
+            --robot unitree_g1 --robot unitree_g1_29dof --robot unitree_h1
+          touch _site/.nojekyll
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write # publish the site
+      id-token: write # prove the deployment comes from this workflow
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

@@ -8,7 +8,7 @@ from typing import Any
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from creature_lab import VERSION
 from creature_lab.robots.catalog import all_robots, robot_info
@@ -28,7 +28,14 @@ from creature_lab.web.jobs import Jobs, RecoveryError, known_robot
 from creature_lab.web.library import Library
 from creature_lab.web.scene import load_scene, overlay_payload
 from creature_lab.web.thumbs import Thumbnails, pick_time
-from creature_lab.web.whatif import WhatIfError, is_what_if, options, run_what_if
+from creature_lab.web.whatif import (
+    OWN_SHOVE,
+    WhatIfError,
+    is_what_if,
+    options,
+    run_what_if,
+    shove_limits,
+)
 
 STATIC_DIR = Path(__file__).parent / "static"
 #: Browsers send this host name for pages served from this machine; anything else is another
@@ -70,10 +77,36 @@ class BuilderRequest(BaseModel):
     preset: str
 
 
+PluginValue = bool | int | float | str
+
+
+class OwnShove(BaseModel):
+    """ "Your own shove": strength, side and moment (checked against limits in ``whatif.py``)."""
+
+    push_n: float
+    push_side: str
+    push_at_s: float
+
+
 class WhatIfRequest(BaseModel):
-    """A change from the fixed menu in ``web/whatif.py``; never numbers or paths."""
+    """A change from the menu in ``web/whatif.py``, with your own shove or a plug-in's settings
+    when asked for; never paths or code."""
 
     change: str
+    shove: OwnShove | None = None
+    params: dict[str, PluginValue] | None = Field(default=None, max_length=16)
+
+
+class PluginRequest(BaseModel):
+    name: str = Field(max_length=48)
+    params: dict[str, PluginValue] = Field(default_factory=dict, max_length=16)
+
+
+class CheckupRequest(BaseModel):
+    """A check-up, optionally with sandbox plug-ins on every test (to prove a fix)."""
+
+    techniques: list[PluginRequest] = Field(default_factory=list, max_length=4)
+    disturbances: list[PluginRequest] = Field(default_factory=list, max_length=4)
 
 
 class ImproveRequest(BaseModel):
@@ -300,6 +333,7 @@ def create_app(
             "tilt": _tilt_series(run),
             "credit": info.credit,
             "whatIfs": _what_ifs(entry),
+            "shoveRange": _shove_range(entry),
             "terrain": terrain_description(run.scenario.terrain),
         }
 
@@ -307,7 +341,24 @@ def create_app(
         """The one-click changes offered for a run (none for a what-if run or a missing robot)."""
         if entry.what_if is not None or not is_installed(entry.robot) or missing_extra():
             return []
-        return [{"key": o.key, "label": o.label} for o in options(entry.scenario, entry.robot)]
+        return [
+            {"key": o.key, "label": o.label}
+            if o.kind is None
+            else {
+                "key": o.key,
+                "label": o.label,
+                "kind": o.kind,
+                "params": o.params,
+                "summary": o.summary,
+            }
+            for o in options(entry.scenario, entry.robot)
+        ]
+
+    def _shove_range(entry: Any) -> dict | None:
+        """Limits for "your own shove" on this run (none for a what-if or a missing robot)."""
+        if entry.what_if is not None or not is_installed(entry.robot) or missing_extra():
+            return None
+        return shove_limits(entry.scenario, entry.robot)
 
     @app.post("/api/runs/{run_id}/whatif")
     def what_if(run_id: str, body: WhatIfRequest) -> dict:
@@ -322,7 +373,13 @@ def create_app(
             raise HTTPException(409, "ask from the original run, not from a what-if")
         try:
             folder = run_what_if(
-                entry.folder, entry.scenario, entry.robot, entry.title, body.change
+                entry.folder,
+                entry.scenario,
+                entry.robot,
+                entry.title,
+                body.change,
+                shove=body.shove.model_dump() if body.shove and body.change == OWN_SHOVE else None,
+                params=body.params,
             )
         except WhatIfError as error:
             raise HTTPException(422, str(error)) from error
@@ -367,14 +424,132 @@ def create_app(
             raise HTTPException(503, str(exc)) from exc
 
     @app.post("/api/robots/{key}/checkup")
-    def checkup(key: str) -> dict:
+    def checkup(key: str, body: CheckupRequest | None = None) -> dict:
         _require_installed(key)
         if missing_extra():
             raise HTTPException(409, f"missing packages: {', '.join(missing_extra())}")
+        sandbox = _sandbox_args(body) if body else []
         try:
-            return jobs.start_checkup(key).snapshot()
+            return jobs.start_checkup(key, sandbox).snapshot()
         except RecoveryError as exc:
             raise HTTPException(503, str(exc)) from exc
+
+    def _sandbox_args(body: CheckupRequest) -> list[str]:
+        """Each plug-in checked by its own declaration, as the CLI's --technique/--disturb."""
+        from creature_lab.robots.plugins import PluginError, load_plugins, resolve
+
+        load_plugins()
+        args: list[str] = []
+        for flag, kind, items in (
+            ("--technique", "technique", body.techniques),
+            ("--disturb", "disturbance", body.disturbances),
+        ):
+            for item in items:
+                try:
+                    use = resolve(kind, item.name, item.params)  # type: ignore[arg-type]
+                except PluginError as error:
+                    raise HTTPException(422, str(error)) from error
+                values = [f"{k}={v}" for k, v in use.params.items()]
+                if any(ch in value for value in values for ch in ",:"):
+                    raise HTTPException(422, "a setting cannot contain ',' or ':'")
+                args += [flag, use.name + (":" + ",".join(values) if values else "")]
+        return args
+
+    # ---- sandbox plug-ins ----------------------------------------------------------------
+    def _plugins_payload(force: bool) -> dict:
+        from creature_lab.robots.plugins import load_plugins, plugin_folders, plugins
+
+        failed = load_plugins(force=force)
+        return {
+            "plugins": [{**p.card(), "menu": p.menu} for p in plugins()],
+            "failed": [{"file": file, "error": error} for file, error in failed.items()],
+            "folders": [str(folder) for folder in plugin_folders()],
+        }
+
+    @app.get("/api/plugins")
+    def plugin_list() -> dict:
+        return _plugins_payload(force=False)
+
+    @app.post("/api/plugins/reload")
+    def plugin_reload() -> dict:
+        return _plugins_payload(force=True)
+
+    @app.get("/api/robots/{key}/sandbox-checkups")
+    def sandbox_checkups(key: str) -> dict:
+        """Check-ups run with plug-ins, each compared with the plain one, policy by policy."""
+        from creature_lab.robots.checkup import read_checkup
+        from creature_lab.robots.compare import CompareError, compare_checkups
+
+        _require_robot(key)
+        plain = library.newest_folder(key)
+        plain_by_policy = {}
+        if plain is not None:
+            for file in plain.glob("*/checkup.json"):
+                checkup = read_checkup(file.parent)
+                if not (checkup.techniques or checkup.disturbances):
+                    plain_by_policy[checkup.policy] = checkup
+        found = []
+        for folder in library.sandbox_folders(key):
+            for file in sorted(folder.glob("*/checkup.json")):
+                after = read_checkup(file.parent)
+                before = plain_by_policy.get(after.policy)
+                item: dict[str, Any] = {
+                    "folder": folder.name,
+                    "policy": after.policy,
+                    "policyTitle": robot_info(key).policy(after.policy).title,
+                    "techniques": [t.model_dump() for t in after.techniques],
+                    "disturbances": [d.model_dump() for d in after.disturbances],
+                    "with": ", ".join(u.text() for u in [*after.techniques, *after.disturbances]),
+                    "neverFallsUpTo": after.never_falls_up_to_n,
+                    "comparison": None,
+                }
+                if before is not None:
+                    try:
+                        comparison = compare_checkups(before, after)
+                    except CompareError:
+                        comparison = None
+                    if comparison is not None:
+                        item["comparison"] = {
+                            "summary": comparison.summary(),
+                            "better": [c.label for c in comparison.improvements],
+                            "worse": [c.label for c in comparison.regressions],
+                            "neverFallsUpToBefore": before.never_falls_up_to_n,
+                        }
+                found.append(item)
+        return {"checkups": found}
+
+    # ---- share --------------------------------------------------------------------------
+    def _plain_checkup(key: str, policy: str | None):
+        from creature_lab.robots.checkup import read_checkup
+
+        folder = library.newest_folder(key)
+        files = sorted(folder.glob("*/checkup.json")) if folder else []
+        chosen = [f for f in files if policy is None or f.parent.name == policy] or files
+        if not chosen:
+            raise HTTPException(404, "no check-up yet")
+        return read_checkup(chosen[0].parent)
+
+    @app.get("/api/robots/{key}/card.svg")
+    def share_card_svg(key: str, policy: str | None = None) -> Response:
+        """The robustness card (SVG) of the newest check-up, for a README, a post or a slide."""
+        from creature_lab.robots.card import card_svg
+
+        _require_robot(key)
+        return Response(
+            card_svg(_plain_checkup(key, policy)), media_type="image/svg+xml", headers=_NO_STORE
+        )
+
+    @app.get("/api/robots/{key}/card")
+    def share_card(key: str, policy: str | None = None) -> dict:
+        from creature_lab.robots.card import claim, markdown
+
+        _require_robot(key)
+        checkup = _plain_checkup(key, policy)
+        return {
+            "claim": claim(checkup),
+            "markdown": markdown(checkup, f"{key}-robustness-card.svg"),
+            "svg": f"/api/robots/{key}/card.svg?policy={checkup.policy}",
+        }
 
     @app.post("/api/builder")
     def open_builder(body: BuilderRequest) -> dict:

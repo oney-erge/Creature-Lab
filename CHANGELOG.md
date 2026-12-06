@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 (2026-12-06)
 
 - **The sandbox: your own disturbances, techniques and fall rules.** A few lines of Python in an
   ordinary file (`creature_lab.sandbox`): a *disturbance* acts on the world every step (push any
@@ -22,6 +22,28 @@
   nothing to install.
 - **A shove timed after the end of a run** no longer breaks the explanation (it never happened, and
   the verdict no longer mentions it). A What if run is now validated as a whole scenario.
+- **The sandbox in the app.** Under **What if**: *Your own shove* (how hard, which way, when;
+  up to twice the check-up's strongest) and the loaded plug-ins, each with a ⚙ button to change
+  its settings before it runs. **Prove a fix** runs the whole check-up with a technique and says
+  which tests got better or worse than the plain check-up, which stays the main view; it also
+  lists the loaded plug-ins and reloads them after you save a file. **Share this result** opens
+  the robustness card as an SVG and copies a sentence and a README line.
+- **Try it online**: a recorded demo of the G1, the 29-joint G1 and the H1 check-ups at
+  https://oneyerge.com/Creature-Lab/, built by `.github/workflows/demo.yml` on each release. An
+  export now carries `LICENSES.txt` (each robot's credit, notice and license text), linked from
+  the page.
+- The designer's sliders show their units (m, kg, rad, Hz).
+- **On MuJoCo the designer says when a packaged gait stalls.** Without PyBullet (Windows, by
+  default) the humanoid's gait, tuned on PyBullet, drifted 0.07 m backwards and the run read
+  "Moved -0.07 m". It now reads "Went 0.07 m backwards and stayed upright", with "Gait: tuned on
+  PyBullet" first in the evidence (the hexapod's gets it too). A search of about 10,000 open-loop
+  gaits found no MuJoCo walk for the humanoid that stays up; see docs/KNOWN_ISSUES.md.
+- The recorded demo's banner is styled again: a missing brace in the stylesheet had nested its
+  rules inside the screen-reader-only rule since 0.4.0, so it showed as plain text.
+- `robots compare` no longer crashes on Windows when its output is piped or redirected (it
+  printed an arrow that cp1252 cannot encode).
+- The timeline no longer starts a moment before 0 s (a frame's timestamp could come before the
+  clock started, and the browser logged a negative width).
 - Roadmap: Phase 6 (sandbox, assistants and reach) in docs/project/GRAND_PLAN.md.
 
 Found by a user test of the app (G1, 29-joint G1 and H1 check-ups, the designer, side by side,

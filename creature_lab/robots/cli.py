@@ -434,9 +434,10 @@ def compare_command(
         console.print(f"[red]error:[/red] {exc}")
         raise typer.Exit(code=2) from exc
 
+    # Plain "->": a Windows console or pipe in cp1252 cannot print an arrow, and crashed on it.
     table = Table(
         title=f"{comparison.robot.replace('_', ' ')}: "
-        f"{comparison.before_policy} → {comparison.after_policy}"
+        f"{comparison.before_policy} -> {comparison.after_policy}"
     )
     for column in ("Test", "Before", "After", ""):
         table.add_column(column)

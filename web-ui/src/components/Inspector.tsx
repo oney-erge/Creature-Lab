@@ -1,5 +1,18 @@
 import { compareSentence, conditionStatus, did, dotLabel, dotsFor, limitText, outcomeTone, severity, totals, whatIfSentence } from "../format";
-import type { CheckupSummary, PolicySummary, RobotInfo, RunCard, RunDetail } from "../types";
+import type {
+  CheckupSummary,
+  OwnShove,
+  PluginValue,
+  PluginsResponse,
+  PolicySummary,
+  RobotInfo,
+  RunCard,
+  RunDetail,
+  SandboxCheckup,
+} from "../types";
+import { OwnShoveControls, PluginOption, ProveAFixPanel, ShareButton } from "./Sandbox";
+
+export type WhatIfExtra = { shove?: OwnShove; params?: Record<string, PluginValue> };
 
 interface Props {
   robot: RobotInfo;
@@ -15,10 +28,18 @@ interface Props {
   onTwin?: (id: string) => void;
   compare: boolean;
   onCompare: (on: boolean) => void;
-  /** Ask for the same run with one thing changed (a key from `run.whatIfs`). */
-  onWhatIf: (key: string) => void;
+  /** Ask for the same run with one thing changed (a key from `run.whatIfs`, or your own shove). */
+  onWhatIf: (key: string, extra?: WhatIfExtra) => void;
   /** The change being run right now, if any. */
   asking: string | null;
+  /** The sandbox (not in an exported copy): loaded plug-ins and check-ups run with a technique. */
+  sandbox?: {
+    plugins: PluginsResponse | null;
+    results: SandboxCheckup[];
+    busy: boolean;
+    onCheckupWith: (technique: string) => void;
+    onReload: () => void;
+  };
 }
 
 /** A pair is a "what if" when both runs are the same policy: the same robot with one change. */
@@ -119,8 +140,10 @@ function WhatIfPanel({
 }: {
   run: RunDetail;
   asking: string | null;
-  onWhatIf: (key: string) => void;
+  onWhatIf: (key: string, extra?: WhatIfExtra) => void;
 }) {
+  const builtIn = run.whatIfs.filter((o) => !o.kind);
+  const sandbox = run.whatIfs.filter((o) => o.kind);
   return (
     <section className="panel" data-testid="whatif">
       <h2 className="eyebrow">What if…</h2>
@@ -128,7 +151,7 @@ function WhatIfPanel({
         Change one thing and run it again. It takes a second or two and is saved with this check-up.
       </p>
       <div className="whatifs">
-        {run.whatIfs.map((option) => (
+        {builtIn.map((option) => (
           <button
             key={option.key}
             type="button"
@@ -141,6 +164,29 @@ function WhatIfPanel({
           </button>
         ))}
       </div>
+      {sandbox.length > 0 && (
+        <>
+          <h3 className="eyebrow sub">Sandbox plug-ins</h3>
+          <div className="whatifs">
+            {sandbox.map((option) => (
+              <PluginOption
+                key={option.key}
+                option={option}
+                asking={asking}
+                onRun={(key, params) => onWhatIf(key, params ? { params } : undefined)}
+              />
+            ))}
+          </div>
+        </>
+      )}
+      {run.shoveRange && (
+        <OwnShoveControls
+          key={run.id}
+          range={run.shoveRange}
+          asking={asking}
+          onShove={(shove) => onWhatIf("own_shove", { shove })}
+        />
+      )}
     </section>
   );
 }
@@ -237,6 +283,7 @@ export function Inspector({
   onCompare,
   onWhatIf,
   asking,
+  sandbox,
 }: Props) {
   const policy = checkup?.policies.find((p) => p.policy === policyKey) ?? checkup?.policies[0] ?? null;
   return (
@@ -261,6 +308,7 @@ export function Inspector({
           )}
           <p className="body">{policy.summary}</p>
           <p className="muted small">{policy.baseline}</p>
+          {sandbox && <ShareButton robot={robot.key} policy={policy.policy} />}
         </section>
       )}
 
@@ -280,7 +328,9 @@ export function Inspector({
         <FixPanel run={run} twin={twin} twins={twins} onTwin={onTwin} onCompare={onCompare} />
       )}
 
-      {run && run.whatIfs.length > 0 && <WhatIfPanel run={run} asking={asking} onWhatIf={onWhatIf} />}
+      {run && (run.whatIfs.length > 0 || run.shoveRange) && (
+        <WhatIfPanel run={run} asking={asking} onWhatIf={onWhatIf} />
+      )}
 
       {policy && policy.shoves.length > 0 && <ShoveMatrix policy={policy} onRun={onRun} />}
 
@@ -303,6 +353,15 @@ export function Inspector({
             ))}
           </ul>
         </section>
+      )}
+      {sandbox && (
+        <ProveAFixPanel
+          plugins={sandbox.plugins}
+          results={sandbox.results}
+          busy={sandbox.busy}
+          onCheckupWith={sandbox.onCheckupWith}
+          onReload={sandbox.onReload}
+        />
       )}
     </aside>
   );

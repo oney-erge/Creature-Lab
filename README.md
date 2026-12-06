@@ -21,6 +21,8 @@
 <p align="center"><sub>The real app on saved runs: a 150 N shove, why it fell, and one click to try it gentler.
 <a href="https://oneyerge.com/media/creature-lab-tour.mp4">Watch the 1-minute tour</a>. Unitree G1 model and policy by Unitree Robotics, BSD 3-Clause. Simulation.</sub></p>
 
+<p align="center"><a href="https://oneyerge.com/Creature-Lab/"><strong>Try it online</strong></a>: the G1, the 29-joint G1 and the H1, every shove and terrain test in 3D, in your browser. Nothing to install.</p>
+
 Creature Lab runs published robots with their **real trained walking policies**. It shoves them at
 dozens of strengths and moments, walks them over stairs, ramps, rough ground and stepping stones,
 and tries a failing motor, late commands, slippery floors, loads and weak batteries. Then it
@@ -49,7 +51,8 @@ Either way it installs prebuilt packages only (no compiler, about 300 MB) and op
 whole check-up (40 shoves, then uneven ground, weak motors, late commands, slippery floors and loads)
 took 47 s from an empty cache.
 
-Nothing to install: [open the sandbox notebook in Colab](https://colab.research.google.com/github/oney-erge/Creature-Lab/blob/main/examples/sandbox.ipynb),
+Nothing to install: [try the recorded demo online](https://oneyerge.com/Creature-Lab/) (three
+Unitree robots' check-ups in 3D), or [open the sandbox notebook in Colab](https://colab.research.google.com/github/oney-erge/Creature-Lab/blob/main/examples/sandbox.ipynb),
 shove a robot, write a five-line balance reflex and prove it with a check-up.
 
 ## What you can do

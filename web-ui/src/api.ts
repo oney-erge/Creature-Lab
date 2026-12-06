@@ -4,11 +4,16 @@ import type {
   CreatureCatalog,
   ImproveResponse,
   Job,
+  OwnShove,
   PackReport,
+  PluginValue,
+  PluginsResponse,
   RobotsResponse,
   RunCard,
   RunDetail,
+  SandboxCheckup,
   SceneDescription,
+  ShareCard,
   ShoveResult,
 } from "./types";
 
@@ -106,9 +111,20 @@ export const api = {
   runThumbnail: (id: string) => at(`/api/runs/${id}/thumbnail`),
   reportUrl: (robot: string) => `/api/robots/${robot}/report/`,
   download: (robot: string) => postJSON<Job>(`/api/robots/${robot}/download`, { accept_license: true }),
-  startCheckup: (robot: string) => postJSON<Job>(`/api/robots/${robot}/checkup`),
-  whatIf: async (runId: string, change: string) =>
-    (await postJSON<{ run: RunCard }>(`/api/runs/${runId}/whatif`, { change })).run,
+  /** A check-up; with `techniques`, every test runs with them (to prove a fix). */
+  startCheckup: (robot: string, techniques?: { name: string; params?: Record<string, PluginValue> }[]) =>
+    postJSON<Job>(`/api/robots/${robot}/checkup`, techniques ? { techniques } : undefined),
+  plugins: () => getJSON<PluginsResponse>("/api/plugins"),
+  reloadPlugins: () => postJSON<PluginsResponse>("/api/plugins/reload"),
+  sandboxCheckups: async (robot: string) =>
+    (await getJSON<{ checkups: SandboxCheckup[] }>(`/api/robots/${robot}/sandbox-checkups`)).checkups,
+  shareCard: (robot: string, policy?: string) =>
+    getJSON<ShareCard>(`/api/robots/${robot}/card${policy ? `?policy=${encodeURIComponent(policy)}` : ""}`),
+  cardUrl: (robot: string, policy?: string) =>
+    `/api/robots/${robot}/card.svg${policy ? `?policy=${encodeURIComponent(policy)}` : ""}`,
+  /** "What if": a menu change, your own shove, or a plug-in with other settings. */
+  whatIf: async (runId: string, change: string, extra: { shove?: OwnShove; params?: Record<string, PluginValue> } = {}) =>
+    (await postJSON<{ run: RunCard }>(`/api/runs/${runId}/whatif`, { change, ...extra })).run,
   job: (id: string) => getJSON<Job>(`/api/jobs/${id}`),
   cancelJob: (id: string) => postJSON<Job>(`/api/jobs/${id}/cancel`),
   acknowledgeInterruption: (id: string) =>
