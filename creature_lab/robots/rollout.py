@@ -175,7 +175,11 @@ def _ground_contacts(robot: MujocoRobot) -> tuple[np.ndarray, float, float, floa
 
 def run_robot(robot: MujocoRobot) -> RobotRun:
     """Roll the scenario out at 50 Hz and return the recorded run."""
+    from creature_lab.robots import plugins
+
     scenario, model, data = robot.scenario, robot.model, robot.data
+    # Techniques wrap the policy and disturbances get their one-time setup, before the first step.
+    sandbox = plugins.start(robot)
     steps = int(round(scenario.seconds * CONTROL_HZ))
     columns: dict[str, list] = {
         name: [] for name in ("qpos", "qvel", "load", "upright", "trunk_pos", "com", "com_vel")
@@ -194,9 +198,11 @@ def run_robot(robot: MujocoRobot) -> RobotRun:
         pushing = scenario.push_n > 0 and push_on <= time_s < push_off
         force = scenario.push_sign * scenario.push_n if pushing else 0.0
         data.xfrc_applied[robot.trunk, 1] = force
+        sandbox.before_physics(time_s)
         for _ in range(robot.substeps):
             robot.physics_step()
         data.xfrc_applied[robot.trunk, 1] = 0.0
+        sandbox.after_physics()
         mujoco.mj_subtreeVel(model, data)
         outline, slide, lowest, edge = _ground_contacts(robot)
         columns["qpos"].append(data.qpos.copy())
@@ -230,6 +236,7 @@ def run_robot(robot: MujocoRobot) -> RobotRun:
             "scenario_hash": scenario.digest(),
             "mass_kg": round(float(sum(model.body_mass)), 3),
             **robot.provenance(),
+            **({"plugins": sandbox.records} if sandbox.records else {}),
         },
         **{name: np.array(values) for name, values in columns.items()},
     )

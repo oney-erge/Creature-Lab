@@ -43,6 +43,9 @@ Cause = Literal[
     "weak_motor",
     "delay",
     "unclear",
+    # Explained by a sandbox fall rule (``plugins.apply_fall_rules``) when the built-in rules
+    # could not; the rule's own sentence is the cause text.
+    "custom",
 ]
 
 
@@ -169,6 +172,37 @@ def _where_it_stopped(terrain: Terrain, distance: float, height_m: float) -> str
 
 
 def analyze(run: RobotRun) -> RunAnalysis:
+    """The verdict for a run: the built-in rules, then any sandbox plug-ins and fall rules."""
+    result = _analyze_builtin(run)
+    scenario = run.scenario
+    if scenario.disturbances or scenario.techniques:
+        used = [*scenario.disturbances, *scenario.techniques]
+        result.evidence.append(
+            Evidence(
+                label="Sandbox plug-ins",
+                value=f"{len(used)} in use",
+                detail=", ".join(item.text() for item in used),
+            )
+        )
+    from creature_lab.robots.plugins import apply_fall_rules
+
+    result = apply_fall_rules(run, result)
+    if result.fell and result.cause == "unclear" and scenario.disturbances:
+        names = ", ".join(item.name for item in scenario.disturbances)
+        plural = "s" if len(scenario.disturbances) > 1 else ""
+        result = result.model_copy(
+            update={
+                "cause": "custom",
+                "cause_text": (
+                    "The built-in rules see no shove, slip or overloaded motor, so look at the "
+                    f"sandbox disturbance{plural} acting on it: {names}."
+                ),
+            }
+        )
+    return result
+
+
+def _analyze_builtin(run: RobotRun) -> RunAnalysis:
     scenario = run.scenario
     info = robot_info(scenario.robot)
     policy = info.policy(scenario.policy)
@@ -177,7 +211,8 @@ def analyze(run: RobotRun) -> RunAnalysis:
     tilt_deg = np.degrees(np.arccos(np.clip(upright, -1.0, 1.0)))
     distance = float(run.trunk_pos[-1, 0] - run.trunk_pos[0, 0])
     fallen = np.flatnonzero(upright < FALL_UPRIGHT)
-    pushed = scenario.push_n > 0
+    # A shove timed after the run ended never happened.
+    pushed = scenario.push_n > 0 and scenario.push_at_s < scenario.seconds
     push_window = (scenario.push_at_s, scenario.push_at_s + scenario.push_for_s)
 
     if len(fallen) == 0:

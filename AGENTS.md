@@ -90,6 +90,16 @@ uv run creature-lab validate examples/tripod.json --task examples/crawl_forward.
   three.js front end; `npm run build` writes the bundle to `creature_lab/web/static/`, which is
   committed, so rebuild and commit it with any front-end change. Keep `web-ui/src/types.ts`
   and `decode.ts` in step with `server.py` and `scene.py`.
+- `creature_lab/robots/plugins.py` is the sandbox: disturbance, technique and fall-rule plug-ins,
+  their registry and loader (numpy-only; plug-ins reach MuJoCo through the run's `World`).
+  Plug-ins are code: load them only from `plugin_examples.py`, folders a person added
+  (`robots plugins add`), `CREATURE_LAB_PLUGINS` and `creature_lab.plugins` entry points; the
+  browser app and the MCP server never add a folder. `creature_lab/sandbox.py` is the public
+  import surface. A new `Scenario` field joins `_ADDED` in `types.py` so old hashes hold.
+- `creature_lab/mcp_server.py` serves the robots and plug-ins to AI assistants (optional `mcp`
+  extra, stdio). stdout is the protocol, so it never prints; its tools are plain functions on
+  `Tools` (tested without MCP). It never accepts a robot's license for a person:
+  `download_robot` returns the notice first.
 - `docs/` explains user workflows, architecture, and roadmap.
 - `scripts/` contains repo automation that should run before package dependencies are installed.
 
@@ -105,6 +115,8 @@ uv run creature-lab validate examples/tripod.json --task examples/crawl_forward.
   generic agent orchestration for the MVP unless explicitly requested. The one requested
   exception is the browser app: FastAPI in `creature_lab/web/` and React/three.js in `web-ui/`
   (extras `web` and `robots`). Keep web code out of everything else, and keep the app local-only.
+  The MCP server (`mcp` extra) was requested too; it exposes experiments to assistants and is
+  not agent orchestration.
 
 ## Testing Guidance
 

@@ -14,6 +14,9 @@ uv run creature-lab zoo run quadruped
 uv run creature-lab zoo check-showcases
 uv run creature-lab report latest
 uv run creature-lab robots checkup microduck
+uv run creature-lab robots try microduck --push 4 --disturb moon
+uv run creature-lab robots plugins list
+uv run creature-lab mcp
 ```
 
 - `app` opens the [browser app](WEB_APP.md): real robots, 3D replays and check-ups (`web` and
@@ -33,6 +36,15 @@ uv run creature-lab robots checkup microduck
   regressions in CI and to write a README robustness card). See [Robot check-up](ROBOT_CHECKUP.md).
 - `robots init <folder>`, `robots validate <folder>`, `robots add <folder>` and `robots remove
   <robot>` check up your own MuJoCo robot and trained policy: [Bring your own robot](ROBOT_PACKS.md).
+- `robots try <robot>` runs one test and explains it in about a second: `--push N`, `--side`,
+  `--at S`, `--seconds`, `--grip`, `--payload KG`, `--delay MS`, `--terrain KEY`, `--policy`, and
+  `--out DIR` to save the run.
+- `--disturb NAME[:setting=value,...]` and `--technique NAME[:...]` (both repeatable) add sandbox
+  plug-ins to `robots try` and to every test of `robots checkup`, whose result then compares with a
+  plain check-up. `robots plugins list|add <folder>|remove <folder>|new <file>` manages them:
+  [Sandbox](SANDBOX.md).
+- `mcp` serves Creature Lab to AI assistants over the Model Context Protocol (stdio; `robots`
+  and `mcp` extras; `--runs DIR` for where runs are saved): [MCP](MCP.md).
 
 ## Launcher Scripts
 
@@ -254,4 +266,5 @@ needs structured output instead of Rich tables.
 | `rl` | `train` (PPO over `CreatureEnv` via Stable-Baselines3) and loading a trained `policy` controller |
 | `mujoco` | MuJoCo backend and MJCF loading tests |
 | `robots` | `robots checkup`, `film` and `loop`: MuJoCo, onnxruntime, MP4/WebP writing |
+| `mcp` | `creature-lab mcp`, Creature Lab as tools for AI assistants (with `robots`) |
 | `llm` | Online `ask` mode through LiteLLM |

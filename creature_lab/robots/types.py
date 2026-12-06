@@ -19,6 +19,26 @@ from creature_lab.schema.base import StrictModel
 #: Most contact points kept per frame for the support outline.
 SUPPORT_VERTICES = 8
 
+#: A plug-in's settings: names to plain values, so a scenario stays JSON and hashable.
+PluginValue = bool | int | float | str
+
+
+class PluginUse(StrictModel):
+    """One sandbox plug-in in a scenario: its name and the settings it runs with."""
+
+    name: str = Field(pattern=r"^[a-z][a-z0-9_]{0,47}$")
+    params: dict[str, PluginValue] = Field(default_factory=dict, max_length=16)
+
+    def text(self) -> str:
+        """``gust`` or ``gust(force_n=80)``: how the plug-in reads in a list or a title."""
+        if not self.params:
+            return self.name
+        settings = ", ".join(
+            f"{key}={value:g}" if isinstance(value, float) else f"{key}={value}"
+            for key, value in sorted(self.params.items())
+        )
+        return f"{self.name}({settings})"
+
 
 class Scenario(StrictModel):
     """One 10-second walk with an optional shove and optional bad conditions."""
@@ -47,6 +67,10 @@ class Scenario(StrictModel):
     #: Milliseconds between the policy deciding and the motors getting the command, in whole
     #: 20 ms control steps (0, 20, 40, ...).
     delay_ms: float = Field(default=0.0, ge=0.0, le=200.0)
+    #: Sandbox plug-ins that act on the world every control step (forces, gravity, friction...).
+    disturbances: list[PluginUse] = Field(default_factory=list, max_length=8)
+    #: Sandbox plug-ins wrapped around the policy, outermost last (filters, noise, reflexes...).
+    techniques: list[PluginUse] = Field(default_factory=list, max_length=8)
     title: str = ""
 
     def digest(self) -> str:
@@ -65,7 +89,14 @@ class Scenario(StrictModel):
 
 
 #: Scenario fields added after the first release, with the value that means "not used".
-_ADDED = {"terrain": None, "weak_joint": None, "weak_strength": 1.0, "delay_ms": 0.0}
+_ADDED = {
+    "terrain": None,
+    "weak_joint": None,
+    "weak_strength": 1.0,
+    "delay_ms": 0.0,
+    "disturbances": [],
+    "techniques": [],
+}
 
 
 @dataclass

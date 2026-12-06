@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+- **The sandbox: your own disturbances, techniques and fall rules.** A few lines of Python in an
+  ordinary file (`creature_lab.sandbox`): a *disturbance* acts on the world every step (push any
+  body, change gravity or friction), a *technique* wraps the policy (filters, sensor noise, a
+  balance reflex), a *fall rule* adds evidence to every explanation. They work in the new
+  `robots try` (one test, explained, in about a second), in every test of
+  `robots checkup --disturb/--technique` (so `robots compare` measures a fix), in the app's What if
+  menu, in Python and in notebooks. Six examples ship: `moon`, `gust`, `random_kicks`,
+  `sensor_noise`, `smooth_actions` and the `fall_direction` rule ("Fell: to its left"). Plug-ins
+  load from folders you add (`robots plugins add|remove|list|new`), `CREATURE_LAB_PLUGINS` and
+  `creature_lab.plugins` entry points; runs record each one's settings, source and file hash, and a
+  scenario without plug-ins keeps its old hash. See docs/SANDBOX.md.
+- **`creature-lab mcp`: Creature Lab for AI assistants.** Claude, Cursor or VS Code can list
+  robots and plug-ins, shove a robot and read why it fell, run and compare check-ups and write a
+  plug-in, over the Model Context Protocol (`mcp` extra). A robot's license is only accepted after
+  the person agrees. See docs/MCP.md.
+- **A Colab notebook** (`examples/sandbox.ipynb`, badge in the README): shove a robot, write a
+  five-line balance reflex that survives twice the shove, and prove it with a check-up, with
+  nothing to install.
+- **A shove timed after the end of a run** no longer breaks the explanation (it never happened, and
+  the verdict no longer mentions it). A What if run is now validated as a whole scenario.
+- Roadmap: Phase 6 (sandbox, assistants and reach) in docs/project/GRAND_PLAN.md.
 - **The check-up runs again after a fresh `pip install` or `uvx`.** Those pick the newest MuJoCo,
   and MuJoCo 4.1 removed the `solmix` contact setting, so every check-up stopped at its first
   terrain test with `AttributeError: 'mujoco._specs.MjsGeom' object has no attribute 'solmix'`.

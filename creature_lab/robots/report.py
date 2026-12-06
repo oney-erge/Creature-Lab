@@ -277,6 +277,9 @@ def write_report(
     for result in results:
         checkup = result.checkup
         title = info.policy(checkup.policy).title
+        used = [*checkup.disturbances, *checkup.techniques]
+        if used:  # a check-up run with sandbox plug-ins must not read as a plain one
+            title += " · with " + ", ".join(item.text() for item in used)
         kpis.append(
             f"""<div class="card"><div class="muted">{_e(title)}</div>
 <div class="big">{limit_text(checkup.never_falls_up_to_n, checkup)}</div>

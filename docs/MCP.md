@@ -1,0 +1,71 @@
+# Creature Lab for AI assistants (MCP)
+
+`creature-lab mcp` serves Creature Lab over the [Model Context Protocol](https://modelcontextprotocol.io),
+so an assistant such as Claude, Cursor or VS Code can shove a real robot, read why it fell, try a
+[sandbox plug-in](SANDBOX.md), run a full check-up and compare two policies, in plain conversation:
+
+> *"Shove the 29-joint G1 at 400 N with both of its policies and tell me which one stays up, and
+> why the other one falls."*
+>
+> *"Write a technique that blends in a crouch when the trunk tilts past 20 degrees, then run the
+> check-up with and without it and tell me what changed."*
+
+Everything runs on your computer (MuJoCo on the CPU); nothing is uploaded.
+
+## Set it up
+
+It needs the `robots` and `mcp` extras. With [uv](https://docs.astral.sh/uv/) nothing has to be
+installed first:
+
+**Claude Code**
+
+```bash
+claude mcp add creature-lab -- uvx --from "creature-lab[robots,mcp]" creature-lab mcp
+```
+
+**Claude Desktop, Cursor, VS Code and others** (their MCP settings file; the key is `mcpServers` in
+most clients, `servers` in VS Code):
+
+```json
+{
+  "mcpServers": {
+    "creature-lab": {
+      "command": "uvx",
+      "args": ["--from", "creature-lab[robots,mcp]", "creature-lab", "mcp"]
+    }
+  }
+}
+```
+
+From a clone instead: `uv sync --inexact --extra robots --extra mcp`, then use
+`uv run --directory /path/to/Creature-Lab creature-lab mcp` as the command.
+
+Runs and check-ups are saved beside the robot cache (`runs/`); `creature-lab mcp --runs FOLDER`
+puts them elsewhere.
+
+## The tools
+
+| Tool | What it does |
+| --- | --- |
+| `list_robots` | Robots, their policies, height, whether downloaded, license notice, and the terrain courses. |
+| `download_robot` | Without `accept_license` it only returns the license notice; with it, downloads the robot. |
+| `run_test` | One walk with an optional shove, grip, load, command delay, terrain, weak motor and plug-ins; returns the verdict, cause and evidence, and saves the run. About a second. |
+| `explain_run` | Explains a saved run again, with the plug-ins and fall rules loaded now. |
+| `run_checkup` | The full check-up (shoves, terrain, damage, grip, loads) with plug-ins on every test; writes an HTML report. A minute or two. |
+| `compare_checkups` | What got better or worse between two check-ups. |
+| `list_plugins` | The loaded disturbances, techniques and fall rules, with their settings. |
+| `plugin_template`, `plugin_folders`, `reload_plugins` | How to write a plug-in, where plug-in files are loaded from, and loading them again after a file is written. |
+
+Plug-ins are passed by name with optional settings: `"moon"`, `"gust:from_side=left"` or
+`{"name": "smooth_actions", "params": {"keep": 0.7}}`. A mistake (an unknown robot, plug-in,
+setting or value) comes back as an `error` field that says what to fix.
+
+## Guard rails
+
+- **Licenses are the person's decision.** A robot that is not downloaded answers with its license
+  notice (Microduck's meshes, for example, are non-commercial, CC BY-NC-SA 4.0). The server's
+  instructions tell the assistant to show the notice and accept only after the person agrees.
+- **Plug-ins are code.** The server uses plug-ins from the folders you added
+  (`creature-lab robots plugins add FOLDER`), but no tool can add a folder. An assistant with file
+  access can write a new plug-in file into a folder you added, which the next run loads.
+- **It is a simulation.** Every answer is about MuJoCo models of published robots, not hardware.

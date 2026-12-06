@@ -80,6 +80,11 @@ app = [
 mujoco = [
     "mujoco>=3.0,<4.2",  # MuJoCo backend + MJCF export round-trip (`run --backend mujoco`)
 ]
+mcp = [
+    # `creature-lab mcp`: Creature Lab as tools for AI assistants (docs/MCP.md). Version 2's
+    # MCPServer API; use it with the `robots` extra.
+    "mcp>=2.3,<3",
+]
 browser = [
     # Drives the real build editor in a headless browser for the first-run smoke
     # test (`python scripts/browser_smoke.py`). Catches client-side rendering bugs
