@@ -217,6 +217,25 @@ def ground_height(lay: Layout, x: np.ndarray, y: np.ndarray) -> np.ndarray:
     return np.maximum(tops.max(axis=-1), lay.floor_z)
 
 
+# The floor's contact settings, copied onto every terrain box so a foot meets a step exactly as it
+# meets the floor. MuJoCo versions differ in which exist (4.1 removed ``solmix`` and has
+# ``adhesion``), so only the ones the installed version has are copied.
+_FLOOR_CONTACT_FIELDS = (
+    "contype",
+    "conaffinity",
+    "condim",
+    "friction",
+    "solref",
+    "solimp",
+    "solmix",
+    "adhesion",
+    "priority",
+    "margin",
+    "gap",
+    "group",
+)
+
+
 def add_terrain(spec: mujoco.MjSpec, terrain: Terrain) -> None:
     """Add ``terrain``'s boxes to a scene spec, touching the robot like the floor does."""
     import mujoco
@@ -232,20 +251,9 @@ def add_terrain(spec: mujoco.MjSpec, terrain: Terrain) -> None:
         geom.pos = list(box.center)
         geom.quat = list(box.quat)
         geom.rgba = list(box.rgba)
-        for field in (
-            "contype",
-            "conaffinity",
-            "condim",
-            "friction",
-            "solref",
-            "solimp",
-            "solmix",
-            "priority",
-            "margin",
-            "gap",
-            "group",
-        ):
-            setattr(geom, field, getattr(floor, field))
+        for field in _FLOOR_CONTACT_FIELDS:
+            if hasattr(floor, field):
+                setattr(geom, field, getattr(floor, field))
 
 
 def description(terrain: Terrain | None) -> dict | None:

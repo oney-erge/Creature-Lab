@@ -1,0 +1,40 @@
+name: Newest dependencies
+
+# Weekly early warning. `pip install creature-lab` and `uvx` pick the newest releases, not uv.lock,
+# so this runs the tests on the newest release of every dependency, and then on the newest MuJoCo
+# even past the cap in pyproject.toml. A failure here means a new release breaks Creature Lab:
+# fix it (or keep the cap) before users meet it. MuJoCo 4.1 removing `solmix` is why this exists.
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  newest:
+    name: newest dependencies (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          cache-suffix: newest-${{ matrix.os }}
+      - name: Set up Python
+        run: uv python install 3.12
+      - name: The newest releases pyproject.toml allows
+        run: uv sync --upgrade --extra mujoco --extra robots --extra web --extra viz --extra export --extra evolve
+      - name: Then the newest MuJoCo, past the cap
+        run: uv pip install --upgrade mujoco
+      - name: Versions under test
+        run: uv run --no-sync python -c "import mujoco, numpy, onnxruntime; print('mujoco', mujoco.__version__, '| onnxruntime', onnxruntime.__version__, '| numpy', numpy.__version__)"
+      - name: Test suite
+        run: uv run --no-sync pytest -m "not optional_backend"
