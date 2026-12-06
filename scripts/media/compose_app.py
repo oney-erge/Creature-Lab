@@ -292,6 +292,31 @@ def encode_gif(plan, path: Path, fps: int = 15, width: int = 960, **kw) -> None:
         check=True,
     )
     print(f"{path.name}: {path.stat().st_size / 1e6:.2f} MB")
+    gif_to_webp(path)
+
+
+def gif_to_webp(path: Path, quality: int = 80) -> Path:
+    """An animated WebP beside the GIF, about half its size; the README shows the WebP."""
+    from PIL import ImageSequence
+
+    gif = Image.open(path)
+    frames = [frame.convert("RGB") for frame in ImageSequence.Iterator(gif)]
+    durations = [
+        frame.info.get("duration", gif.info.get("duration", 100))
+        for frame in ImageSequence.Iterator(gif)
+    ]
+    webp = path.with_suffix(".webp")
+    frames[0].save(
+        webp,
+        save_all=True,
+        append_images=frames[1:],
+        duration=durations,
+        loop=0,
+        quality=quality,
+        method=6,
+    )
+    print(f"{webp.name}: {webp.stat().st_size / 1e6:.2f} MB")
+    return webp
 
 
 # ---- the plans --------------------------------------------------------------------------------
