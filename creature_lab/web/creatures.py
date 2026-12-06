@@ -348,6 +348,30 @@ def clean_params(preset: str, given: dict[str, Any] | None) -> dict[str, float]:
     return out
 
 
+#: Said when a packaged gait, tuned on PyBullet, stalls on MuJoCo. The humanoid's does: it
+#: walks 0.42 m in 5 s on PyBullet and drifts 0.07 m backwards on MuJoCo. A search of about
+#: 10,000 open-loop gaits on MuJoCo found none that walks forward and stays up for 30 s (the
+#: forward ones topple a few seconds later), and stiffer servos do not change that: walking
+#: there needs balance feedback, which the body's sagittal-only legs make hard.
+_PYBULLET_GAIT_NOTE = {
+    "label": "Gait",
+    "value": "Tuned on PyBullet",
+    "detail": "this packaged gait was tuned on PyBullet and barely moves this body on MuJoCo, "
+    "which this computer is using; with PyBullet installed (the sim extra) the app runs it there",
+}
+
+
+def _pybullet_gait_stalled(backend_name, controller, task, moved, fell_at) -> bool:
+    """A packaged gait that went nowhere (or backwards) on MuJoCo when asked to move forward."""
+    return (
+        backend_name == "mujoco"
+        and str(controller).lower().endswith(".json")
+        and task.name == "crawl_forward"
+        and fell_at is None
+        and moved < 0.05
+    )
+
+
 def _backend():
     """PyBullet if installed, else MuJoCo; the same creature runs on either."""
     try:
@@ -511,6 +535,8 @@ class Designer:
             headline = f"Fell at {fell_at:.1f} s"
         elif task.target is not None and summary.target_progress is not None:
             headline = f"Got {summary.target_progress * 100:.0f}% of the way to the target"
+        elif moved < -0.01:
+            headline = f"Went {-moved:.2f} m backwards and stayed upright"
         else:
             headline = f"Moved {moved:.2f} m and stayed upright"
         cause = result.explanations[0] if result.explanations else None
@@ -531,6 +557,8 @@ class Designer:
             evidence.append(
                 {"label": "Try", "value": result.suggestions[0], "detail": "a suggested change"}
             )
+        if _pybullet_gait_stalled(backend_name, controller, task, moved, fell_at):
+            evidence.insert(0, _PYBULLET_GAIT_NOTE)
         return describe(
             built_id,
             preset,

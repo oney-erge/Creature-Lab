@@ -137,7 +137,7 @@ The gap is **product layer**, not simulation surface area.
 
 ## 5. Phased roadmap
 
-### Phase 0 — De-confuse the repo ✅ (this change)
+### Phase 0 — De-confuse the repo ✅ (0.5.0)
 
 - One authoritative roadmap (this file); the three drafts archived under
   `docs/archive/some-plans/`; `ROADMAP.md` reduced to a pointer; `IMPROVEMENT_PLAN_2026.md`
@@ -451,7 +451,7 @@ owner open an issue, a discussion or a plug-in. Targets for the first 90 days: 3
 visitors per 14 days, 100 stars, 5 plug-ins or robot packs from other people. These are targets,
 not forecasts; they are revisited after the first launch post.
 
-#### 6.0 Make the first install work ✅ (0.4.3 to release)
+#### 6.0 Make the first install work ✅ (0.5.0)
 
 - MuJoCo 4.1 compatibility (terrain copies only the contact fields the installed MuJoCo has),
   MuJoCo capped below 4.2, uv.lock on 4.1, and a weekly `newest-deps.yml` run against the newest
@@ -460,7 +460,7 @@ not forecasts; they are revisited after the first launch post.
 - README clips as animated WebP (16 MB of GIF to 8 MB), and the repository's social preview set,
   so a shared link shows the robot.
 
-#### 6.1 Plug-ins: the sandbox core ✅ (this change)
+#### 6.1 Plug-ins: the sandbox core ✅ (0.5.0)
 
 Three kinds, each a decorated function or class in an ordinary Python file
 ([SANDBOX.md](../SANDBOX.md)):
@@ -480,21 +480,21 @@ runs keep their hashes); runs record name, settings, source and the file's SHA-2
 the examples, folders a person adds, `CREATURE_LAB_PLUGINS`, and `creature_lab.plugins` entry
 points (shareable with `pip`).
 
-#### 6.2 MCP server ✅ (this change)
+#### 6.2 MCP server ✅ (0.5.0)
 
 `creature-lab mcp` ([MCP.md](../MCP.md)): list robots and plug-ins, download a robot only after
 the person accepts its license, run a test, run a check-up, compare check-ups, explain a saved
 run, and the template and folders for writing a plug-in. Answers are plain JSON; mistakes come
 back as an `error` the assistant can act on. Listed afterwards in the MCP directories (6.8).
 
-#### 6.3 Colab notebook ✅ (this change)
+#### 6.3 Colab notebook ✅ (0.5.0)
 
 `examples/sandbox.ipynb`: on a free CPU in about ten minutes, shove the example robot, write a
 breeze, write a five-line balance reflex that keeps it up at 40 N where the plain policy falls at
 20 N, prove it with the full check-up ("never falls" 9.4 N to 19 N, 2 tests better, none worse),
 write a fall rule, and optionally the G1 after its license. No download is needed until then.
 
-#### 6.3a The sandbox in the app ✅ (this change, from a user test)
+#### 6.3a The sandbox in the app ✅ (0.5.0, from a user test)
 
 What a user test of the app asked for, in the app rather than the command line: *your own shove*
 (strength, side and moment, checked against twice the check-up's strongest), the ⚙ settings of
@@ -517,12 +517,15 @@ request; CI runs the check-up in a container with no secrets and posts the robus
 leaderboard page lists the cards. Submissions are code: CI runs them isolated, and only the owner
 merges. The standing baseline is the two shipped policies.
 
-#### 6.6 The online demo (needs the G1 license accepted once)
+#### 6.6 The online demo ✅ (0.5.0)
 
-`creature-lab app --export-static` already writes the app plus saved check-ups as plain files.
-Remaining: a G1 check-up (the owner accepts Unitree's BSD license to download it), a Pages
-workflow that publishes the exported folder, and "Try it online" at the top of the README.
-Only the G1 goes online; the Microduck's meshes are non-commercial and are never published.
+`.github/workflows/demo.yml` checks up the Unitree G1, the 29-joint G1 and the H1 on a fresh
+Linux machine (their BSD 3-Clause and Apache-2.0 notices accepted with `--yes`), exports them
+with `creature-lab app --export-static` and publishes the folder to GitHub Pages
+(https://oneyerge.com/Creature-Lab/) on every release; nothing of it is committed. The export
+carries `LICENSES.txt` with each robot's credit, notice and license text, linked from the page.
+"Try it online" is at the top of the README. The Microduck's meshes are non-commercial and are
+never published.
 
 #### 6.7 Live in-browser sandbox (later, large)
 

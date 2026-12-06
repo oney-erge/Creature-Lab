@@ -135,6 +135,11 @@ not there. `LICENSES.txt` holds each exported robot's credit, notice and license
 - The export folder must be empty, new, or an earlier export: the command refuses to write into
   anything else, and a repeat run replaces only its own `data/` and `assets/`.
 
+The [online demo](https://oneyerge.com/Creature-Lab/) is made this way by
+`.github/workflows/demo.yml`: on each published release (or by hand), a fresh Linux machine checks
+up the Unitree G1, the 29-joint G1 and the H1, exports them and publishes the folder to GitHub
+Pages. Nothing of it is committed to the repository.
+
 ## How it is built
 
 | Part | Where | Notes |

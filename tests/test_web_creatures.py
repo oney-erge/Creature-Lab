@@ -125,6 +125,29 @@ def test_a_preview_and_a_run_come_back_as_meshes_and_poses(client):
     assert client.get(f"/api/creatures/{cid}/mesh/{parts}").status_code == 404
 
 
+def _on_mujoco(monkeypatch):
+    pytest.importorskip("mujoco")
+    from creature_lab.backends.mujoco_backend import MuJoCoBackend, backend_version
+
+    monkeypatch.setattr(creatures, "_backend", lambda: (MuJoCoBackend, backend_version(), "mujoco"))
+
+
+def test_a_packaged_gait_that_stalls_on_mujoco_says_so(client, monkeypatch):
+    """The humanoid's gait was tuned on PyBullet and drifts backwards on MuJoCo: the run says
+    that, in words, instead of "Moved -0.07 m"."""
+    _on_mujoco(monkeypatch)
+    run = client.post("/api/creatures/build", json={"preset": "humanoid", "simulate": True})
+    detail = run.json()["run"]
+    assert detail["verdict"].startswith("Went 0.") and "backwards" in detail["verdict"]
+    gait = detail["evidence"][0]
+    assert gait["label"] == "Gait" and gait["value"] == "Tuned on PyBullet"
+    balanced = client.post(
+        "/api/creatures/build",
+        json={"preset": "humanoid", "goal": "stay_balanced", "simulate": True},
+    ).json()["run"]
+    assert all(e["label"] != "Gait" for e in balanced["evidence"])  # standing still is the goal
+
+
 def test_only_the_last_few_builds_are_kept(client):
     pytest.importorskip("pybullet")
     first = client.post("/api/creatures/build", json={"preset": "worm"}).json()["scene"]["robot"]
