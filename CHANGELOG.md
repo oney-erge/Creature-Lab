@@ -38,6 +38,8 @@
   "Moved -0.07 m". It now reads "Went 0.07 m backwards and stayed upright", with "Gait: tuned on
   PyBullet" first in the evidence (the hexapod's gets it too). A search of about 10,000 open-loop
   gaits found no MuJoCo walk for the humanoid that stays up; see docs/KNOWN_ISSUES.md.
+- The recorded demo's banner is styled again: a missing brace in the stylesheet had nested its
+  rules inside the screen-reader-only rule since 0.4.0, so it showed as plain text.
 - `robots compare` no longer crashes on Windows when its output is piped or redirected (it
   printed an arrow that cp1252 cannot encode).
 - The timeline no longer starts a moment before 0 s (a frame's timestamp could come before the
