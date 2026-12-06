@@ -1,5 +1,6 @@
 """The editor's robot panel: consent stays in the terminal, work stays out of the editor."""
 
+import json
 import os
 import time
 from pathlib import Path
@@ -236,6 +237,19 @@ def test_only_the_newest_check_up_of_a_robot_is_offered(tmp_path):
     synthetic_run().save(newer / "velstand" / "runs" / "shove_2N_fall")
     paths = list(find_replays(tmp_path).values())
     assert [p.name for p in paths] == ["shove_2N_fall"]
+
+
+def test_a_robot_is_never_given_another_robots_check_up_with_a_longer_name(tmp_path):
+    for robot, policy, stamp in (("unitree_g1", "motion", 1), ("unitree_g1_29dof", "shoved", 2)):
+        folder = tmp_path / f"{robot}-2026120{stamp}"
+        (folder / policy).mkdir(parents=True)
+        (folder / policy / "checkup.json").write_text(json.dumps({"robot": robot}), "utf-8")
+        synthetic_run(robot=robot, policy=policy).save(folder / policy / "runs" / "baseline")
+        os.utime(folder, (time.time() + stamp, time.time() + stamp))  # the 29-joint one is newer
+    g1 = find_replays(tmp_path, "unitree_g1")
+    assert [path.parent.parent.parent.name for path in g1.values()] == ["unitree_g1-20261201"]
+    # Listing every robot's replays used to raise: the G1 read the 29-joint G1's "shoved" policy.
+    assert all(label.startswith("Unitree G1 · ") for label in find_replays(tmp_path))
 
 
 def test_opening_a_robot_from_a_picker_plays_its_baseline_walk(tmp_path):

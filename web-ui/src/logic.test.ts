@@ -160,6 +160,23 @@ describe("playback timing", () => {
     expect(clock.getSnapshot().playing).toBe(true);
   });
 
+  it("starts, loops and restarts where a dropped creature has landed", () => {
+    const quiet = { pushAt: null, pushFor: 0.2, pushN: 0, pushSide: "left" as const, fallAt: null, recoveredAt: null };
+    const clock = new Playback();
+    clock.load(5, quiet, 0.42, 0.42);
+    expect(clock.getSnapshot().time).toBeCloseTo(0.42);
+    clock.play();
+    clock.seek(5);
+    clock.tick(HOLD_S + 0.1);
+    expect(clock.getSnapshot().time).toBeCloseTo(0.42); // loops back to the landing, not mid-air
+    clock.pause();
+    clock.seek(5);
+    clock.play();
+    expect(clock.getSnapshot().time).toBeCloseTo(0.42);
+    clock.seek(0);
+    expect(clock.getSnapshot().time).toBe(0); // the drop itself can still be scrubbed to
+  });
+
   it("clamps seeks and notifies subscribers", () => {
     const clock = new Playback();
     clock.load(10, events);

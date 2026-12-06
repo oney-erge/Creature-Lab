@@ -492,7 +492,9 @@ def try_command(
         str | None, typer.Option("--policy", help="Policy to run (default: the robot's own).")
     ] = None,
     push: Annotated[float, typer.Option("--push", help="Sideways shove in newtons.")] = 0.0,
-    side: Annotated[str, typer.Option("--side", help="Shove from the left or right.")] = "left",
+    side: Annotated[
+        str, typer.Option("--side", help="Which way the shove pushes it: to its left or right.")
+    ] = "left",
     at: Annotated[float, typer.Option("--at", help="When the shove starts, in seconds.")] = 4.0,
     seconds: Annotated[float, typer.Option("--seconds", help="How long it walks.")] = 10.0,
     grip: Annotated[float, typer.Option("--grip", help="Floor grip; 1 is normal.")] = 1.0,

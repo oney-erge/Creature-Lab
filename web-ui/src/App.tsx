@@ -82,14 +82,14 @@ function Hero({
                 : "This takes a minute or two. You can leave this tab open."}
             </p>
             {job.kind === "checkup" && !job.outcome_unknown && (
-              <button type="button" disabled={job.cancel_requested && !job.cancel_signal_failed} onClick={onCancel}>
+              <button type="button" className="ghost" disabled={job.cancel_requested && !job.cancel_signal_failed} onClick={onCancel}>
                 {job.cancel_signal_failed ? "Try stopping again" : job.cancel_requested ? "Stopping…" : "Stop check-up"}
               </button>
             )}
             {job.outcome_unknown && (
               <>
                 <p>Check that the previous check-up process{job.process_pid ? ` (PID ${job.process_pid})` : ""} has stopped. Its outcome is unknown.</p>
-                <button type="button" onClick={onConfirmStopped}>I confirmed it stopped</button>
+                <button type="button" className="ghost" onClick={onConfirmStopped}>I confirmed it stopped</button>
               </>
             )}
           </div>
@@ -634,12 +634,12 @@ export default function App() {
           </span>
           <progress max={1} value={job.progress} aria-label="Progress" />
           {job.kind === "checkup" && busy && !job.outcome_unknown && (
-            <button type="button" disabled={job.cancel_requested && !job.cancel_signal_failed} onClick={() => void cancelJob()}>
+            <button type="button" className="ghost" disabled={job.cancel_requested && !job.cancel_signal_failed} onClick={() => void cancelJob()}>
               {job.cancel_signal_failed ? "Try stopping again" : job.cancel_requested ? "Stopping…" : "Stop check-up"}
             </button>
           )}
           {job.outcome_unknown && (
-            <button type="button" onClick={() => void confirmStopped()}>
+            <button type="button" className="ghost" onClick={() => void confirmStopped()}>
               I confirmed the previous process{job.process_pid ? ` (PID ${job.process_pid})` : ""} stopped
             </button>
           )}

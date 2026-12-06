@@ -118,11 +118,16 @@ export function Library({
         <section aria-label={`History of ${robot.title} runs`} onKeyDown={moveBetweenRuns}>
           <h2 className="eyebrow">History · {robot.title}</h2>
           <div className="seg small filters" role="group" aria-label="Show runs">
-            {FILTERS.map((f) => (
-              <button key={f.key} type="button" aria-pressed={filter === f.key} onClick={() => setFilter(f.key)}>
-                {f.label}
-              </button>
-            ))}
+            {FILTERS.map((f) => {
+              const count = runs.filter((run) => matchesFilter(run, f.key)).length;
+              // An outcome no run had (a policy that never gets up) is not offered as a filter.
+              if (count === 0 && f.key !== "all" && filter !== f.key) return null;
+              return (
+                <button key={f.key} type="button" aria-pressed={filter === f.key} onClick={() => setFilter(f.key)}>
+                  {f.label} <span className="count">{count}</span>
+                </button>
+              );
+            })}
           </div>
           {shown.length === 0 && <p className="muted small">No runs ended that way.</p>}
           {groups.map((group) => (

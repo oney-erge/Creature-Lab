@@ -170,6 +170,22 @@ def _overlay_array(poses: np.ndarray, root: int) -> np.ndarray:
     return overlay
 
 
+#: The drop onto the floor is over when the lowest part is this close to where it bottoms out.
+_LANDED_M = 0.01
+#: The drop is looked for in this first stretch of a run.
+_DROP_WINDOW_S = 1.5
+
+
+def _landed_at(poses: np.ndarray, fps: float) -> float:
+    """When a creature placed in the air has come down onto the floor, in seconds."""
+    if len(poses) < 2:
+        return 0.0
+    lowest = poses[:, :, 2].min(axis=1)
+    window = lowest[: max(2, int(round(_DROP_WINDOW_S * fps)))]
+    down = np.flatnonzero(window <= window.min() + _LANDED_M)
+    return round(float(down[0]) / fps, 3) if len(down) else 0.0
+
+
 def _root_index(creature: CreatureSpec) -> int:
     child_ids = {joint.child for joint in creature.joints}
     for index, part in enumerate(creature.parts):
@@ -219,6 +235,7 @@ def describe(
     spread = float((poses[:, :, :3].max(axis=1) - poses[:, :, :3].min(axis=1)).max())
     size_cm = max(spread * 100.0 * 1.35, 62.0)
     duration = round(len(frames) / fps, 3)
+    landed = _landed_at(poses, fps) if simulated else 0.0
     stride = max(1, len(tilt) // 260)
     outcome = "fell" if fell_at is not None else "walked"
     scene = {
@@ -251,6 +268,9 @@ def describe(
         "causeText": cause,
         "evidence": evidence,
         "peakTiltDeg": round(float(tilt.max()), 1),
+        # A creature is placed about a metre up and drops onto the floor first: the replay
+        # starts (and loops back) where it lands; the timeline still shows the drop.
+        "startAt": landed,
         "events": {
             "pushAt": None,
             "pushFor": 0.2,

@@ -289,6 +289,12 @@ def _analyze_builtin(run: RobotRun) -> RunAnalysis:
         column = run.joint_names.index(scenario.weak_joint)
         weak_saturated = float(np.mean(np.abs(run.load[window, column]) >= SATURATED_LOAD))
     push_near = pushed and (fall_time - 1.5) <= push_window[1] and fall_time >= push_window[0]
+    # On a floor with its normal grip, feet sliding while a shove carries the balance point outside
+    # them are part of being shoved over, not the cause: the shove is blamed. On a slippery floor,
+    # or with the balance point still over the feet, sliding stays the cause.
+    shoved_over = (
+        push_near and scenario.grip >= 1.0 and not math.isnan(min_margin) and min_margin < 0
+    )
 
     evidence = [
         Evidence(
@@ -374,7 +380,7 @@ def _analyze_builtin(run: RobotRun) -> RunAnalysis:
             "landed after the moment it was meant for. Nothing pushed it and the floor had its "
             f"normal grip.{slid}"
         )
-    elif slide_median > SLIP_MEDIAN_MPS:
+    elif slide_median > SLIP_MEDIAN_MPS and not shoved_over:
         cause = "slipped"
         cause_text = (
             f"The feet slid on the floor (median {slide_median:.2f} m/s while falling) at "
@@ -383,9 +389,14 @@ def _analyze_builtin(run: RobotRun) -> RunAnalysis:
     elif push_near:
         cause = "pushed"
         where = f"{abs(min_margin):.1f} cm outside" if min_margin < 0 else "to the edge of"
+        slid = (
+            f" Its feet slid (median {slide_median:.2f} m/s) as it went."
+            if slide_median > SLIP_MEDIAN_MPS
+            else ""
+        )
         cause_text = (
             f"A {scenario.push_n:g} N side shove at {scenario.push_at_s:.1f} s moved the balance "
-            f"point {where} the feet, and no step caught it in time."
+            f"point {where} the feet, and no step caught it in time.{slid}"
         )
     elif saturated >= 0.3:
         cause = "servos_saturated"

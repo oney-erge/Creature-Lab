@@ -23,6 +23,32 @@
 - **A shove timed after the end of a run** no longer breaks the explanation (it never happened, and
   the verdict no longer mentions it). A What if run is now validated as a whole scenario.
 - Roadmap: Phase 6 (sandbox, assistants and reach) in docs/project/GRAND_PLAN.md.
+
+Found by a user test of the app (G1, 29-joint G1 and H1 check-ups, the designer, side by side,
+a phone and a laptop screen):
+
+- **A shove that knocks a robot over on a normal floor is blamed on the shove**, not on the feet
+  sliding as it went. The 29-joint G1's 550 N fall read "the feet slid on the floor" with the
+  balance point 103.5 cm outside its feet; it now says the shove did it and that the feet slid
+  (median 0.09 m/s). On a slippery floor, or with the balance point still over the feet, sliding
+  stays the cause.
+- **The classic editor no longer crashes when both G1s have check-ups.** It took the newest folder
+  whose name *starts* with the robot's key, so the 12-joint G1 read the 29-joint G1's runs ("no
+  policy 'shoved'"); the Unitree H1 and H1-2 had the same clash. Folders now match by the robot
+  their `checkup.json` names.
+- **History in number order**: 50 N before 300 N, 4 cm steps before 16 cm, a 0.15x grip before
+  0.3x (the names were sorted as text). The filters show how many runs each holds and leave out an
+  outcome no run had ("Got up" for a policy that never gets up).
+- **A designed creature's replay starts where it has landed.** It is placed about a metre up, so
+  every replay began (and looped) with it out of view above the camera; the timeline still shows
+  the drop.
+- **The clock stops at the end of a run** ("5.0 s / 5.0 s", not "5.7 s / 5.0 s") while the last
+  frame is held before the loop, and so does the playhead.
+- **Stop check-up looks like a button** (it was the browser's plain grey bar, as if disabled).
+- **The 3D legend no longer runs under the credit line** in the side-by-side view, and on a phone
+  it is hidden (it covered the robot) and the credit stays clear of the view buttons.
+- The add-robot check reads "Trial walk (stand)", not "Trial Walk (Stand)"; `robots try --side`
+  says which way the shove pushes (toward the robot's left or right).
 - **The check-up runs again after a fresh `pip install` or `uvx`.** Those pick the newest MuJoCo,
   and MuJoCo 4.1 removed the `solmix` contact setting, so every check-up stopped at its first
   terrain test with `AttributeError: 'mujoco._specs.MjsGeom' object has no attribute 'solmix'`.

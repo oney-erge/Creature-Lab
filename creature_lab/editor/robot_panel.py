@@ -38,6 +38,28 @@ def _launch(args: Sequence[str]) -> subprocess.Popen:
     )
 
 
+def _checkup_robot(folder: Path) -> str | None:
+    """The robot a check-up results folder belongs to (from its first ``checkup.json``)."""
+    first = next(folder.glob("*/checkup.json"), None)
+    if first is None:
+        return None
+    try:
+        return json.loads(first.read_text(encoding="utf-8")).get("robot")
+    except (OSError, ValueError):
+        return None
+
+
+def _belongs_to(folder: Path, key: str) -> bool:
+    """A results folder of ``key``'s check-up. Without a robot in its ``checkup.json``, the folder
+    must be named ``key`` or ``key-...`` (so never ``unitree_g1_29dof-...`` for ``unitree_g1``)."""
+    if not any(folder.glob("*/checkup.json")):
+        return False
+    robot = _checkup_robot(folder)
+    if robot is not None:
+        return robot == key
+    return folder.name == key or folder.name.startswith(f"{key}-")
+
+
 def find_replays(out_root: Path, robot_key: str | None = None) -> dict[str, Path]:
     """Label -> saved run folder, from the newest check-up of each robot under ``out_root``."""
     found: dict[str, Path] = {}
@@ -46,8 +68,10 @@ def find_replays(out_root: Path, robot_key: str | None = None) -> dict[str, Path
     for key, info in ROBOTS.items():
         if robot_key is not None and key != robot_key:
             continue
+        # By what the check-up says, not the folder name: "unitree_g1*" also matches
+        # "unitree_g1_29dof-...", and the CLI names folders as the robot was typed.
         results = sorted(
-            (p for p in out_root.glob(f"{key}*") if p.is_dir() and any(p.glob("*/checkup.json"))),
+            (p for p in out_root.iterdir() if p.is_dir() and _belongs_to(p, key)),
             key=lambda p: p.stat().st_mtime,
             reverse=True,
         )
