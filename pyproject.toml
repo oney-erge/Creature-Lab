@@ -58,7 +58,8 @@ evolve = [
 ]
 robots = [
     # `creature-lab robots checkup`: published robot models and policies, rendered to video.
-    "mujoco>=3.0",
+    # Capped at the newest MuJoCo the tests run on; raise it after the weekly newest-MuJoCo run passes.
+    "mujoco>=3.0,<4.2",
     "onnxruntime>=1.18",  # runs the Microduck ONNX policies
     "numpy>=1.26",
     "imageio>=2.31",
@@ -77,7 +78,7 @@ app = [
     "creature-lab[viz,web,robots]",
 ]
 mujoco = [
-    "mujoco>=3.0",  # MuJoCo backend + MJCF export round-trip (`run --backend mujoco`)
+    "mujoco>=3.0,<4.2",  # MuJoCo backend + MJCF export round-trip (`run --backend mujoco`)
 ]
 browser = [
     # Drives the real build editor in a headless browser for the first-run smoke

@@ -190,6 +190,25 @@ def stick_biped(tmp_path, monkeypatch):
     return folder
 
 
+def test_every_box_touches_the_robot_like_the_floor_on_this_mujoco_version():
+    from creature_lab.robots.terrain import GEOM_PREFIX, add_terrain
+
+    spec = mujoco.MjSpec.from_string(
+        '<mujoco><worldbody><geom name="floor" type="plane" size="5 5 0.1" condim="4"'
+        ' friction="0.7 0.01 0.002" solref="0.015 1.1" solimp="0.8 0.9 0.002 0.4 3"'
+        ' priority="1" margin="0.002"/></worldbody></mujoco>'
+    )
+    add_terrain(spec, Terrain(kind="stairs", level=0.05, unit_m=0.3, start_m=0.5))
+    model = spec.compile()  # MuJoCo 4.1 dropped solmix; the copy must not ask for it
+    floor = model.geom("floor").id
+    boxes = [g for g in range(model.ngeom) if model.geom(g).name.startswith(GEOM_PREFIX)]
+    assert boxes
+    for name in ("condim", "friction", "solref", "solimp", "priority", "margin", "gap"):
+        values = getattr(model, f"geom_{name}")
+        for box in boxes:
+            np.testing.assert_array_equal(values[box], values[floor], err_msg=name)
+
+
 def test_the_robot_stands_on_the_stepping_stones_platform_and_it_counts_as_ground(stick_biped):
     from creature_lab.robots.api import run_scenario
 

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **The check-up runs again after a fresh `pip install` or `uvx`.** Those pick the newest MuJoCo,
+  and MuJoCo 4.1 removed the `solmix` contact setting, so every check-up stopped at its first
+  terrain test with `AttributeError: 'mujoco._specs.MjsGeom' object has no attribute 'solmix'`.
+  A clone started with `run.sh` was unaffected (uv.lock held MuJoCo 4.0.1). Terrain boxes now copy
+  the floor's contact settings that the installed MuJoCo has, and a test checks that every box
+  touches the robot like the floor does. MuJoCo is capped below 4.2 until the tests have run on it,
+  and uv.lock moves to 4.1.0, so the tests run on what new users get.
+- **A weekly run tests the newest releases** of every dependency, and the newest MuJoCo past the
+  cap, so a breaking release shows up there before users install it.
+
 ## 0.4.2 (2026-11-12)
 
 Found by running the app end to end from a fresh `pip install`.
