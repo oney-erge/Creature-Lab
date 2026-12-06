@@ -613,7 +613,15 @@ Arms come to the app here: an arm's page is live play, with motor sizing followi
 robot is live at a time; an unwatched one stops. The online demo stays a recording: in-browser
 physics (MuJoCo's WebAssembly build) remains 6.7.
 
-#### 7.3 Documents to robot, through the assistant (after 7.2)
+#### 7.3 Documents to robot, through the assistant ✅ (this change)
+
+Shipped as `draft_template`, `draft_robot`, `check_robot` and `show_robot` (MCP), and `robots draft`,
+`robots check` and `robots picture` (CLI). A draft (`robots/draft.py`) is parts as shapes with
+masses and joints with axes, ranges, torques and speeds, with a source for every number. It is
+written as a URDF and imported (7.1), and the sources are kept in `robot.toml`.
+`robots/robotcheck.py` finds parts overlapping at rest, motors that cannot hold the default
+pose, a total mass far from the documents' and a robot that cannot stand, and draws a picture.
+Guide: docs/DRAFT_A_ROBOT.md. What follows is the plan as written:
 
 The assistant reads a person's datasheets and drawings and drafts the robot through new MCP
 tools: `draft_robot` (links, masses, joint ranges, motors with torque, speed and gearing),

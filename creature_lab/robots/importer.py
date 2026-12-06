@@ -650,7 +650,7 @@ def _joint_actuators(model: mujoco.MjModel) -> dict[int, int]:
 
 def _known_limit(model: mujoco.MjModel, joint: int, actuator: int | None) -> float | None:
     """The joint's torque limit if the model gives one: on the joint, or its actuator's."""
-    if model.jnt_actfrclimited[joint]:
+    if model.jnt_actfrclimited[joint] and float(abs(model.jnt_actfrcrange[joint]).max()) > 0:
         return float(abs(model.jnt_actfrcrange[joint]).max())
     if actuator is None:
         return None
@@ -879,11 +879,15 @@ def import_robot(
     base: Base = "auto",
     register: bool = True,
     replace: bool = False,
+    notes: list[str] | None = None,
 ) -> ImportResult:
-    """Import a URDF, xacro or MuJoCo model (or a folder holding one) as a robot pack."""
+    """Import a URDF, xacro or MuJoCo model (or a folder holding one) as a robot pack.
+
+    ``notes`` are kept with the robot (a draft's sources, say), in ``robot.toml``'s
+    ``[imported]`` table."""
     path, kind, raw, urdf_text, name = _read(Path(source))
     sha = hashlib.sha256(raw).hexdigest()
-    notes: list[str] = []
+    notes = list(notes or [])
     assumed: list[str] = []
     key = _free_key(key or _title(name))
     title = title or _title(name)

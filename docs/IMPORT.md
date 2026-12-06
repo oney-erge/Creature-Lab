@@ -1,5 +1,7 @@
 # Your robot from its URDF or MuJoCo model
 
+(No model file yet, only datasheets and drawings? [Draft it](DRAFT_A_ROBOT.md).)
+
 `creature-lab robots import` brings in any robot from the file that already describes it: a
 **URDF** (with its meshes, wherever its ROS package puts them), a **xacro** file, or a **MuJoCo
 model** (MJCF). It needs no trained policy. Every joint gets a position servo that holds the robot's

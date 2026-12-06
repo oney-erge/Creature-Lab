@@ -45,6 +45,16 @@
 
   Arms come to the app here: an arm's page is live play, with its motor sizing following the
   load slider.
+- **Draft a robot from its documents.** An assistant (MCP `draft_template`, `draft_robot`) or a
+  JSON file (`robots draft`) describes the robot from its datasheets and drawings: parts as
+  shapes with masses, joints with ranges, torques and speeds, and a source for every number.
+  Creature Lab writes the URDF, imports it and lists what has no source and what it assumed.
+  - **`check_robot` / `robots check`** says what does not add up: parts overlapping at rest, a
+    motor that cannot hold the default pose, a total mass far from the documents', and whether
+    it stands.
+  - **`show_robot` / `robots picture`** draws it, to compare with the drawings.
+
+  See docs/DRAFT_A_ROBOT.md.
 - Roadmap: Phase 7 (your robot, today: import, live play, documents to robot, training) in
   docs/project/GRAND_PLAN.md.
 

@@ -12,6 +12,9 @@ so an assistant such as Claude, Cursor or VS Code can shove a real robot, read w
 >
 > *"Import our arm from ~/ws/src/arm_description/urdf/arm.urdf and tell me which motor runs out
 > first with 3 kg in the gripper."*
+>
+> *"Here are the DA-4 datasheet and drawing. Draft the arm, tell me which numbers you could not
+> find, and show me a picture."*
 
 Everything runs on your computer (MuJoCo on the CPU); nothing is uploaded.
 
@@ -60,6 +63,9 @@ puts them elsewhere.
 | `plugin_template`, `plugin_folders`, `reload_plugins` | How to write a plug-in, where plug-in files are loaded from, and loading them again after a file is written. |
 | `import_robot` | Brings in the person's robot from its URDF, xacro or MuJoCo model with no trained policy (it holds its pose), and returns every joint, what was assumed and a trial. See [Import](IMPORT.md). |
 | `robot_torques` | Motor sizing: the torque each joint needs to hold the robot up, as a share of its limit; for an arm, in the worst of 500 poses and with a load at its tip. |
+| `draft_template`, `draft_robot` | Build a robot that exists only on paper: the assistant describes its parts and joints from the person's documents, every number with a source; Creature Lab writes the URDF, imports it, checks it and lists what has no source. See [Draft a robot](DRAFT_A_ROBOT.md). |
+| `check_robot` | What does not add up: parts overlapping at rest, motors that cannot hold the default pose, a total mass far from the documents', whether it stands. |
+| `show_robot` | A picture of the robot in its default pose (returned as an image), to compare with its drawings. |
 
 Plug-ins are passed by name with optional settings: `"moon"`, `"gust:from_side=left"` or
 `{"name": "smooth_actions", "params": {"keep": 0.7}}`. A mistake (an unknown robot, plug-in,
