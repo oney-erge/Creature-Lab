@@ -10,7 +10,8 @@ interface Props {
   onCancel: () => void;
 }
 
-/** Asks for the folder of a robot pack, shows what is wrong with it in plain words, and adds it. */
+/** Asks for a robot's URDF or MuJoCo model (or a robot pack's folder), shows what is wrong with it in plain
+ * words and what had to be assumed, and adds it. */
 export function AddRobotDialog({ onAdded, onCancel }: Props) {
   const [path, setPath] = useState("");
   const [busy, setBusy] = useState<"check" | "add" | null>(null);
@@ -63,33 +64,34 @@ export function AddRobotDialog({ onAdded, onCancel }: Props) {
       <form className="dialog" role="dialog" aria-modal="true" aria-labelledby="add-robot-title" onSubmit={submit}>
         <h2 id="add-robot-title">Add your own robot</h2>
         <p className="lede">
-          Point Creature Lab at a folder with a MuJoCo model, a trained policy and a <code>robot.toml</code> that says
-          how the two connect. It checks everything, then shoves your robot the way it shoves the built-in ones. The
-          folder stays where it is.{" "}
+          Point Creature Lab at your robot&apos;s URDF or MuJoCo model (or the folder that holds it). No trained policy
+          is needed: it holds its pose, and Creature Lab shoves it the way it shoves the built-in ones. It says what it
+          had to assume, such as a torque limit the file does not give. A folder with a trained policy and a{" "}
+          <code>robot.toml</code> works too.{" "}
           <a href={GUIDE} target="_blank" rel="noopener noreferrer">
             How to set one up
           </a>
         </p>
         <label className="field">
-          <span>Folder on this computer</span>
+          <span>File or folder on this computer</span>
           <input
             ref={input}
             type="text"
             value={path}
             onChange={(e) => edit(e.target.value)}
-            placeholder="C:\robots\my-robot"
+            placeholder="C:\robots\my-robot\robot.urdf"
             spellCheck={false}
             autoComplete="off"
             aria-describedby="add-robot-note"
           />
         </label>
         <p id="add-robot-note" className="muted small">
-          Only add folders you trust: Creature Lab opens the model and policy files in them.
+          Only add files you trust: Creature Lab opens the model, its meshes and any policy files.
         </p>
 
         {busy && (
           <p className="muted" role="status">
-            {busy === "check" ? "Checking, and walking the robot for a couple of seconds…" : "Adding…"}
+            {busy === "check" ? "Checking, and standing or walking the robot for a few seconds…" : "Adding…"}
           </p>
         )}
         {problem && (

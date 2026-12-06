@@ -62,6 +62,8 @@ TERMS = (
 #: pack does not list its own. For a 35 kg humanoid this gives about 50-310 N and 3.5-10 kg.
 _SHOVE_FRACTIONS = (0.15, 0.3, 0.45, 0.6, 0.9)
 _LOAD_FRACTIONS = (0.1, 0.2, 0.3)
+#: An arm (a fixed robot) is asked to hold loads at its tip up to its own mass.
+_TIP_LOAD_FRACTIONS = (0.1, 0.25, 0.5, 1.0)
 
 
 def _bundled_root() -> Traversable:
@@ -173,12 +175,19 @@ class ObservationTerm(StrictModel):
         return self
 
 
+#: Controllers built into Creature Lab, for a robot that has no trained policy yet. ``hold`` keeps
+#: every joint at its default angle (the pose the robot was imported in).
+BUILTIN_POLICIES = ("hold",)
+
+
 class PolicySpec(StrictModel):
     key: str
     title: str = Field(min_length=1)
     summary: str = ""
     #: ``.onnx`` (one input, one output) or ``.npz`` (LSTM + MLP head, see docs/ROBOT_PACKS.md).
-    file: str = Field(min_length=1)
+    file: str | None = Field(default=None, min_length=1)
+    #: A controller built into Creature Lab instead of a file: ``hold`` (see BUILTIN_POLICIES).
+    builtin: Literal["hold"] | None = None
     #: True if, in simulation, this policy stands back up after falling.
     gets_up: bool = False
     #: True when the title starts with a name ("Unitree ...") that keeps its capital.
@@ -195,6 +204,24 @@ class PolicySpec(StrictModel):
                 "use lowercase letters, digits and underscores, starting with a letter"
             )
         return value
+
+    @model_validator(mode="after")
+    def _file_or_builtin(self) -> PolicySpec:
+        if (self.file is None) == (self.builtin is None):
+            raise ValueError("give the policy a file, or builtin = 'hold', not both")
+        return self
+
+
+class ImportRecord(StrictModel):
+    """Where an imported robot came from, and every value the import had to assume."""
+
+    #: The URDF or MuJoCo file it was imported from (its name), and that file's SHA-256.
+    source: str = Field(min_length=1)
+    source_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    #: Values the source did not give, each with what was used instead.
+    assumed: list[str] = Field(default_factory=list)
+    #: What the import changed or left out (meshes converted, a ground plane removed...).
+    notes: list[str] = Field(default_factory=list)
 
 
 class LevelsSpec(StrictModel):
@@ -233,9 +260,14 @@ class PackSpec(StrictModel):
     license: PackLicense
     #: The MuJoCo model, relative to the pack folder. It must not contain a ground plane.
     model: str = Field(min_length=1)
-    #: Name of the trunk body. It must carry the robot's free joint, and it is the part that
-    #: counts as "upright".
+    #: Name of the trunk body. On a free robot it carries the free joint and is the part that
+    #: counts as "upright"; on a fixed one (an arm) it is the base bolted to the world.
     trunk: str = Field(min_length=1)
+    #: ``free``: the robot stands on the floor and can fall over (a legged or wheeled robot).
+    #: ``fixed``: its base is bolted down (an arm); loads and pushes go to its ``tip``.
+    base: Literal["free", "fixed"] = "free"
+    #: A fixed robot's tip (its hand or tool flange): the body a load hangs from.
+    tip: str | None = Field(default=None, min_length=1)
     #: Physics step in seconds. Control runs at 50 Hz, so this must divide 0.02.
     physics_dt: float = Field(gt=0, le=0.02)
     #: ``pd``: Creature Lab computes torque from the gains below (the model's actuators are
@@ -249,7 +281,8 @@ class PackSpec(StrictModel):
     action_clip: float | None = Field(default=None, gt=0)
     #: Every actuated joint, in the order the policy outputs its actions.
     joints: dict[str, JointSpec]
-    observation: list[ObservationTerm] = Field(min_length=1)
+    #: What the trained policies read; may be left out when every policy is built in.
+    observation: list[ObservationTerm] = Field(default_factory=list)
     policies: list[PolicySpec] = Field(min_length=1)
     #: Forward-speed command that gives a clear walk (0..1; what the policy was trained on).
     walk_command: float = Field(default=0.5, ge=0.0, le=1.0)
@@ -262,6 +295,8 @@ class PackSpec(StrictModel):
     spawn_height_m: float | None = Field(default=None, gt=0)
     levels: LevelsSpec = LevelsSpec()
     view: ViewSpec = ViewSpec()
+    #: Set by ``robots import``: the source file and what it had to assume.
+    imported: ImportRecord | None = None
 
     @field_validator("key")
     @classmethod
@@ -303,6 +338,20 @@ class PackSpec(StrictModel):
         keys = [policy.key for policy in self.policies]
         if len(set(keys)) != len(keys):
             raise ValueError("policies: every key must be different")
+        unread = [
+            p.key for p in self.policies if p.file and not (p.observation or self.observation)
+        ]
+        if unread:
+            raise ValueError(
+                "observation: list what the trained policies read "
+                f"(missing for: {', '.join(unread)})"
+            )
+        if self.base == "fixed" and self.tip is None:
+            raise ValueError(
+                "tip: name the body a fixed robot holds loads with (its hand or flange)"
+            )
+        if self.base == "free" and self.tip is not None:
+            raise ValueError("tip is only for a fixed robot (base = 'fixed')")
         joints = len(self.joints)
         lists = [("observation", self.observation)] + [
             (f"policies.{p.key}.observation", p.observation) for p in self.policies if p.observation
@@ -374,10 +423,18 @@ class Pack:
     def model_path(self) -> Path:
         return self.folder / self.spec.model
 
-    def policy_path(self, key: str) -> Path:
+    def policy_path(self, key: str) -> Path | None:
+        """The policy's file, or None for a built-in controller."""
         for policy in self.spec.policies:
             if policy.key == key:
-                return self.folder / policy.file
+                return None if policy.file is None else self.folder / policy.file
+        raise KeyError(key)
+
+    def builtin(self, key: str) -> str | None:
+        """The built-in controller a policy is (``hold``), or None for a trained file."""
+        for policy in self.spec.policies:
+            if policy.key == key:
+                return policy.builtin
         raise KeyError(key)
 
 
@@ -419,7 +476,7 @@ def load_pack(path: Path) -> Pack:
 def missing_files(pack: Pack) -> list[str]:
     """The model and policy files the pack names that are not on disk."""
     wanted = [("model", pack.spec.model)] + [
-        (f"policy {policy.key}", policy.file) for policy in pack.spec.policies
+        (f"policy {policy.key}", policy.file) for policy in pack.spec.policies if policy.file
     ]
     return [
         f"{label}: {name} not found" for label, name in wanted if not (pack.folder / name).is_file()
@@ -431,11 +488,15 @@ def _round_2(value: float) -> float:
     return float(f"{value:.2g}")
 
 
-def default_levels(mass_kg: float) -> tuple[tuple[float, ...], tuple[float, ...]]:
-    """(shoves in newtons, carried loads in kilograms) scaled to the robot's mass."""
+def default_levels(
+    mass_kg: float, base: str = "free"
+) -> tuple[tuple[float, ...], tuple[float, ...]]:
+    """(shoves in newtons, carried loads in kilograms) scaled to the robot's mass; an arm's loads
+    are held at its tip."""
     weight_n = mass_kg * _STANDARD_GRAVITY
     shoves = tuple(_round_2(weight_n * f) for f in _SHOVE_FRACTIONS)
-    loads = tuple(_round_2(mass_kg * f) for f in _LOAD_FRACTIONS)
+    fractions = _TIP_LOAD_FRACTIONS if base == "fixed" else _LOAD_FRACTIONS
+    loads = tuple(_round_2(mass_kg * f) for f in fractions)
     return shoves, loads
 
 
@@ -446,7 +507,7 @@ def pack_info(pack: Pack, *, bundled: bool = False) -> RobotInfo:
     where its ``robot.toml`` and policies are copied; a user's pack lives in its own folder.
     """
     spec = pack.spec
-    shoves, loads = default_levels(spec.mass_kg)
+    shoves, loads = default_levels(spec.mass_kg, spec.base)
     levels = CheckupLevels(
         shoves_n=tuple(spec.levels.shoves_n or shoves),
         grips=tuple(spec.levels.grips),
@@ -472,6 +533,7 @@ def pack_info(pack: Pack, *, bundled: bool = False) -> RobotInfo:
             p.file,
             gets_up=p.gets_up,
             starts_with_name=p.starts_with_name,
+            builtin=p.builtin,
         )
         for p in spec.policies
     )
@@ -494,6 +556,8 @@ def pack_info(pack: Pack, *, bundled: bool = False) -> RobotInfo:
         pack=True,
         manifest=f"{spec.key}.json" if bundled else None,
         first_run_s=spec.first_run_s,
+        base=spec.base,
+        tip=spec.tip,
     )
 
 

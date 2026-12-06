@@ -57,8 +57,8 @@ class Scenario(StrictModel):
     grip: float = Field(default=1.0, gt=0.0, le=2.0)
     #: Battery voltage (Microduck only; the G1 model has no battery).
     battery_v: float = Field(default=7.4, ge=5.0, le=9.0)
-    #: Extra mass added to the trunk, in kilograms.
-    payload_kg: float = Field(default=0.0, ge=0.0, le=50.0)
+    #: Extra mass added to the trunk (an arm's tip), in kilograms.
+    payload_kg: float = Field(default=0.0, ge=0.0, le=2000.0)
     #: Stairs, a ramp, rough ground or stepping stones ahead of the robot; None is a flat floor.
     terrain: Terrain | None = None
     #: A joint whose motor is failing (its MuJoCo name), and the share of its torque it still has.

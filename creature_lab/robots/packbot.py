@@ -9,17 +9,23 @@ import mujoco
 import numpy as np
 
 from creature_lab.robots.pack import Pack, PackError, pack_info, sensor_widths
-from creature_lab.robots.policies import load_policy
+from creature_lab.robots.policies import HoldPolicy, load_policy
 from creature_lab.robots.rollout import MujocoRobot
 from creature_lab.robots.scene import load_model, write_studio_scene
 from creature_lab.robots.terrain import ground_height, layout
 from creature_lab.robots.types import Scenario
 
 Term = Callable[[float], np.ndarray]
+#: Observation terms that read how the free trunk moves; a fixed robot has none of that.
+_BASE_TERMS = ("base_lin_vel", "base_ang_vel", "projected_gravity")
 
 
 class PackRobot(MujocoRobot):
-    """PD (or position-servo) joints driven by the pack's policy at 50 Hz."""
+    """PD (or position-servo) joints driven by the pack's policy at 50 Hz.
+
+    A built-in policy (``hold``) needs no file and reads nothing. A fixed robot (an arm) has no
+    free joint: its base is bolted to the world, and loads and shoves go to its tip.
+    """
 
     def __init__(self, scenario: Scenario, pack: Pack) -> None:
         super().__init__(scenario)
@@ -38,10 +44,17 @@ class PackRobot(MujocoRobot):
         self.data = mujoco.MjData(model)
         self.trunk = _body(model, spec.trunk)
         root = int(model.body_jntadr[self.trunk])
-        if root < 0 or model.jnt_type[root] != mujoco.mjtJoint.mjJNT_FREE:
+        free = root >= 0 and model.jnt_type[root] == mujoco.mjtJoint.mjJNT_FREE
+        if spec.base == "free" and not free:
             raise PackError([f"trunk {spec.trunk!r} has no free joint, so the robot cannot fall"])
-        self._root_q = int(model.jnt_qposadr[root])
-        self._root_v = int(model.jnt_dofadr[root])
+        if spec.base == "fixed" and free:
+            raise PackError(
+                [f"trunk {spec.trunk!r} has a free joint, but robot.toml says base = 'fixed'"]
+            )
+        self._root_q = int(model.jnt_qposadr[root]) if free else None
+        self._root_v = int(model.jnt_dofadr[root]) if free else None
+        if spec.tip is not None:
+            self.load_body = _body(model, spec.tip, "tip")
 
         self.joint_names = list(spec.joints)
         joint_ids = [_joint(model, name) for name in self.joint_names]
@@ -70,12 +83,14 @@ class PackRobot(MujocoRobot):
         )
 
         self.policy_path = pack.policy_path(scenario.policy)
-        self.policy = load_policy(self.policy_path)
-        self._terms = self._build_terms()
+        self.policy = (
+            HoldPolicy(len(joints)) if self.policy_path is None else load_policy(self.policy_path)
+        )
+        self._terms = self._build_terms() if self.policy_path is not None else []
         self.finish_setup()
         self.data.qpos[:] = model.qpos0
         self.data.qpos[self._qadr] = self._default
-        if spec.spawn_height_m is not None:
+        if spec.spawn_height_m is not None and self._root_q is not None:
             self.data.qpos[self._root_q + 2] = spec.spawn_height_m
         self._target = self._default.copy()
         self._action = np.zeros(len(joints), dtype=np.float32)
@@ -90,6 +105,13 @@ class PackRobot(MujocoRobot):
         for term in spec.observation_for(self.scenario.policy):
             scale = np.asarray(term.scale, dtype=np.float64)
             kind = term.term
+            if self._root_q is None and kind in _BASE_TERMS:
+                raise PackError(
+                    [
+                        f"observation: {kind} reads the trunk's motion, but a fixed robot's base "
+                        "does not move"
+                    ]
+                )
             if kind == "base_ang_vel":
                 v = self._root_v
                 terms.append(lambda t, s=scale, v=v: data.qvel[v + 3 : v + 6] * s)
@@ -176,7 +198,9 @@ class PackRobot(MujocoRobot):
 
     # ---- control --------------------------------------------------------------------------
     def control(self, time_s: float) -> None:
-        observation = np.concatenate([term(time_s) for term in self._terms])
+        observation = (
+            np.concatenate([term(time_s) for term in self._terms]) if self._terms else np.zeros(0)
+        )
         action = self.policy.act(observation)
         if not np.all(np.isfinite(action)):
             raise PackError(["the policy returned a NaN or infinite action"])
@@ -190,7 +214,9 @@ class PackRobot(MujocoRobot):
         if self._position_servos:
             data.ctrl[self._act] = self._target
             mujoco.mj_step(self.model, data)
-            self._torque = data.actuator_force[self._act].copy()
+            # What reaches the joint: a joint's own torque limit (or a weakened motor's) clips
+            # the servo's force after the servo computes it.
+            self._torque = data.qfrc_actuator[self._dadr].copy()
             return
         self._torque = (self._target - data.qpos[self._qadr]) * self._kp - data.qvel[
             self._dadr
@@ -206,19 +232,24 @@ class PackRobot(MujocoRobot):
 
     def provenance(self) -> dict:
         spec = self.pack.spec
+        policy = (
+            {"builtin": self.pack.builtin(self.scenario.policy)}
+            if self.policy_path is None
+            else {"policy_sha256": hashlib.sha256(self.policy_path.read_bytes()).hexdigest()}
+        )
         return {
             "robot": spec.key,
             "policy": self.scenario.policy,
-            "policy_sha256": hashlib.sha256(self.policy_path.read_bytes()).hexdigest(),
+            **policy,
             "pack": "robot.toml",
             "credit": spec.license.credit,
         }
 
 
-def _body(model: mujoco.MjModel, name: str) -> int:
+def _body(model: mujoco.MjModel, name: str, field: str = "trunk") -> int:
     body = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, name)
     if body < 0:
-        raise PackError([f"trunk: the model has no body named {name!r}"])
+        raise PackError([f"{field}: the model has no body named {name!r}"])
     return body
 
 

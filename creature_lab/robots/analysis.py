@@ -225,6 +225,9 @@ def _analyze_builtin(run: RobotRun) -> RunAnalysis:
             if distance >= 0.25
             else "Stayed on its feet without making headway."
         )
+        if not policy.walks:  # it only holds its pose: standing still is the job
+            stalled = False
+            verdict = "Stood still on its feet." if distance < 0.25 else verdict
         if scenario.terrain is not None and distance >= 0.25:
             verdict = f"Walked {distance:.1f} m {phrase(scenario.terrain)} without falling."
         if stalled and distance >= 0.25:
@@ -244,9 +247,10 @@ def _analyze_builtin(run: RobotRun) -> RunAnalysis:
             verdict = verdict.rstrip(".") + f", with every command {scenario.delay_ms:g} ms late."
         if pushed:
             peak = float(tilt_deg[time >= push_window[0]].max())
+            went_on = f"kept walking ({distance:.1f} m)" if policy.walks else "stayed on its feet"
             verdict = (
                 f"Took a {scenario.push_n:g} N side shove at {scenario.push_at_s:.1f} s, leaned "
-                f"{peak:.0f}° and kept walking ({distance:.1f} m)."
+                f"{peak:.0f}° and {went_on}."
             )
             evidence.append(
                 Evidence(

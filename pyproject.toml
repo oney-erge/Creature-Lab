@@ -75,7 +75,7 @@ web = [
 app = [
     # `pip install "creature-lab[app]"`: the browser app, the real robots and the classic
     # editor it opens. Prebuilt wheels everywhere (no compiler); PyBullet stays optional (`sim`).
-    "creature-lab[viz,web,robots]",
+    "creature-lab[viz,web,robots,import]",
 ]
 mujoco = [
     "mujoco>=3.0,<4.2",  # MuJoCo backend + MJCF export round-trip (`run --backend mujoco`)
@@ -84,6 +84,12 @@ mcp = [
     # `creature-lab mcp`: Creature Lab as tools for AI assistants (docs/MCP.md). Version 2's
     # MCPServer API; use it with the `robots` extra.
     "mcp>=2.3,<3",
+]
+import = [
+    # `creature-lab robots import`: reads the Collada (.dae) meshes many ROS URDFs use for their
+    # looks. Without it an import shows the collision shapes instead. Use with the `robots` extra.
+    "trimesh>=4.0",
+    "pycollada>=0.8",
 ]
 browser = [
     # Drives the real build editor in a headless browser for the first-run smoke

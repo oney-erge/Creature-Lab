@@ -137,7 +137,7 @@ The gap is **product layer**, not simulation surface area.
 
 ## 5. Phased roadmap
 
-### Phase 0 — De-confuse the repo ✅ (0.5.0)
+### Phase 0 — De-confuse the repo ✅ (0.2.0)
 
 - One authoritative roadmap (this file); the three drafts archived under
   `docs/archive/some-plans/`; `ROADMAP.md` reduced to a pointer; `IMPROVEMENT_PLAN_2026.md`
@@ -562,14 +562,88 @@ shoves a robot, writes a technique and sees a check-up prove or disprove it in t
 assistant does the same through MCP; a plug-in or recipe can be shared with `pip` or a file; the
 online demo shows a G1 check-up; and the measures are tracked weekly.
 
+### Phase 7 — Your robot, today (started 2026-12-06)
+
+**Why.** A gap review on 2026-12-06 asked what keeps Creature Lab out of a roboticist's day. The
+check-up is good at one job: stress-test a trained walking policy and explain each fall. But a
+robot only gets in with a trained policy and a hand-written `robot.toml`, only legs are
+understood, nothing is live, and a new design has no way to learn to walk. The physics engine is
+not the gap: MuJoCo runs the G1 and H1 well, and it is also a solver in Newton (the NVIDIA,
+DeepMind and Disney engine). The humanoid creature failed on MuJoCo because of two things Creature
+Lab owns: an open-loop gait with no balance feedback, and a crude creature-to-MuJoCo motor model
+(see KNOWN_ISSUES). So we keep MuJoCo and build the workflow on top: describe or import a robot,
+see it and poke it, check it, teach it to walk.
+
+**Audience.** Roboticists bringing their own robot. The robot is legged (the check-up applies),
+an arm (holding and motor sizing apply) or something new on paper (documents first).
+
+#### 7.1 Import any robot, no trained policy needed ✅ (this change)
+
+`creature-lab robots import FILE` takes a URDF or a MuJoCo model (MJCF) and writes a ready robot
+pack.
+- **What the import does:**
+  - It finds the root and decides the base: free for a robot that stands on several feet, fixed
+    for an arm. `--base` overrides the guess.
+  - It copies the meshes and converts Collada meshes when `trimesh` is installed.
+  - It reads torque limits and joint ranges.
+  - It writes position servos with gains derived from each joint's torque limit and inertia.
+  - It sets the default pose from a keyframe, or the zero pose clipped into each joint's range.
+  - It places a free robot on the floor.
+  - It lists every value it had to assume.
+- **A built-in "Hold its pose" policy** needs no trained file.
+- **A legged robot gets the check-up** suited to standing: shoves while standing, a weak motor
+  and carried loads. Terrain, late commands and floor grip need a walk.
+- **An arm gets a holding check:** loads at its tip, then a weak motor.
+- **`robots torques` sizes the motors of any robot:** the torque each joint needs to hold the
+  default pose and the worst of many poses, with and without a load, as a share of its limit.
+- **Where it works:** the app's *Add your own robot* takes a model file as well as a pack folder,
+  and the MCP server gets `import_robot` and `robot_torques`.
+
+#### 7.2 Live play (next)
+
+The simulation running live in the app: drag the robot to push it, a slider per joint, gravity,
+grip and load sliders, and torque bars that turn red at a motor's limit. Arms come to the app
+here. The local app runs MuJoCo in Python and streams poses; the online demo follows with
+MuJoCo's WebAssembly build.
+
+#### 7.3 Documents to robot, through the assistant (after 7.2)
+
+The assistant reads a person's datasheets and drawings and drafts the robot through new MCP
+tools: `draft_robot` (links, masses, joint ranges, motors with torque, speed and gearing),
+`check_robot` and `show_robot`. `check_robot` loads the model in MuJoCo and reports what is wrong
+in plain words: mass and inertia that do not add up, joints past their range, parts that collide
+at rest, a robot that cannot stand. `show_robot` returns a picture. Every number carries where it
+came from ("datasheet p. 4" or "assumed"), and the assistant asks about what the documents do not
+say. Creature Lab does not ship a language model; it ships the spec and the checks that a model
+works against, which research on generating robot models shows are needed.
+
+#### 7.4 Make it walk (after 7.3)
+
+One command trains a walking policy for an imported legged robot on the person's GPU, with mjlab
+or MuJoCo Playground on Linux or WSL. It exports the policy as ONNX with its metadata, so
+`robots pack init` wires it, and runs the check-up on it. Together that closes the loop: describe
+it, simulate it, train it, test it, fix it.
+
+#### Phase 7 guard rails
+
+- A model file is data: it is parsed, never executed, and an import never downloads anything.
+- Every assumed value is said out loud: in the import summary, the pack file and the report.
+- A robot's license is the person's to state; an import records "check the license of these files
+  before sharing" until they do.
+- Stay on MuJoCo. Do not build a physics engine or add a second engine for robots.
+
+**Definition of done for Phase 7:** a roboticist with a URDF or a datasheet has their robot
+standing in the app within minutes. They push it and move its joints live, see which motor runs
+out of torque, and get a walking policy trained and checked up on their own GPU the same day.
+
 ---
 
 ## 6. Explicitly deferred / out of scope for now
 
 Real but later, and never at the cost of the core loop: waypoint & contact-adaptive controllers
 beyond Phase 5's balance/posture and RL work, external (non-`CreatureEnv`) learned-policy
-adapters, hardware-feasibility packs, MJCF import, the Failure Zoo teaching set. (The GitHub
-Action moved into Phase 6.8.)
+adapters, hardware-feasibility packs, the Failure Zoo teaching set. (The GitHub Action moved
+into Phase 6.8; MJCF and URDF import into Phase 7.1.)
 
 ---
 

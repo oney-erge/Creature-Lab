@@ -155,6 +155,26 @@ class G1WalkPolicy(RecurrentNpzPolicy):
             super().__init__(path)
 
 
+class HoldPolicy:
+    """No trained policy: every action is zero, so every joint holds its default angle.
+
+    For a robot imported from a URDF or MuJoCo model before anything has been trained for it.
+    Sandbox techniques wrap it like any policy (sensor noise does nothing to a robot that reads
+    nothing; a reflex can still add to its actions).
+    """
+
+    obs_len = 0
+
+    def __init__(self, joints: int) -> None:
+        self.action_len = joints
+
+    def reset(self) -> None:  # stateless
+        pass
+
+    def act(self, observation: np.ndarray) -> np.ndarray:
+        return np.zeros(self.action_len, dtype=np.float32)
+
+
 def load_policy(path: Path) -> FeedForwardOnnxPolicy | RecurrentNpzPolicy:
     """The policy in ``path``: ``.onnx`` or ``.npz`` (chosen by the file's suffix)."""
     suffix = Path(path).suffix.lower()

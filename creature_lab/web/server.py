@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -64,7 +65,8 @@ class DownloadRequest(BaseModel):
 
 
 class PackRequest(BaseModel):
-    """A folder on this computer that holds a robot pack (``robot.toml``)."""
+    """A folder on this computer that holds a robot pack (``robot.toml``), or a robot's URDF or
+    MuJoCo model (or a folder holding one) to import."""
 
     path: str
 
@@ -183,6 +185,8 @@ def create_app(
         have = library.robots_with_results()
         items = []
         for key, info in all_robots().items():
+            if info.base == "fixed":  # an arm: the app shows arms with live play (Phase 7.2)
+                continue
             summary = library.checkup_summary(key) if key in have else None
             clip = static / "clips" / f"{key}.webp"
             # A picture to show before the robot is downloaded (rendered from its model; shipped
@@ -218,25 +222,96 @@ def create_app(
     def _pack_folder(text: str) -> Path:
         folder = Path(text.strip().strip('"')).expanduser()
         if not text.strip():
-            raise HTTPException(422, "Type the folder that holds your robot.toml.")
+            raise HTTPException(
+                422, "Type the folder that holds your robot.toml, or your robot's URDF or model."
+            )
         if not folder.exists():
             raise HTTPException(422, f"There is no folder or file at {folder}.")
         return folder
 
+    def _is_pack(path: Path) -> bool:
+        return path.name == "robot.toml" or (path / "robot.toml").is_file()
+
+    def _imported(path: Path, folder: Path | None) -> tuple[dict, Path | None, bool]:
+        """Import a URDF or MuJoCo model into ``folder`` (a scratch folder when None, to check
+        it only); the report says what was assumed, and whether it is an arm."""
+        from creature_lab.robots.importer import ImportFailed, import_robot
+
+        scratch = None
+        if folder is None:
+            import tempfile
+
+            scratch = Path(tempfile.mkdtemp(prefix="creature-lab-import-"))
+        try:
+            result = import_robot(
+                path, folder or scratch / "robot", register=False, replace=folder is not None
+            )
+        except (ImportFailed, PackError, OSError) as error:
+            if scratch is not None:
+                shutil.rmtree(scratch, ignore_errors=True)
+            return {"ok": False, "errors": [str(error)], "warnings": [], "facts": []}, None, False
+        report = _pack_report(validate_pack(result.folder))
+        arm = result.base == "fixed"
+        report["facts"] = [
+            {"name": "imported from", "value": path.name},
+            {
+                "name": "stands",
+                "value": f"bolted down, an arm ({result.base_reason})"
+                if arm
+                else f"on the floor ({result.base_reason})",
+            },
+            *({"name": "assumed", "value": line} for line in result.assumed),
+            *report["facts"],
+        ]
+        if arm:
+            shown = result.key.replace("_", "-")
+            report["warnings"] = [
+                "This is an arm. The app shows arms once it can play them live; for now check it "
+                f"from a terminal: creature-lab robots checkup {shown} (holding loads) and "
+                f"creature-lab robots torques {shown} (motor sizing).",
+                *report["warnings"],
+            ]
+        if scratch is not None:
+            shutil.rmtree(scratch, ignore_errors=True)
+        return report, result.folder, arm
+
     @app.post("/api/robots/validate")
     def validate_robot(body: PackRequest) -> dict:
-        """Check a robot pack (a few seconds: it walks the robot) without adding it."""
-        return _pack_report(validate_pack(_pack_folder(body.path)))
+        """Check a robot pack, or import a URDF or MuJoCo model to check it (a few seconds: it
+        walks or stands the robot), without adding it."""
+        path = _pack_folder(body.path)
+        if _is_pack(path):
+            return _pack_report(validate_pack(path))
+        report, _, _ = _imported(path, None)
+        return report
 
     @app.post("/api/robots/add")
     def add_robot(body: PackRequest) -> dict:
-        """Check a robot pack and, if nothing is wrong with it, add it to the list."""
-        report = validate_pack(_pack_folder(body.path))
-        result = {**_pack_report(report), "added": False}
-        if not report.ok:
+        """Check a robot pack (or import a URDF or MuJoCo model) and, if nothing is wrong with it,
+        add it to the list."""
+        from creature_lab.robots.importer import ImportFailed, default_folder, planned_key
+
+        path = _pack_folder(body.path)
+        if _is_pack(path):
+            report = _pack_report(validate_pack(path))
+            folder = path
+        else:
+            try:
+                target = default_folder(planned_key(path))
+            except ImportFailed as error:
+                return {
+                    "ok": False,
+                    "errors": [str(error)],
+                    "warnings": [],
+                    "facts": [],
+                    "added": False,
+                }
+            report, folder, _ = _imported(path, target)
+        result = {**report, "added": False}
+        if not report["ok"] or folder is None:
             return result
         try:
-            register_pack(Path(body.path.strip().strip('"')).expanduser())
+            register_pack(folder)
         except PackError as error:
             return {**result, "ok": False, "errors": error.problems}
         load_scene.cache_clear()

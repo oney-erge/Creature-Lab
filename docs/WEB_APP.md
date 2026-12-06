@@ -31,10 +31,14 @@ build editor.
   of its shove. **Download and check up** shows the license first; nothing is downloaded until you
   tick that you have read it. After the download the check-up starts by itself, and the results
   open when it ends.
-- **Add your own robot.** *Add your own robot* under the cards takes the folder of a
-  [robot pack](ROBOT_PACKS.md) (a MuJoCo model, a trained policy and a `robot.toml`), checks it,
+- **Add your own robot.** *Add your own robot* under the cards takes a robot's URDF or MuJoCo model
+  (or its folder), [imported](IMPORT.md) with no trained policy so that it holds its pose, and
+  lists what it had to assume. It also takes the folder of a
+  [robot pack](ROBOT_PACKS.md) (a MuJoCo model, a trained policy and a `robot.toml`). It checks it,
   says each problem in plain words, and adds it. The robot gets a **Your robot** badge and the same
   check-up, 3D view and what-ifs; *Remove from the list* forgets it and leaves its files alone.
+  An arm is added too, but the app lists arms only once it can play them live (Phase 7.2); until
+  then the dialog says how to check it from a terminal.
 - **Ask "what if…".** Under a run, one click changes one thing (the shove from the other side, a
   harder or gentler shove, a very slippery floor, half speed or faster walking, a 6 kg load on the
   G1, a weak battery on the Microduck) and runs the robot again, about a second or two on a laptop.

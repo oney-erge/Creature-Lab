@@ -96,6 +96,11 @@ uv run creature-lab validate examples/tripod.json --task examples/crawl_forward.
   (`robots plugins add`), `CREATURE_LAB_PLUGINS` and `creature_lab.plugins` entry points; the
   browser app and the MCP server never add a folder. `creature_lab/sandbox.py` is the public
   import surface. A new `Scenario` field joins `_ADDED` in `types.py` so old hashes hold.
+- `creature_lab/robots/importer.py` turns a URDF, xacro or MuJoCo model into a robot pack with
+  the built-in `hold` policy (MuJoCo's own parser; Collada meshes with the optional `import`
+  extra). A model file is data: parse it, never run it, and never download from it. Every value
+  the file does not give is assumed out loud, in `robot.toml`'s `[imported]` table.
+  `holdcheck.py` (an arm's check-up) and `torques.py` (motor sizing) use MuJoCo like `rollout.py`.
 - `creature_lab/mcp_server.py` serves the robots and plug-ins to AI assistants (optional `mcp`
   extra, stdio). stdout is the protocol, so it never prints; its tools are plain functions on
   `Tools` (tested without MCP). It never accepts a robot's license for a person:

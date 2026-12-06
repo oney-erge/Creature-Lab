@@ -17,8 +17,10 @@ from creature_lab.robots.pack import (
     sensor_widths,
 )
 
-#: How long the trial walk runs, in seconds.
+#: How long the trial walk runs, in seconds; a robot only holding its pose gets longer, since a
+#: tall one in a pose it cannot balance in tips over slowly.
 _TRIAL_S = 2.0
+_HOLD_S = 5.0
 #: A trunk tilted past this (upright below it) in the trial counts as already fallen.
 _TRIAL_UPRIGHT = 0.5
 #: The mass written in robot.toml may differ from the model's by this fraction before we warn.
@@ -67,7 +69,9 @@ def validate_pack(path: Path, *, simulate: bool = True) -> PackReport:
         return report
     try:
         import mujoco  # noqa: F401
-        import onnxruntime  # noqa: F401
+
+        if any(policy.file for policy in pack.spec.policies):
+            import onnxruntime  # noqa: F401
     except ImportError:
         report.warnings.append(
             "MuJoCo or onnxruntime is not installed, so only robot.toml was checked "
@@ -88,8 +92,11 @@ def _check_policies(pack: Pack, report: PackReport) -> None:
 
     joints = len(pack.spec.joints)
     for policy in pack.spec.policies:
+        path = pack.policy_path(policy.key)
+        if path is None:  # built in: nothing to load
+            continue
         try:
-            loaded = load_policy(pack.policy_path(policy.key))
+            loaded = load_policy(path)
         except Exception as error:
             report.errors.append(f"policy {policy.key}: {error}")
             continue
@@ -150,10 +157,18 @@ def _check_wiring(pack: Pack, model, report: PackReport) -> None:
         report.errors.append(f"trunk: the model has no body named {spec.trunk!r}")
         return
     root = int(model.body_jntadr[trunk])
-    if root < 0 or model.jnt_type[root] != mujoco.mjtJoint.mjJNT_FREE:
+    free = root >= 0 and model.jnt_type[root] == mujoco.mjtJoint.mjJNT_FREE
+    if spec.base == "free" and not free:
         report.errors.append(
-            f"trunk {spec.trunk!r} needs a <freejoint/>: it is the part that falls over"
+            f"trunk {spec.trunk!r} needs a <freejoint/>: it is the part that falls over "
+            "(or set base = 'fixed' for a robot bolted down, like an arm)"
         )
+    if spec.base == "fixed" and free:
+        report.errors.append(
+            f"trunk {spec.trunk!r} has a free joint, but base = 'fixed' says it is bolted down"
+        )
+    if spec.tip is not None and mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, spec.tip) < 0:
+        report.errors.append(f"tip: the model has no body named {spec.tip!r}")
     listed = set()
     for name in spec.joints:
         joint = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, name)
@@ -175,6 +190,8 @@ def _check_wiring(pack: Pack, model, report: PackReport) -> None:
             )
     loose = []
     for a in range(model.nu):
+        if model.actuator_trntype[a] != mujoco.mjtTrn.mjTRN_JOINT:
+            continue  # a tendon or site actuator (a gripper, say) is the model's own business
         joint = int(model.actuator_trnid[a, 0])
         if joint not in listed:
             loose.append(mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_JOINT, joint) or f"#{joint}")
@@ -205,7 +222,7 @@ def _check_wiring(pack: Pack, model, report: PackReport) -> None:
                     f"{where}[{index}]: sensor {name!r} has {widths[name]} numbers but scale "
                     f"lists {len(term.scale)}"
                 )
-    if root >= 0:
+    if free:
         mass = float(model.body_subtreemass[trunk])
         if abs(mass - spec.mass_kg) > _MASS_TOLERANCE * spec.mass_kg:
             report.warnings.append(
@@ -214,7 +231,7 @@ def _check_wiring(pack: Pack, model, report: PackReport) -> None:
             )
     report.facts["joints"] = str(len(spec.joints))
     length = spec.observation_length(widths)
-    if length is not None:
+    if length:  # a pack whose policies are all built in reads nothing
         report.facts["observation"] = f"{length} numbers: {_layout(spec, widths)}"
 
 
@@ -234,6 +251,9 @@ def _trial_walk(pack: Pack, report: PackReport) -> None:
 
     spec = pack.spec
     for policy in spec.policies:
+        if policy.builtin or spec.base == "fixed":
+            _trial_hold(pack, policy.key, report)
+            continue
         scenario = Scenario(
             robot=spec.key, policy=policy.key, command=spec.walk_command, seconds=_TRIAL_S
         )
@@ -257,6 +277,53 @@ def _trial_walk(pack: Pack, report: PackReport) -> None:
                 "the observation order or scales differ from training, the default pose or gains "
                 "differ, or the model differs from the one the policy was trained on"
             )
+
+
+def _trial_hold(pack: Pack, policy: str, report: PackReport) -> None:
+    """Hold the default pose for two seconds: a free robot must stay standing, an arm still."""
+    from creature_lab.robots.packbot import PackRobot
+    from creature_lab.robots.rollout import run_robot
+    from creature_lab.robots.types import Scenario
+
+    spec = pack.spec
+    scenario = Scenario(robot=spec.key, policy=policy, seconds=_HOLD_S)
+    try:
+        run = run_robot(PackRobot(scenario, pack))
+    except PackError as error:
+        report.errors.extend(f"policy {policy}: {line}" for line in error.problems)
+        return
+    except Exception as error:
+        report.errors.append(f"policy {policy}: the trial hold failed: {error}")
+        return
+    if not np.all(np.isfinite(run.qpos)):
+        report.errors.append(
+            f"policy {policy}: the simulation blew up while holding still (NaN): look for "
+            "parts with no mass, very small inertia or overlapping collision shapes"
+        )
+        return
+    peak = float(np.max(np.abs(run.load))) if run.load.size else 0.0
+    joint = run.joint_names[int(np.argmax(np.max(np.abs(run.load), axis=0)))] if peak else None
+    effort = f", hardest motor {joint} at {100 * peak:.0f}% of its torque" if joint else ""
+    if spec.base == "fixed":
+        report.facts[f"trial hold ({policy})"] = f"{_HOLD_S:g} s holding its pose{effort}"
+    else:
+        upright = float(run.upright.min())
+        stood = upright >= _TRIAL_UPRIGHT
+        report.facts[f"trial stand ({policy})"] = (
+            f"{_HOLD_S:g} s standing, {'stayed up' if stood else 'fell over'}{effort}"
+        )
+        if not stood:
+            report.warnings.append(
+                f"it fell over within {_HOLD_S:g} s of standing still, so the check-up's shoves "
+                "would mean little. Usual causes: a default pose that does not put its weight "
+                "over its feet (set each joint's default in robot.toml to its standing pose), "
+                "motors too weak for its weight, or feet that do not touch the floor"
+            )
+    if peak >= 1.0:
+        report.warnings.append(
+            f"the {joint} motor is at its torque limit just holding the default pose; its "
+            "torque limit may be too low"
+        )
 
 
 def _signed_metres(distance: float) -> str:

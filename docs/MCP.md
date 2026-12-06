@@ -9,6 +9,9 @@ so an assistant such as Claude, Cursor or VS Code can shove a real robot, read w
 >
 > *"Write a technique that blends in a crouch when the trunk tilts past 20 degrees, then run the
 > check-up with and without it and tell me what changed."*
+>
+> *"Import our arm from ~/ws/src/arm_description/urdf/arm.urdf and tell me which motor runs out
+> first with 3 kg in the gripper."*
 
 Everything runs on your computer (MuJoCo on the CPU); nothing is uploaded.
 
@@ -55,6 +58,8 @@ puts them elsewhere.
 | `compare_checkups` | What got better or worse between two check-ups. |
 | `list_plugins` | The loaded disturbances, techniques and fall rules, with their settings. |
 | `plugin_template`, `plugin_folders`, `reload_plugins` | How to write a plug-in, where plug-in files are loaded from, and loading them again after a file is written. |
+| `import_robot` | Brings in the person's robot from its URDF, xacro or MuJoCo model with no trained policy (it holds its pose), and returns every joint, what was assumed and a trial. See [Import](IMPORT.md). |
+| `robot_torques` | Motor sizing: the torque each joint needs to hold the robot up, as a share of its limit; for an arm, in the worst of 500 poses and with a load at its tip. |
 
 Plug-ins are passed by name with optional settings: `"moon"`, `"gust:from_side=left"` or
 `{"name": "smooth_actions", "params": {"keep": 0.7}}`. A mistake (an unknown robot, plug-in,

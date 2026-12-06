@@ -32,7 +32,13 @@ full check-up (a minute or two). compare_checkups says what got better or worse,
 with and without a technique. list_plugins shows the disturbances (world changes), techniques \
 (wrappers around the policy) and fall rules that are loaded; plugin_template returns a starter \
 file to write into one of plugin_folders, then reload_plugins. Results are simulation, not \
-hardware."""
+hardware.
+
+A person's own robot comes in with import_robot from its URDF or MuJoCo model, with no trained \
+policy: it holds its pose. Tell the person every value the import says it assumed (torque \
+limits, servo gains, the default pose) and ask for the real ones. A robot on legs then gets \
+run_test and run_checkup (shoves while standing, a weak motor, loads); an arm gets run_checkup \
+(its holding check: loads at its tip) and robot_torques (motor sizing)."""
 
 
 def _runs_root(runs_dir: Path | None) -> Path:
@@ -91,6 +97,7 @@ class Tools:
                     "summary": info.summary,
                     "height_cm": info.height_cm,
                     "downloaded": installed,
+                    "base": "bolted down (an arm)" if info.base == "fixed" else "free",
                     "non_commercial": info.non_commercial,
                     "license_notice": info.license_notice,
                     "walk_command": info.walk_command,
@@ -281,6 +288,8 @@ class Tools:
         from creature_lab.sandbox import run_checkup as full_checkup
 
         key = robot_key(robot)
+        if robot_info(key).base == "fixed":
+            return self._holdcheck(key)
         chosen = policy or robot_info(key).default_policy
         out_root = self.runs_dir / f"checkup-{key}-{_stamp()}"
         folder = out_root / chosen
@@ -331,6 +340,100 @@ class Tools:
             "report_html": str(report),
         }
 
+    def _holdcheck(self, key: str) -> dict:
+        """An arm's check-up: holding its pose, then loads at its tip, then a weak motor."""
+        from creature_lab.robots.holdcheck import run_holdcheck
+
+        folder = self.runs_dir / f"holdcheck-{key}-{_stamp()}"
+        result = run_holdcheck(key, folder)
+        return {
+            "ran": True,
+            "robot": key,
+            "kind": "holding check (an arm)",
+            "summary": result.summary(),
+            "holds_up_to_kg": result.holds_up_to_kg,
+            "tip": result.tip,
+            "reach_m": result.reach_m,
+            "tests": [
+                row.model_dump(exclude={"run"})
+                for row in [result.baseline, *result.loads, *result.weak_motor]
+            ],
+            "motor_sizing": result.sizing,
+            "checkup_folder": str(folder),
+        }
+
+    def import_robot(
+        self,
+        model_path: str,
+        title: str | None = None,
+        maker: str | None = None,
+        base: str = "auto",
+    ) -> dict:
+        """Bring in the person's own robot from a URDF, xacro or MuJoCo model file (or a folder
+        holding one), with no trained policy: it holds its pose. base is "free" (it stands on the
+        floor), "fixed" (bolted down, like an arm) or "auto". Returns every joint with its range,
+        default angle and torque limit, what was assumed (tell the person and ask for the real
+        values), and a five-second trial. The robot is then added for run_test, run_checkup and
+        robot_torques."""
+        from creature_lab.robots.importer import ImportFailed
+        from creature_lab.robots.importer import import_robot as do_import
+        from creature_lab.robots.pack import PackError, register_pack
+        from creature_lab.robots.packcheck import validate_pack
+
+        if base not in ("auto", "free", "fixed"):
+            return {"error": "base is free, fixed or auto"}
+        try:
+            result = do_import(
+                Path(model_path), title=title, maker=maker, base=base, register=False
+            )
+        except (ImportFailed, PackError, OSError) as error:
+            return {"imported": False, "error": str(error)}
+        report = validate_pack(result.folder)
+        added = False
+        if report.ok:
+            register_pack(result.folder)
+            added = True
+        return {
+            "imported": True,
+            "added": added,
+            "robot": result.key,
+            "title": result.title,
+            "base": result.base,
+            "why_that_base": result.base_reason,
+            "tip": result.tip,
+            "mass_kg": round(result.mass_kg, 3),
+            "height_cm": result.height_cm,
+            "joints": [
+                {
+                    "joint": joint.name,
+                    "range": joint.range,
+                    "default": round(joint.default, 4),
+                    "torque_limit": round(joint.torque_limit, 4),
+                    "torque_limit_from": joint.limit_source,
+                }
+                for joint in result.joints
+            ],
+            "assumed": result.assumed,
+            "notes": result.notes,
+            "trial": {k: v for k, v in report.facts.items() if k.startswith("trial")},
+            "errors": report.errors,
+            "warnings": report.warnings,
+            "pack_folder": str(result.folder),
+            "edit_to_correct": str(result.folder / "robot.toml"),
+        }
+
+    def robot_torques(self, robot: str, load_kg: float = 0.0) -> dict:
+        """Motor sizing: the torque each joint needs to hold the robot up, as a share of its
+        limit. An arm: its default pose and the worst of 500 poses, with and without load_kg at
+        its tip, and the heaviest load each joint can hold. A robot on legs: standing still, with
+        and without load_kg on its trunk."""
+        from creature_lab.robots.torques import motor_sizing
+        from creature_lab.sandbox import robot_key
+
+        if not 0 <= load_kg <= 2000:
+            return {"error": "load_kg is 0 to 2000"}
+        return motor_sizing(robot_key(robot), load_kg=load_kg).to_dict()
+
     def compare_checkups(self, before_folder: str, after_folder: str) -> dict:
         """What got better or worse between two check-ups of the same robot (folders returned by
         run_checkup or written by `creature-lab robots checkup`)."""
@@ -350,7 +453,14 @@ class Tools:
 
 
 #: Tools that only read: a client may call them without asking each time.
-READ_ONLY = ("list_robots", "list_plugins", "plugin_folders", "plugin_template", "explain_run")
+READ_ONLY = (
+    "list_robots",
+    "list_plugins",
+    "plugin_folders",
+    "plugin_template",
+    "explain_run",
+    "robot_torques",
+)
 TOOL_NAMES = (
     "list_robots",
     "list_plugins",
@@ -362,6 +472,8 @@ TOOL_NAMES = (
     "explain_run",
     "run_checkup",
     "compare_checkups",
+    "import_robot",
+    "robot_torques",
 )
 
 

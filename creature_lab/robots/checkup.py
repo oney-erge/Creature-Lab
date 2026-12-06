@@ -130,6 +130,14 @@ def run_checkup(
     from creature_lab.robots.api import run_scenario
 
     info: RobotInfo = robot_info(robot)
+    if info.base == "fixed":
+        raise ValueError(
+            f"{info.title} is bolted down (an arm), so it is not shoved over: run its holding "
+            f"check instead (creature-lab robots checkup {robot} runs it)"
+        )
+    # A policy that only holds the robot still (the built-in "hold") is shoved, weakened and
+    # loaded; terrain, late commands and slippery floors need a walk to mean anything.
+    walks = info.policy(policy).walks
     levels = info.levels
     out_dir = Path(out_dir)
     speed = info.walk_command if command is None else command
@@ -140,8 +148,8 @@ def run_checkup(
     def base(**changes) -> Scenario:
         return Scenario(robot=robot, policy=policy, command=speed, **sandbox, **changes)
 
-    say("baseline walk")
-    baseline_run = run_scenario(base(title="Baseline walk"))
+    say("baseline walk" if walks else "standing still")
+    baseline_run = run_scenario(base(title="Baseline walk" if walks else "Standing still"))
     baseline = analyze(baseline_run)
     baseline_name = _save(baseline_run, out_dir, "baseline")
 
@@ -198,7 +206,7 @@ def run_checkup(
             )
         )
 
-    for terrain in course(info.height_cm):
+    for terrain in course(info.height_cm) if walks else ():
         condition(terrain_key(terrain), terrain_label(terrain), terrain=terrain)
     hardest = weak_joint(baseline_run)
     if hardest is not None:
@@ -211,13 +219,13 @@ def run_checkup(
                 weak_joint=hardest,
                 weak_strength=strength,
             )
-    for delay in DELAYS_MS:
+    for delay in DELAYS_MS if walks else ():
         condition(
             f"damage_delay_{delay:g}ms",
             f"Commands arrive {delay:g} ms late",
             delay_ms=delay,
         )
-    for grip in levels.grips:
+    for grip in levels.grips if walks else ():
         condition(f"grip_{grip:g}", f"Floor grip at {grip:g}× normal", grip=grip)
     for volts in levels.batteries_v:
         condition(f"battery_{volts:g}V", f"{volts:g} V battery (7.4 V is full)", battery_v=volts)
@@ -321,7 +329,12 @@ def read_checkup(out_dir: Path) -> Checkup:
 
 def planned_steps(robot: str) -> int:
     """How many progress lines a full check-up of ``robot`` prints (every policy, every test)."""
-    levels = robot_info(robot).levels
-    per_policy = 1 + len(levels.shoves_n) + len(levels.grips) + len(levels.batteries_v)
-    per_policy += len(levels.payloads_kg)
-    return per_policy * len(robot_info(robot).policies)
+    info = robot_info(robot)
+    levels = info.levels
+    if info.base == "fixed":  # the holding check: holding, each load, two weak motors, sizing
+        return 1 + len(levels.payloads_kg) + 2 + 1
+    total = 0
+    for policy in info.policies:
+        per_policy = 1 + len(levels.shoves_n) + len(levels.batteries_v) + len(levels.payloads_kg)
+        total += per_policy + (len(levels.grips) if policy.walks else 0)
+    return total
