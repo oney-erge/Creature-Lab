@@ -106,6 +106,20 @@ def check_robot(robot: str, total_mass_kg: float | None = None) -> dict:
     }
 
 
+def can_draw() -> bool:
+    """False on Linux with no display and no headless GL chosen: MuJoCo's default (a GLFW window)
+    cannot start there, so do not try."""
+    import os
+    import sys
+
+    if not sys.platform.startswith("linux"):
+        return True
+    chosen = os.environ.get("MUJOCO_GL", "").lower()
+    if chosen in ("egl", "osmesa"):
+        return True
+    return bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+
+
 def picture(robot: str, path: Path, width: int = 720, height: int = 540) -> Path:
     """Draw ``robot`` in its default pose, three-quarters on, into a PNG at ``path``."""
     from PIL import Image
@@ -122,6 +136,10 @@ def picture(robot: str, path: Path, width: int = 720, height: int = 540) -> Path
     camera.lookat[:] = (low + high) / 2
     camera.distance = max(0.3, 1.6 * float(np.max(high - low)))
     camera.azimuth, camera.elevation = 135.0, -18.0
+    if not can_draw():
+        raise RuntimeError(
+            "this computer has no display to draw on; on a server, set MUJOCO_GL=egl (or osmesa)"
+        )
     try:
         renderer = mujoco.Renderer(model, height, width)
     except Exception as error:  # no OpenGL here (a headless server without MUJOCO_GL)
