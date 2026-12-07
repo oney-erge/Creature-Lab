@@ -158,7 +158,12 @@ def keyboard_case(page, check: Check, url: str) -> None:
     # The sample's two runs side by side (the test's reference is the replay's twin), then the
     # first-difference pin on the shared timeline.
     page.evaluate("window.scrollTo(0, 0); document.activeElement && document.activeElement.blur()")
-    if page.get_by_role("button", name="See both side by side").count():
+    both = page.get_by_role("button", name="See both side by side")
+    try:  # the twin is fetched after the replay: its panel can come a moment later
+        both.wait_for(timeout=15_000)
+    except Exception:
+        pass
+    if both.count():
         if check.that(
             tab_to(page, check, "el => (el.innerText || '').trim() === 'See both side by side'"),
             "Tab reaches 'See both side by side'",
@@ -200,15 +205,17 @@ def reduced_motion_case(page, check: Check, url: str) -> None:
     sample.wait_for(timeout=60_000)
     sample.click()  # quick now: the first case prepared it
     page.locator('[data-testid="clock"]').wait_for(timeout=120_000)
-    # Loading moves the clock to just before the shove; after that it must stay put.
-    settled, last = False, None
-    for _ in range(20):
+    # Loading moves the clock from 0.0 to just before the shove (0.8 s for the sample's shove at
+    # 2 s); wait for that, then it must stay put.
+    loaded = False
+    for _ in range(60):
         page.wait_for_timeout(500)
-        now = clock(page)
-        if now == last:
-            settled = True
+        if clock(page) > 0:
+            loaded = True
             break
-        last = now
+    page.wait_for_timeout(500)
+    last = clock(page)
+    settled = loaded
     page.wait_for_timeout(1500)
     check.that(play_label(page) == "Play", "the replay opens paused")
     check.that(settled and clock(page) == last, "the replay does not move until asked")
