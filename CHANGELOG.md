@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0 (2026-12-06)
 
 - **Your robot from its URDF or MuJoCo model, with no trained policy.**
   `creature-lab robots import robot.urdf` (or a xacro file, or a MuJoCo model) writes a robot pack
