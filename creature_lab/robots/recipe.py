@@ -285,7 +285,33 @@ def parse_test(text: str | bytes) -> RegressionTest:
     try:
         return RegressionTest.model_validate_json(text)
     except ValueError as error:
-        raise RecipeError(f"that is not a regression test: {error}") from error
+        raise RecipeError(_not_a_test(text, error)) from error
+
+
+def _not_a_test(text: str, error: ValueError) -> str:
+    """Why a file is not a regression test, in a sentence (not the validator's dump)."""
+    import json
+
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return "That file is not a regression test: it is not JSON."
+    if not isinstance(data, dict) or not str(data.get("schema_id", "")).startswith(
+        "creature-lab.regression-test/"
+    ):
+        return (
+            "That file is not a Creature Lab regression test. Save one from a replay with Save as "
+            "regression test, or with creature-lab robots save-test."
+        )
+    problems = getattr(error, "errors", lambda: [])()
+    fields = sorted({str(p["loc"][0]) for p in problems if p.get("loc")})
+    unknown = sorted({str(p["loc"][0]) for p in problems if p.get("type") == "extra_forbidden"})
+    if unknown:
+        return (
+            f"This test has fields this Creature Lab does not know ({', '.join(unknown)}): it was "
+            "probably saved by a newer version. Upgrade Creature Lab to run it."
+        )
+    return f"This regression test is damaged: check {', '.join(fields) or 'its contents'}."
 
 
 # ---- running a test -----------------------------------------------------------------------------
@@ -448,8 +474,17 @@ def _recorded(test: RegressionTest) -> Attempt | None:
     ref = test.reference
     if ref is None:
         return None
-    how = "It did this when the test was saved."
-    return Attempt(ref.policy, ref.passed, ref.measured, how)
+    return Attempt(ref.policy, ref.passed, ref.measured, _what_it_did(ref.measured) + " (saved)")
+
+
+def _what_it_did(measured: Measured) -> str:
+    """A saved result in a sentence, as a rerun would say it."""
+    if measured.outcome == "fell":
+        when = f" {measured.fall_time_s:.1f} s into the run" if measured.fall_time_s else ""
+        return f"It fell{when}."
+    if measured.outcome == "stalled":
+        return f"It stayed up but stopped moving at {measured.distance_m:.1f} m."
+    return f"It stayed on its feet and went {measured.distance_m:.1f} m."
 
 
 def run_test(

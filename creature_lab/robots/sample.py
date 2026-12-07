@@ -17,7 +17,7 @@ from pathlib import Path
 
 from creature_lab.robots.fetch import cache_root
 
-KEY = "stick_biped"
+KEY = "sample_biped"
 #: The shove, in newtons, that the stand-still policy takes and the leaning checkpoint does not:
 #: the leaning one falls from 10 N, the stand-still one holds up to 16 N.
 SHOVE_N = 12.0
@@ -54,11 +54,34 @@ def _unpack() -> Path:
     return target
 
 
+#: The sample's key before 0.8.1: the same as examples/robot-pack's, so the two clashed.
+_OLD_KEY = "stick_biped"
+
+
+def _forget_the_old_name() -> None:
+    """A sample added by 0.8.0 or earlier was listed as stick_biped (from cache/sample/stick_biped):
+    forget it and its checkpoint, so the README's example pack can use that name."""
+    from creature_lab.robots.checkpoints import CheckpointError, remove_checkpoint
+    from creature_lab.robots.pack import _read_registry, unregister_pack
+
+    old = cache_root() / "sample" / _OLD_KEY
+    listed = _read_registry().get(_OLD_KEY)
+    if listed is None or Path(listed).resolve() != old.resolve():
+        return  # a Stick biped the person added themselves: leave it
+    try:
+        remove_checkpoint(_OLD_KEY, "leaning")
+    except (CheckpointError, KeyError):
+        pass
+    unregister_pack(_OLD_KEY)
+    shutil.rmtree(old, ignore_errors=True)
+
+
 def prepare_sample() -> Path:
     """Unpack the sample robot, add it to the robot list, and add its leaning checkpoint."""
     from creature_lab.robots.checkpoints import add_checkpoint
     from creature_lab.robots.pack import register_pack
 
+    _forget_the_old_name()
     folder = _unpack()
     register_pack(folder)
     add_checkpoint(
@@ -126,7 +149,7 @@ def forget_sample() -> list[str]:
 
     removed: list[str] = []
     own = _read_registry().get(KEY)
-    # A Stick biped you added yourself (from examples/robot-pack) has the same key: leave it.
+    # Only the sample's own registration (a pack added under this key elsewhere is left alone).
     ours = own is not None and Path(own).resolve() == sample_folder().resolve()
     if ours:
         try:
@@ -135,7 +158,7 @@ def forget_sample() -> list[str]:
         except (CheckpointError, KeyError):
             pass
         unregister_pack(KEY)
-        removed.append("the Stick biped from your robot list")
+        removed.append("the Sample biped from your robot list")
     if sample_folder().parent.exists():
         shutil.rmtree(sample_folder().parent, ignore_errors=True)
         removed.append("the unpacked sample files")

@@ -193,11 +193,18 @@ def test_the_three_rules_judge_a_run(lab):
     assert not judge(Rule(kind="walks"), short, analyze(short))[0]
 
 
-def test_a_file_that_is_not_a_test_says_why(tmp_path):
-    with pytest.raises(RecipeError, match="not a regression test"):
+def test_a_file_that_is_not_a_test_says_why_in_a_sentence(tmp_path, lab):
+    with pytest.raises(RecipeError, match="not a Creature Lab regression test") as other:
         parse_test('{"name": "x"}')
-    with pytest.raises(RecipeError, match="not a regression test"):
+    with pytest.raises(RecipeError, match="not a regression test: it is not JSON"):
         parse_test("[1, 2")
+    assert "pydantic" not in str(other.value) and "validation error" not in str(other.value)
+    # A test from a newer version: its unknown fields are named, with the fix.
+    test, _ = save_test(_run(lab, push_n=5.0))
+    newer = json.loads(test.to_json()) | {"wind_mps": 3}
+    with pytest.raises(RecipeError, match="newer version") as later:
+        parse_test(json.dumps(newer))
+    assert "wind_mps" in str(later.value)
     with pytest.raises(RecipeError, match="no test file"):
         read_test(tmp_path / "missing.json")
 
@@ -333,18 +340,36 @@ def test_a_checkpoint_whose_file_moved_or_was_overwritten_says_so_with_the_fix(l
 
 def test_forgetting_the_sample_removes_only_the_samples_own_robot(tmp_path, monkeypatch):
     from creature_lab.robots.catalog import all_robots
-    from creature_lab.robots.sample import forget_sample, run_sample
+    from creature_lab.robots.sample import KEY, forget_sample, run_sample
 
     monkeypatch.setenv("CREATURE_LAB_ROBOTS_DIR", str(tmp_path / "cache"))
     run_sample(tmp_path / "out")
-    assert "stick_biped" in all_robots() and "leaning" in checkpoints("stick_biped")
+    assert KEY in all_robots() and "leaning" in checkpoints(KEY)
+    # The README's example pack is another robot, not the sample: both can be in the list.
+    register_pack(copy_example(tmp_path / "mine"))
+    assert "stick_biped" in all_robots() and "leaning" not in checkpoints("stick_biped")
 
     gone = forget_sample()
 
-    assert "stick_biped" not in all_robots() and checkpoints("stick_biped") == {}
+    assert KEY not in all_robots() and checkpoints(KEY) == {}
     assert any("robot list" in line for line in gone)
     assert forget_sample() == []  # nothing left, and no error
+    assert "stick_biped" in all_robots()  # your own robot stays
 
-    # A Stick biped you added yourself has the same key: forgetting the sample leaves it.
-    register_pack(copy_example(tmp_path / "mine"))
-    assert forget_sample() == [] and "stick_biped" in all_robots()
+
+def test_a_sample_added_by_0_8_under_the_old_name_moves_to_its_own(tmp_path, monkeypatch):
+    import shutil
+
+    from creature_lab.robots.catalog import all_robots
+    from creature_lab.robots.pack import _read_registry, _write_registry
+    from creature_lab.robots.sample import KEY, prepare_sample
+
+    monkeypatch.setenv("CREATURE_LAB_ROBOTS_DIR", str(tmp_path / "cache"))
+    old = tmp_path / "cache" / "sample" / "stick_biped"
+    shutil.copytree(copy_example(tmp_path / "x"), old)
+    _write_registry({**_read_registry(), "stick_biped": str(old)})
+
+    prepare_sample()
+
+    assert "stick_biped" not in _read_registry() and not old.exists()
+    assert KEY in all_robots()

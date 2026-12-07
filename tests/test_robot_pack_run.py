@@ -96,7 +96,30 @@ def test_each_joint_can_have_its_own_action_scale(pack_copy):
     assert np.allclose(own[1:], 0.0)
 
 
+def _walking(pack_copy):
+    """The example's stand-still policy, declared as a walker: its check-up gets the whole set."""
+    toml = pack_copy / "robot.toml"
+    toml.write_text(
+        toml.read_text(encoding="utf-8").replace("walks = false", "walks = true"), encoding="utf-8"
+    )
+
+
+def test_a_policy_that_only_stands_gets_a_standing_check_not_stairs_and_floors(
+    cache, pack_copy, tmp_path
+):
+    with (pack_copy / "robot.toml").open("a", encoding="utf-8") as handle:
+        handle.write("\n[levels]\nshoves_n = [10]\ngrips = [0.4]\npayloads_kg = [2]\n")
+    register_pack(pack_copy)
+
+    result = run_checkup("stick_biped", "stand", tmp_path / "out")
+
+    keys = {c.key for c in result.conditions}
+    assert "payload_2kg" in keys and any(k.startswith("damage_weak") for k in keys)
+    assert not any(k.startswith(("terrain_", "grip_", "damage_delay")) for k in keys), keys
+
+
 def test_a_check_up_runs_on_a_pack_and_saves_its_results(cache, pack_copy, tmp_path):
+    _walking(pack_copy)
     with (pack_copy / "robot.toml").open("a", encoding="utf-8") as handle:
         handle.write("\n[levels]\nshoves_n = [10, 500]\ngrips = [0.4]\npayloads_kg = [2]\n")
     register_pack(pack_copy)

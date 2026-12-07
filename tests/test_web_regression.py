@@ -112,7 +112,8 @@ def test_a_test_from_a_file_is_checked_before_it_is_kept(client):
     huge = client.post("/api/tests/open", json={"text": "x" * 300_000})
 
     assert opened.status_code == 200 and opened.json()["test"]["robot"] == "stick_biped"
-    assert nonsense.status_code == 422 and "not a regression test" in nonsense.json()["detail"]
+    assert nonsense.status_code == 422
+    assert "not a Creature Lab regression test" in nonsense.json()["detail"]
     assert huge.status_code == 422  # too big to be a test
 
 
@@ -196,10 +197,10 @@ def test_the_sample_runs_from_the_app_and_gives_a_first_visit_something_to_repla
 
     assert answer.status_code == 200, answer.text
     data = answer.json()
-    assert data["robot"] == "stick_biped" and data["status"] == "regression"
+    assert data["robot"] == "sample_biped" and data["status"] == "regression"
     assert set(data["runs"]) == {"leaning", "stand"}
     robots = {r["key"]: r for r in client.get("/api/robots").json()["robots"]}
-    assert robots["stick_biped"]["hasResults"] and robots["stick_biped"]["acceptsCheckpoints"]
+    assert robots["sample_biped"]["hasResults"] and robots["sample_biped"]["acceptsCheckpoints"]
     detail = client.get(f"/api/runs/{data['runs']['leaning']}").json()
     assert detail["outcome"] != "walked"
     # The test's two runs are each other's twin, so the replay can show both with the pin.
@@ -209,7 +210,7 @@ def test_the_sample_runs_from_the_app_and_gives_a_first_visit_something_to_repla
     assert [t["file"] for t in client.get("/api/tests").json()["tests"]] == [data["file"]]
     again = client.post("/api/sample")  # nothing breaks the second time, and no second check-up
     assert again.status_code == 200 and again.json()["status"] == "regression"
-    assert len(list((tmp_path / "checkups").glob("stick_biped-sample"))) == 1
+    assert len(list((tmp_path / "checkups").glob("sample_biped-sample"))) == 1
     scene_module.load_scene.cache_clear()
 
 

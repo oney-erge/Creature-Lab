@@ -2,10 +2,10 @@
 # This example is a small two-legged robot with a stand-still policy. See docs/ROBOT_PACKS.md.
 
 schema_id = "creature-lab.robot-pack/1"
-key = "stick_biped"                 # lowercase letters, digits, underscores
-title = "Stick biped"
+key = "sample_biped"                # lowercase letters, digits, underscores
+title = "Sample biped"
 maker = "Creature Lab example"
-summary = "A 70 cm, 6.4 kg two-legged example robot with a stand-still policy."
+summary = "The sample: a 70 cm, 6.4 kg two-legged robot with a stand-still policy and a leaning checkpoint."
 height_cm = 70
 mass_kg = 6.4
 
@@ -55,5 +55,6 @@ term = "last_action"
 [[policies]]
 key = "stand"
 title = "Stand-still policy"
+walks = false                       # it only stands: its check-up shoves it while it stands
 summary = "Always answers 'hold the default pose'. Replace it with your trained policy."
 file = "policy.onnx"

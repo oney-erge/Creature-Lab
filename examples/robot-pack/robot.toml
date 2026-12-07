@@ -55,5 +55,6 @@ term = "last_action"
 [[policies]]
 key = "stand"
 title = "Stand-still policy"
+walks = false                       # it only stands: its check-up shoves it while it stands
 summary = "Always answers 'hold the default pose'. Replace it with your trained policy."
 file = "policy.onnx"

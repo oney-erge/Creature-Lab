@@ -327,3 +327,16 @@ def test_the_app_imports_a_model_file_and_lists_an_arm_as_bolted_down(tmp_path):
     assert arm["added"] and "This is an arm" in arm["warnings"][0]
     listed = {r["key"]: r for r in client.get("/api/robots").json()["robots"]}
     assert listed["test_arm"]["base"] == "fixed" and listed["test_dog"]["base"] == "free"
+
+
+def test_a_model_named_like_a_robot_already_added_gets_a_free_key(tmp_path):
+    from pathlib import Path
+
+    from creature_lab.robots.pack import register_pack
+
+    example = Path(__file__).resolve().parent.parent / "examples" / "robot-pack"
+    register_pack(example)  # stick_biped is now in the list
+    model = tmp_path / "walker.xml"
+    model.write_text((example / "stick_biped.xml").read_text(encoding="utf-8"), encoding="utf-8")
+
+    assert planned_key(model) != "stick_biped"

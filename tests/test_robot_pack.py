@@ -123,8 +123,21 @@ def test_added_robots_join_the_catalog(cache):
 
 def test_the_same_key_from_another_folder_is_refused(cache, pack_copy):
     register_pack(EXAMPLE)
-    with pytest.raises(PackError, match="already added"):
+    with pytest.raises(PackError, match="already in the list"):
         register_pack(pack_copy)
+
+
+def test_a_listed_robots_checkpoints_stay_with_it_not_with_a_folder_sharing_its_key(
+    cache, pack_copy, tmp_path
+):
+    from creature_lab.robots.checkpoints import add_checkpoint
+
+    register_pack(EXAMPLE)
+    add_checkpoint("stick_biped", EXAMPLE / "policy.onnx", key="mine")
+
+    assert "mine" in {p.key for p in load_pack(EXAMPLE).spec.policies}
+    # Another folder with the same key, being checked or imported, is not that robot.
+    assert "mine" not in {p.key for p in load_pack(pack_copy).spec.policies}
 
 
 def test_a_missing_model_or_policy_is_refused(cache, pack_copy):
