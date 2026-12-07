@@ -246,6 +246,7 @@ def watch(
             )
             history["cases"] = [case.name for case in suite]
             _save_history(out, history)
+            save_regressions(out, history, suite)
             write_report(out, history)
             idle_since = time.monotonic()
         if once:
@@ -334,6 +335,43 @@ def recommendation_text(history: dict) -> str:
     return text
 
 
+def _slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:60] or "case"
+
+
+def save_regressions(out: Path, history: dict, suite: list[SuiteCase]) -> list[Path]:
+    """Save every case that got worse as a regression test, in ``out/regressions``: the case and
+    rule from the suite, with the baseline's result as the reference. Rerun one on any checkpoint
+    with ``robots test``. A case already saved is left alone."""
+    from creature_lab.robots.recipe import Measured, Reference
+
+    baseline = history.get("baseline") or {}
+    results = baseline.get("results") or {}
+    by_name = {case.name: case for case in suite}
+    written: list[Path] = []
+    for name, label in analyse(history)["first_worse"].items():
+        case, base = by_name.get(name), results.get(name)
+        if case is None or base is None or not base["passed"]:
+            continue
+        target = Path(out) / "regressions" / f"{_slug(name)}.test.json"
+        if target.exists():
+            continue
+        test = case.test.model_copy(
+            update={
+                "name": f"{case.test.name} (first worse at {label})",
+                "reference": Reference(
+                    policy=baseline["policy"],
+                    passed=True,
+                    measured=Measured(outcome=base["outcome"], distance_m=base["distance_m"]),
+                ),
+            }
+        )
+        target.parent.mkdir(parents=True, exist_ok=True)
+        atomic_write_text(target, test.to_json())
+        written.append(target)
+    return written
+
+
 def write_report(out: Path, history: dict) -> Path:
     """``report.md`` (a table of every case across checkpoints) and ``history.svg``."""
     out = Path(out)
@@ -365,6 +403,15 @@ def write_report(out: Path, history: dict) -> Path:
                 cell += " (first worse)"
             cells.append(cell)
         lines.append("| " + " | ".join([case, *cells]) + " |")
+    saved = (
+        sorted((out / "regressions").glob("*.test.json")) if (out / "regressions").is_dir() else []
+    )
+    if saved:
+        lines += [
+            "",
+            "Saved as regression tests (rerun one: `creature-lab robots test FILE --policy NAME`):",
+        ]
+        lines += [f"- `regressions/{path.name}`" for path in saved]
     lines += [
         "",
         "_Simulation, not hardware. Each case is deterministic and the same for every checkpoint._",

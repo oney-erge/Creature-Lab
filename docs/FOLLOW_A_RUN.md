@@ -33,6 +33,8 @@ In `--out` (default `outputs/watch/<run name>`):
 - `report.md`: a table of every case across the baseline and the checkpoints, the cell where a case
   **first got worse**, and the recommendation.
 - `history.svg`: the same as a grid (each square carries `ok` or `x`, never only a colour).
+- `regressions/*.test.json`: every case that got worse, saved as a regression test with the
+  baseline's result as its reference. Rerun one on any later checkpoint with `robots test`.
 
 The recommendation is the **latest checkpoint that passes everything the baseline passes**. When
 another checkpoint passes more cases but fails one the baseline passes, both are shown with what
