@@ -16,8 +16,10 @@ from creature_lab.robots.compare import (
     compare_checkups,
     compare_folders,
     find_checkup,
+    fisher_exact,
     write_json,
 )
+from creature_lab.robots.types import Scenario
 
 runner = CliRunner()
 
@@ -138,7 +140,8 @@ def test_comparing_folders_writes_json_and_markdown(good, bad, tmp_path):
     path = write_json(comparison, tmp_path / "out" / "compare.json")
     payload = json.loads(path.read_text(encoding="utf-8"))
     assert payload["regressed"] is True and payload["summary"].startswith(("Regressed", "Mixed"))
-    assert payload["schema_id"] == "creature-lab.robot-compare/1"
+    assert payload["schema_id"] == "creature-lab.robot-compare/2"
+    assert payload["status"] == "regression"
 
     table = comparison.to_markdown()
     assert "| 3 N shove |" in table and "**worse**" in table
@@ -168,6 +171,187 @@ def test_the_compare_command_can_fail_a_build(good, bad, tmp_path):
 def test_the_compare_command_explains_a_missing_folder(tmp_path, good):
     result = runner.invoke(robots_app, ["compare", str(tmp_path / "nope"), str(good[1])])
     assert result.exit_code == 2 and "no check-up results" in result.stdout
+
+
+# ---- a comparison that can be trusted (Phase 8.1) --------------------------------------------
+
+
+def test_a_different_commanded_speed_is_inconclusive_not_no_change(good):
+    """Saved results at 0.6 and 1.2 m/s used to read "No change": the speed was never compared."""
+    checkup, _ = good
+    faster = checkup.model_copy(update={"command": 1.2})
+
+    comparison = compare_checkups(checkup.model_copy(update={"command": 0.6}), faster)
+
+    assert comparison.status == "inconclusive" and not comparison.regressed
+    assert "commanded speed differs (0.6 and 1.2 m/s)" in comparison.summary()
+    assert "No change" not in comparison.summary()
+
+
+def test_a_check_up_from_before_the_inputs_were_recorded_says_to_rerun_it(good):
+    checkup, _ = good
+    old = checkup.model_copy(update={"inputs": None})
+
+    blocked = compare_checkups(old, checkup)
+    allowed = compare_checkups(old, checkup, allow_legacy=True)
+
+    assert blocked.status == "inconclusive" and "rerun it with this version" in blocked.summary()
+    assert allowed.status == "pass" and allowed.notes
+
+
+def test_a_changed_model_or_simulator(good):
+    checkup, _ = good
+    other = checkup.inputs.model_copy(update={"robot_sha256": "1" * 64})
+    newer = checkup.inputs.model_copy(update={"mujoco": "4.2.0"})
+
+    model = compare_checkups(checkup, checkup.model_copy(update={"inputs": other}))
+    simulator = compare_checkups(checkup, checkup.model_copy(update={"inputs": newer}))
+
+    assert model.status == "inconclusive" and "model file differs" in model.blockers[0]
+    assert simulator.status == "pass" and "Simulator versions differ" in simulator.notes[0]
+
+
+def test_a_stall_is_neither_a_walk_nor_a_fall(good):
+    checkup, _ = good
+    stalled_baseline = checkup.baseline.model_copy(update={"stalled": True, "distance_m": 0.4})
+    stalled = checkup.model_copy(update={"baseline": stalled_baseline})
+
+    comparison = compare_checkups(checkup, stalled)
+
+    change = comparison.changes[0]
+    assert change.before.startswith("walked") and change.after == "stalled at 0.4 m"
+    assert change.verdict == "worse" and comparison.status == "regression"
+
+
+def _condition(checkup, outcome, distance):
+    """The grip test of ``checkup`` ending as ``outcome`` after ``distance`` metres."""
+    analysis = checkup.conditions[0].analysis.model_copy(
+        update={
+            "outcome": "walked" if outcome != "fell" else "fell_and_stayed_down",
+            "stalled": outcome == "stalled",
+        }
+    )
+    condition = checkup.conditions[0].model_copy(
+        update={"passed": outcome == "walked", "distance_m": distance, "analysis": analysis}
+    )
+    return checkup.model_copy(update={"conditions": [condition]})
+
+
+def test_ending_worse_but_going_farther_is_inconclusive_with_both_measurements(good):
+    """The 30% ankle: one policy crawled 0.96 m and passed, the other went 2.45 m and stopped."""
+    checkup, _ = good
+    crawled = _condition(checkup, "walked", 0.96)
+    stopped = _condition(checkup, "stalled", 2.45)
+
+    forward = compare_checkups(crawled, stopped)
+    backward = compare_checkups(stopped, crawled)
+    plain = compare_checkups(crawled, _condition(checkup, "fell", 0.5))
+
+    change = forward.changes[-1]
+    assert (change.before, change.after) == ("walked 1.0 m", "stalled at 2.5 m")
+    assert change.verdict == "inconclusive" and "2.5 m against 1.0 m" in change.note
+    assert forward.status == "inconclusive" and not forward.regressed
+    assert backward.changes[-1].verdict == "inconclusive"
+    assert plain.changes[-1].verdict == "worse"  # falling is never excused
+
+
+def test_weakening_a_different_motor_is_not_the_same_test(good):
+    checkup, _ = good
+    weak = checkup.conditions[0].model_copy(update={"key": "damage_weak_30"})
+    left = checkup.model_copy(
+        update={
+            "conditions": [weak],
+            "inputs": checkup.inputs.model_copy(update={"weak_joint": "left_knee"}),
+        }
+    )
+    right = left.model_copy(
+        update={
+            "conditions": [weak.model_copy(update={"passed": True})],
+            "inputs": checkup.inputs.model_copy(update={"weak_joint": "right_ankle"}),
+        }
+    )
+
+    comparison = compare_checkups(left, right)
+
+    assert comparison.changes[-1].verdict == "inconclusive"
+    assert "left_knee and right_ankle" in comparison.changes[-1].note
+    assert not comparison.regressed and not comparison.improvements
+
+
+def test_cases_only_one_side_ran_make_the_comparison_inconclusive(good):
+    checkup, _ = good
+    shorter = checkup.model_copy(update={"shoves": checkup.shoves[:1]})
+
+    assert compare_checkups(checkup, shorter).status == "inconclusive"
+    # A regression is still a regression when some cases were missing.
+    worse = shorter.model_copy(
+        update={"baseline": checkup.baseline.model_copy(update={"outcome": "fell_and_stayed_down"})}
+    )
+    assert compare_checkups(checkup, worse).status == "regression"
+
+
+def test_exact_test_on_the_g1_shove_counts():
+    """7 of 8 against 3 of 8 can be chance; 12 of 24 against 3 of 24 is not."""
+    assert fisher_exact(3, 8, 7, 8) == pytest.approx(0.119, abs=0.001)
+    assert fisher_exact(3, 24, 12, 24) == pytest.approx(0.0114, abs=0.0005)
+    assert fisher_exact(5, 8, 5, 8) == 1.0
+
+
+def test_the_note_on_a_shove_row_carries_the_exact_test(good, bad):
+    comparison = compare_checkups(good[0], bad[0])
+
+    shove = next(c for c in comparison.changes if c.label == "3 N shove")
+    assert "3/8 up before, 1/8 after; p = " in shove.note
+    assert "p = " in comparison.to_markdown()
+
+
+def test_the_compare_command_has_distinct_exit_codes_for_ci(good, bad, tmp_path):
+    same = ["compare", str(good[1]), str(good[1]), "--fail-on-regression"]
+    other = tmp_path / "faster"
+    other.mkdir()
+    faster = good[0].model_copy(update={"command": 1.2})
+    (other / "checkup.json").write_text(faster.model_dump_json(indent=2), encoding="utf-8")
+
+    assert runner.invoke(robots_app, same).exit_code == 0
+    assert (
+        runner.invoke(
+            robots_app, ["compare", str(good[1]), str(bad[1]), "--fail-on-regression"]
+        ).exit_code
+        == 1
+    )
+    unfair = runner.invoke(
+        robots_app, ["compare", str(good[1]), str(other), "--fail-on-regression"]
+    )
+    assert unfair.exit_code == 3 and "commanded speed differs" in " ".join(unfair.stdout.split())
+    assert runner.invoke(robots_app, ["compare", str(tmp_path / "x"), str(good[1])]).exit_code == 2
+
+
+def test_every_policy_meets_the_same_random_shoves():
+    """The seed comes from the case: not the policy, the techniques or the title."""
+    kwargs = {"robot": "unitree_g1", "push_n": 300.0}
+    a = Scenario(policy="standard", **kwargs).with_case_seed()
+    b = Scenario(policy="shoved", title="other", **kwargs).with_case_seed()
+    stronger = Scenario(policy="standard", robot="unitree_g1", push_n=400.0).with_case_seed()
+
+    assert a.seed == b.seed != stronger.seed
+    assert a.digest() != b.digest()  # the runs themselves are still told apart
+    # A scenario with no seed hashes exactly as it did before the field existed.
+    assert (
+        Scenario(policy="standard", **kwargs).digest()
+        == a.model_copy(update={"seed": None}).digest()
+    )
+
+
+def test_a_saved_check_up_from_schema_1_still_reads(good):
+    checkup, folder = good
+    data = json.loads((folder / "checkup.json").read_text(encoding="utf-8"))
+    data.pop("inputs")
+    data["schema_id"] = "creature-lab.robot-checkup/1"
+    (folder / "checkup.json").write_text(json.dumps(data), encoding="utf-8")
+
+    from creature_lab.robots.checkup import read_checkup
+
+    assert read_checkup(folder).inputs is None
 
 
 # ---- the robustness card ------------------------------------------------------------------------

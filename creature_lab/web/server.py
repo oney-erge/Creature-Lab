@@ -683,6 +683,8 @@ def create_app(
                             "summary": comparison.summary(),
                             "better": [c.label for c in comparison.improvements],
                             "worse": [c.label for c in comparison.regressions],
+                            "inconclusive": [c.label for c in comparison.inconclusive],
+                            "status": comparison.status,
                             "neverFallsUpToBefore": before.never_falls_up_to_n,
                         }
                 found.append(item)

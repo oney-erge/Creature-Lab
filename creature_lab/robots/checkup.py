@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from collections.abc import Callable, Sequence
 from pathlib import Path
+from typing import Literal
 
 import numpy as np
 from pydantic import Field
@@ -67,15 +69,69 @@ class ConditionResult(StrictModel):
     analysis: RunAnalysis
     run: str
 
+    @property
+    def outcome(self) -> Literal["walked", "stalled", "fell"]:
+        """What the run did, in three words: a stall is not a fall and not a walk."""
+        if self.passed:  # not fell, and not stalled where the baseline kept going
+            return "walked"
+        return "fell" if self.analysis.fell else "stalled"
+
+
+#: ``checkup.json`` before schema 2 recorded none of what makes two check-ups comparable.
+SCHEMA_ID = "creature-lab.robot-checkup/2"
+
+
+class CheckupInputs(StrictModel):
+    """What a check-up ran with besides the policy: two check-ups compare only if these agree.
+
+    The policy and the techniques are what is being tested, so they are not here.
+    """
+
+    #: Hash of the robot's model file (and its ``robot.toml``), so a changed model is noticed.
+    robot_sha256: str | None = None
+    #: The simulator the runs were made with. Another version can move a borderline result.
+    mujoco: str | None = None
+    #: The motor the weak-motor tests weakened (the same one for every policy compared).
+    weak_joint: str | None = None
+    #: Shoves per strength, and the strengths: a different ladder is a different test.
+    shove_phases: int = SHOVE_PHASES
+    seed_scheme: str = "case/1"
+
+
+def robot_fingerprint(robot: str) -> str | None:
+    """A hash of the robot's model file (and its pack file), or None when it is not on disk."""
+    from creature_lab.robots.fetch import robot_dir
+
+    info = robot_info(robot)
+    folder = robot_dir(robot)
+    digest = hashlib.sha256()
+    found = False
+    for name in (info.staging.model_file, "robot.toml"):
+        path = folder / name
+        if path.is_file():
+            digest.update(name.encode("utf-8") + b"|" + path.read_bytes())
+            found = True
+    return digest.hexdigest() if found else None
+
+
+def simulator_version() -> str | None:
+    try:
+        import mujoco
+    except ImportError:  # reading saved results needs no simulator
+        return None
+    return str(mujoco.__version__)
+
 
 class Checkup(StrictModel):
     """Everything a report or video needs about one robot + policy."""
 
-    schema_id: str = "creature-lab.robot-checkup/1"
+    schema_id: str = SCHEMA_ID
     creature_lab: str = VERSION
     robot: str
     policy: str
     command: float
+    #: None in a check-up saved before schema 2: it cannot be compared with confidence.
+    inputs: CheckupInputs | None = None
     baseline: RunAnalysis
     baseline_run: str
     shoves: list[ShoveRow]
@@ -119,11 +175,16 @@ def run_checkup(
     command: float | None = None,
     disturbances: Sequence[PluginUse] = (),
     techniques: Sequence[PluginUse] = (),
+    weak_joint_name: str | None = None,
 ) -> Checkup:
     """Run the full check-up and save its featured runs plus ``checkup.json`` under ``out_dir``.
 
     ``disturbances`` and ``techniques`` (sandbox plug-ins) apply to every test, so the result
     compares with a plain check-up of the same policy (``robots compare``).
+
+    The weak-motor tests weaken ``weak_joint_name``, or by default the joint this policy's own
+    walk works hardest. To compare policies, give every one the same joint (the first policy's).
+    Random disturbances are seeded from the case, so every policy meets the same ones.
     """
     # Here, not at import: reading a saved check-up (the report, the app's listings) must not
     # need the simulator, which pulls in MuJoCo.
@@ -146,7 +207,8 @@ def run_checkup(
     sandbox = {"disturbances": list(disturbances), "techniques": list(techniques)}
 
     def base(**changes) -> Scenario:
-        return Scenario(robot=robot, policy=policy, command=speed, **sandbox, **changes)
+        case = Scenario(robot=robot, policy=policy, command=speed, **sandbox, **changes)
+        return case.with_case_seed()
 
     say("baseline walk" if walks else "standing still")
     baseline_run = run_scenario(base(title="Baseline walk" if walks else "Standing still"))
@@ -208,7 +270,7 @@ def run_checkup(
 
     for terrain in course(info.height_cm) if walks else ():
         condition(terrain_key(terrain), terrain_label(terrain), terrain=terrain)
-    hardest = weak_joint(baseline_run)
+    hardest = weak_joint_name or weak_joint(baseline_run)
     if hardest is not None:
         words = joint_text(hardest)
         for strength in WEAK_STRENGTHS:
@@ -240,6 +302,11 @@ def run_checkup(
         baseline_run=baseline_name,
         shoves=shoves,
         conditions=conditions,
+        inputs=CheckupInputs(
+            robot_sha256=robot_fingerprint(robot),
+            mujoco=simulator_version(),
+            weak_joint=hardest,
+        ),
         **sandbox,
     )
     atomic_write_text(out_dir / "checkup.json", result.model_dump_json(indent=2) + "\n")

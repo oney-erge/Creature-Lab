@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 
 from creature_lab.robots.analysis import analyze
-from creature_lab.robots.checkup import Checkup, ConditionResult, ShoveRow
+from creature_lab.robots.checkup import Checkup, CheckupInputs, ConditionResult, ShoveRow
 from creature_lab.robots.types import CONTROL_HZ, SUPPORT_VERTICES, RobotRun, Scenario
 
 
@@ -131,6 +131,7 @@ def saved_checkup(
         robot=robot,
         policy=policy,
         command=0.5,
+        inputs=CheckupInputs(robot_sha256="0" * 64, mujoco="4.1.0"),
         baseline=analyze(baseline),
         baseline_run="baseline",
         shoves=shoves,

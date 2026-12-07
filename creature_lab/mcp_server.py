@@ -492,8 +492,10 @@ class Tools:
             return {"error": str(error)}
         return {
             "summary": comparison.summary(),
+            "status": comparison.status,
             "worse": [change.label for change in comparison.regressions],
             "better": [change.label for change in comparison.improvements],
+            "inconclusive": [change.label for change in comparison.inconclusive],
             **comparison.model_dump(mode="json"),
         }
 

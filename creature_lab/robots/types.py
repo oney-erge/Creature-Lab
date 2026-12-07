@@ -71,13 +71,29 @@ class Scenario(StrictModel):
     disturbances: list[PluginUse] = Field(default_factory=list, max_length=8)
     #: Sandbox plug-ins wrapped around the policy, outermost last (filters, noise, reflexes...).
     techniques: list[PluginUse] = Field(default_factory=list, max_length=8)
+    #: Seeds the random plug-ins. A check-up sets it from the case itself (``case_seed``), so every
+    #: policy meets the same random disturbances; unset, the seed follows the whole scenario, as
+    #: it did before this field existed.
+    seed: int | None = Field(default=None, ge=0, le=2**53)
     title: str = ""
+
+    def case_seed(self) -> int:
+        """A seed from what is being tested (the robot, the command and every disturbance), not
+        from the policy, the techniques wrapped around it or the title."""
+        left_out = {"policy", "techniques", "title", "seed"}
+        digest = spec_hash(self, exclude=left_out | self._unused()).rpartition(":")[2]
+        return int(digest[:13], 16)
+
+    def with_case_seed(self) -> Scenario:
+        return self.model_copy(update={"seed": self.case_seed()})
+
+    def _unused(self) -> set[str]:
+        return {name for name, default in _ADDED.items() if getattr(self, name) == default}
 
     def digest(self) -> str:
         # Fields added after the first release are left out while unused, so a scenario that does
         # not use them hashes as it always did.
-        unused = {name for name, default in _ADDED.items() if getattr(self, name) == default}
-        return spec_hash(self, exclude=unused or None)
+        return spec_hash(self, exclude=self._unused() or None)
 
     @property
     def delay_steps(self) -> int:
@@ -96,6 +112,7 @@ _ADDED = {
     "delay_ms": 0.0,
     "disturbances": [],
     "techniques": [],
+    "seed": None,
 }
 
 

@@ -206,8 +206,11 @@ def run_checkup(
     disturbances: Iterable[PluginSpec] = (),
     techniques: Iterable[PluginSpec] = (),
     progress: Callable[[str], None] | None = None,
+    weak_joint: str | None = None,
 ) -> Checkup:
-    """The full check-up (every shove, terrain and damage test) with the plug-ins on every test."""
+    """The full check-up (every shove, terrain and damage test) with the plug-ins on every test.
+
+    Give the same ``weak_joint`` to every check-up you mean to compare."""
     from creature_lab.robots.catalog import robot_info
     from creature_lab.robots.checkup import run_checkup as full_checkup
 
@@ -225,11 +228,16 @@ def run_checkup(
         progress=progress,
         disturbances=uses("disturbance", disturbances),
         techniques=uses("technique", techniques),
+        weak_joint_name=weak_joint,
     )
 
 
-def compare(before: Checkup | Path | str, after: Checkup | Path | str) -> Comparison:
-    """What got better or worse between two check-ups of one robot (saved folders or results)."""
+def compare(
+    before: Checkup | Path | str, after: Checkup | Path | str, *, allow_legacy: bool = False
+) -> Comparison:
+    """What got better or worse between two check-ups of one robot (saved folders or results).
+
+    ``status`` says whether the comparison is a pass, a regression or inconclusive."""
     from creature_lab.robots.checkup import Checkup, read_checkup
     from creature_lab.robots.compare import compare_checkups, find_checkup
 
@@ -238,4 +246,4 @@ def compare(before: Checkup | Path | str, after: Checkup | Path | str) -> Compar
             return item
         return read_checkup(find_checkup(Path(item)))
 
-    return compare_checkups(read(before), read(after))
+    return compare_checkups(read(before), read(after), allow_legacy=allow_legacy)

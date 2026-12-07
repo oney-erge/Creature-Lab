@@ -7,13 +7,20 @@ job that has just trained a new policy and wants to know whether it regressed.
 from __future__ import annotations
 
 import json
+from math import comb
 from pathlib import Path
 from typing import Literal
 
-from creature_lab.robots.checkup import Checkup, ConditionResult, ShoveRow, read_checkup
+from creature_lab.robots.checkup import Checkup, ShoveRow, read_checkup
 from creature_lab.schema.base import StrictModel
 
-Verdict = Literal["better", "worse", "same"]
+#: ``inconclusive``: the two results cannot be told apart fairly (different inputs, or one run
+#: lost ground while going farther), so no one should act on it automatically.
+Verdict = Literal["better", "worse", "same", "inconclusive"]
+Status = Literal["pass", "regression", "inconclusive"]
+
+#: How much farther a run must go than the other one to outweigh the worse ending it had.
+_FARTHER = 1.25
 
 
 class CompareError(ValueError):
@@ -28,16 +35,39 @@ class Change(StrictModel):
     before: str
     after: str
     verdict: Verdict
+    #: Why the verdict is what it is, when the two columns do not say it alone.
+    note: str = ""
 
 
 class Comparison(StrictModel):
-    schema_id: str = "creature-lab.robot-compare/1"
+    schema_id: str = "creature-lab.robot-compare/2"
     robot: str
     before_policy: str
     after_policy: str
     changes: list[Change]
     #: Strengths (or conditions) only one side tested; they are not compared.
     skipped: list[str]
+    #: Why the two check-ups cannot be compared at all (a different speed or model, or a file
+    #: from before the inputs were recorded). Nothing is concluded while there is one.
+    blockers: list[str] = []
+    #: Differences that do not stop the comparison but are worth knowing.
+    notes: list[str] = []
+
+    @property
+    def inconclusive(self) -> list[Change]:
+        return [c for c in self.changes if c.verdict == "inconclusive"]
+
+    @property
+    def status(self) -> Status:
+        """``regression`` only when the comparison is fair and something got worse; ``pass`` only
+        when it is fair, complete, and nothing got worse."""
+        if self.blockers:
+            return "inconclusive"
+        if self.regressions:
+            return "regression"
+        if self.skipped or self.inconclusive:
+            return "inconclusive"
+        return "pass"
 
     @property
     def regressions(self) -> list[Change]:
@@ -53,7 +83,10 @@ class Comparison(StrictModel):
 
     def summary(self) -> str:
         worse, better = len(self.regressions), len(self.improvements)
-        same = len(self.changes) - worse - better
+        unsure = len(self.inconclusive)
+        same = len(self.changes) - worse - better - unsure
+        if self.blockers:
+            return "Inconclusive: " + "; ".join(self.blockers) + "."
         if worse and better:
             head = f"Mixed: {worse} test(s) got worse, {better} got better"
         elif worse:
@@ -62,29 +95,46 @@ class Comparison(StrictModel):
             head = f"Improved: {better} test(s) got better, none got worse"
         else:
             head = "No change"
-        return f"{head} ({same} unchanged of {len(self.changes)} compared)."
+        extra = f", {unsure} inconclusive" if unsure else ""
+        text = f"{head} ({same} unchanged{extra} of {len(self.changes)} compared)."
+        if self.status == "inconclusive":
+            gaps = len(self.skipped) + unsure
+            text += f" Inconclusive: {gaps} case(s) could not be compared fairly."
+        return text
 
     def to_markdown(self) -> str:
         """A short table for a pull-request comment or a model card."""
         lines = [
             f"**{self.robot.replace('_', ' ')}: `{self.before_policy}` → `{self.after_policy}`**",
             "",
-            self.summary(),
+            f"**{self.status.capitalize()}.** {self.summary()}",
             "",
-            "| Test | Before | After | |",
-            "| --- | --- | --- | --- |",
         ]
-        mark = {"better": "better", "worse": "**worse**", "same": ""}
+        if self.blockers:
+            lines += [f"- {reason}" for reason in self.blockers] + [""]
+        lines += ["| Test | Before | After | |", "| --- | --- | --- | --- |"]
+        mark = {
+            "better": "better",
+            "worse": "**worse**",
+            "same": "",
+            "inconclusive": "_inconclusive_",
+        }
+        shown = False
         for change in self.changes:
             if change.verdict == "same":
                 continue
+            shown = True
+            note = f" {change.note}" if change.note else ""
             lines.append(
-                f"| {change.label} | {change.before} | {change.after} | {mark[change.verdict]} |"
+                f"| {change.label} | {change.before} | {change.after} | "
+                f"{mark[change.verdict]}{note} |"
             )
-        if not (self.regressions or self.improvements):
+        if not shown:
             lines.append("| _nothing differs_ | | | |")
         if self.skipped:
             lines += ["", "Not compared (only one side ran them): " + ", ".join(self.skipped)]
+        if self.notes:
+            lines += ["", *[f"_{note}_" for note in self.notes]]
         return "\n".join(lines) + "\n"
 
 
@@ -116,38 +166,125 @@ def _row_text(row: ShoveRow) -> str:
     return f"{row.stayed_up} up, {row.got_up} got up, {row.stayed_down} stayed down"
 
 
-def _condition_text(result: ConditionResult) -> str:
-    return "passed" if result.passed else "fell"
+def fisher_exact(up_a: int, n_a: int, up_b: int, n_b: int) -> float:
+    """Two-sided exact p-value that ``up_a`` of ``n_a`` and ``up_b`` of ``n_b`` came from one rate.
+
+    A shove row is a handful of runs; a difference of three runs in eight can be chance.
+    """
+    total, ups = n_a + n_b, up_a + up_b
+
+    def probability(x: int) -> float:
+        return comb(n_a, x) * comb(n_b, ups - x) / comb(total, ups)
+
+    seen = probability(up_a)
+    low, high = max(0, ups - n_b), min(ups, n_a)
+    tied = seen * 1.000001  # the same probability reached by a different split
+    return min(1.0, sum(p for x in range(low, high + 1) if (p := probability(x)) <= tied))
 
 
-def compare_checkups(before: Checkup, after: Checkup, *, tolerance: int = 0) -> Comparison:
+_RANK = {"walked": 0, "stalled": 1, "fell": 2}
+
+
+def _outcome_text(outcome: str, distance_m: float) -> str:
+    if outcome == "walked":
+        if distance_m < 0.25:  # a stand-still policy, or a robot that hardly moved
+            return "stayed on its feet"
+        return f"walked {distance_m:.1f} m"
+    if outcome == "stalled":
+        return f"stalled at {distance_m:.1f} m"
+    return "fell"
+
+
+def _ranked(
+    kind: Literal["baseline", "condition"],
+    label: str,
+    before: tuple[str, float],
+    after: tuple[str, float],
+) -> Change:
+    """Walking on, stalling and falling are three different endings, in that order of badness.
+
+    An ending that is worse but went farther than the other run's is not a regression a machine
+    should call: a stalled robot that went 2.5 m and one that crawled 1 m are both hurt. Both
+    measurements are shown and the verdict is ``inconclusive``.
+    """
+    (old, old_m), (new, new_m) = before, after
+    verdict: Verdict = "same"
+    note = ""
+    if _RANK[new] > _RANK[old]:
+        verdict = "worse"
+        if new != "fell" and new_m > old_m * _FARTHER:
+            verdict = "inconclusive"
+            note = f"(ended worse but went farther: {new_m:.1f} m against {old_m:.1f} m)"
+    elif _RANK[new] < _RANK[old]:
+        verdict = "better"
+        if old != "fell" and old_m > new_m * _FARTHER:
+            verdict = "inconclusive"
+            note = f"(ended better but went shorter: {new_m:.1f} m against {old_m:.1f} m)"
+    return Change(
+        kind=kind,
+        label=label,
+        before=_outcome_text(old, old_m),
+        after=_outcome_text(new, new_m),
+        verdict=verdict,
+        note=note,
+    )
+
+
+def _baseline_outcome(checkup: Checkup) -> tuple[str, float]:
+    result = checkup.baseline
+    outcome = "fell" if result.fell else ("stalled" if result.stalled else "walked")
+    return outcome, result.distance_m
+
+
+def _blockers_and_notes(
+    before: Checkup, after: Checkup, allow_legacy: bool
+) -> tuple[list[str], list[str]]:
+    blockers: list[str] = []
+    notes: list[str] = []
+    if before.inputs is None or after.inputs is None:
+        if allow_legacy:
+            notes.append("A check-up from before the inputs were recorded was compared as it is.")
+        else:
+            blockers.append(
+                "a check-up from before the inputs were recorded cannot be compared fairly: "
+                "rerun it with this version"
+            )
+    if abs(before.command - after.command) > 1e-9:
+        blockers.append(
+            f"the commanded speed differs ({before.command:g} and {after.command:g} m/s)"
+        )
+    a, b = before.inputs, after.inputs
+    if a is not None and b is not None:
+        if a.robot_sha256 and b.robot_sha256 and a.robot_sha256 != b.robot_sha256:
+            blockers.append("the robot's model file differs between the two check-ups")
+        if a.mujoco != b.mujoco:
+            notes.append(f"Simulator versions differ ({a.mujoco} and {b.mujoco}).")
+        if a.seed_scheme != b.seed_scheme:
+            notes.append("Random disturbances were seeded differently.")
+    if before.creature_lab != after.creature_lab:
+        notes.append(f"Made with Creature Lab {before.creature_lab} and {after.creature_lab}.")
+    return blockers, notes
+
+
+def compare_checkups(
+    before: Checkup, after: Checkup, *, tolerance: int = 0, allow_legacy: bool = False
+) -> Comparison:
     """Compare two check-ups of one robot.
 
-    A shove strength gets worse when its cost rises by more than ``tolerance`` (a shove that leaves
-    the robot on the floor costs 2, one it recovers from costs 1). A grip, battery or payload test
-    gets worse when it passed before and falls now.
+    Checks first that the comparison is fair (same commanded speed, same model, inputs recorded);
+    when it is not, ``blockers`` says why and ``status`` is ``inconclusive``. A shove strength
+    gets worse when its cost rises by more than ``tolerance`` (a shove that leaves the robot on
+    the floor costs 2, one it recovers from costs 1). A grip, battery, payload or terrain test
+    has one of three endings (walked, stalled, fell) and gets worse when the ending does.
     """
     if before.robot != after.robot:
         raise CompareError(f"different robots: {before.robot} and {after.robot}")
     changes: list[Change] = []
     skipped: list[str] = []
+    blockers, notes = _blockers_and_notes(before, after, allow_legacy)
 
-    base_before = "fell" if before.baseline.fell else "walked"
-    base_after = "fell" if after.baseline.fell else "walked"
     changes.append(
-        Change(
-            kind="baseline",
-            label="Baseline walk",
-            before=base_before,
-            after=base_after,
-            verdict=(
-                "worse"
-                if after.baseline.fell and not before.baseline.fell
-                else "better"
-                if before.baseline.fell and not after.baseline.fell
-                else "same"
-            ),
-        )
+        _ranked("baseline", "Baseline walk", _baseline_outcome(before), _baseline_outcome(after))
     )
 
     before_rows = {row.force_n: row for row in before.shoves}
@@ -162,6 +299,13 @@ def compare_checkups(before: Checkup, after: Checkup, *, tolerance: int = 0) -> 
             continue
         delta = _row_cost(new) - _row_cost(old)
         verdict: Verdict = "worse" if delta > tolerance else "better" if delta < 0 else "same"
+        note = ""
+        if old.stayed_up != new.stayed_up:
+            p = fisher_exact(old.stayed_up, old.total, new.stayed_up, new.total)
+            note = (
+                f"({old.stayed_up}/{old.total} up before, {new.stayed_up}/{new.total} after; "
+                f"p = {p:.2f})"
+            )
         changes.append(
             Change(
                 kind="shove",
@@ -169,32 +313,40 @@ def compare_checkups(before: Checkup, after: Checkup, *, tolerance: int = 0) -> 
                 before=_row_text(old),
                 after=_row_text(new),
                 verdict=verdict,
+                note=note,
             )
         )
 
     before_conditions = {c.key: c for c in before.conditions}
     after_conditions = {c.key: c for c in after.conditions}
+    weak_differs = (
+        before.inputs is not None
+        and after.inputs is not None
+        and before.inputs.weak_joint != after.inputs.weak_joint
+    )
     # In the check-up's own order (a set would shuffle the rows from run to run).
     for key in dict.fromkeys([*before_conditions, *after_conditions]):
         old_c, new_c = before_conditions.get(key), after_conditions.get(key)
         if old_c is None or new_c is None:
             skipped.append((old_c or new_c).label)  # type: ignore[union-attr]
             continue
-        changes.append(
-            Change(
-                kind="condition",
-                label=new_c.label,
-                before=_condition_text(old_c),
-                after=_condition_text(new_c),
-                verdict=(
-                    "worse"
-                    if old_c.passed and not new_c.passed
-                    else "better"
-                    if new_c.passed and not old_c.passed
-                    else "same"
-                ),
-            )
+        change = _ranked(
+            "condition",
+            new_c.label,
+            (old_c.outcome, old_c.distance_m),
+            (new_c.outcome, new_c.distance_m),
         )
+        if key.startswith("damage_weak") and weak_differs:
+            # Each policy weakened its own hardest-working motor: not the same test.
+            assert before.inputs is not None and after.inputs is not None
+            change = change.model_copy(
+                update={
+                    "verdict": "inconclusive",
+                    "note": f"(weakened {before.inputs.weak_joint} and {after.inputs.weak_joint}: "
+                    "not the same motor)",
+                }
+            )
+        changes.append(change)
 
     return Comparison(
         robot=before.robot,
@@ -202,6 +354,8 @@ def compare_checkups(before: Checkup, after: Checkup, *, tolerance: int = 0) -> 
         after_policy=after.policy,
         changes=changes,
         skipped=sorted(skipped),
+        blockers=blockers,
+        notes=notes,
     )
 
 
@@ -213,11 +367,12 @@ def compare_folders(
     before_policy: str | None = None,
     after_policy: str | None = None,
     tolerance: int = 0,
+    allow_legacy: bool = False,
 ) -> Comparison:
     """Read two result folders and compare them (see ``find_checkup`` for the folder rules)."""
     left = read_checkup(find_checkup(before, before_policy or policy))
     right = read_checkup(find_checkup(after, after_policy or policy))
-    return compare_checkups(left, right, tolerance=tolerance)
+    return compare_checkups(left, right, tolerance=tolerance, allow_legacy=allow_legacy)
 
 
 def write_json(comparison: Comparison, destination: Path) -> Path:
@@ -225,6 +380,7 @@ def write_json(comparison: Comparison, destination: Path) -> Path:
     destination.parent.mkdir(parents=True, exist_ok=True)
     payload = json.loads(comparison.model_dump_json())
     payload["regressed"] = comparison.regressed
+    payload["status"] = comparison.status
     payload["summary"] = comparison.summary()
     destination.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     return destination

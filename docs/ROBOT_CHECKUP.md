@@ -152,10 +152,31 @@ uv run creature-lab robots compare old new --fail-on-regression --json compare.j
 Each argument is a folder holding `checkup.json`, or a results folder with policy folders inside
 (choose one with `--policy`). A shove strength gets worse when more of its shoves end on the floor
 (a shove that leaves the robot down counts 2, one it recovers from counts 1; `--tolerance N`
-forgives small changes). A floor, battery or payload test gets worse when it passed and now falls.
-`--fail-on-regression` makes the command exit with status 1, so a training pipeline can stop when
-a new policy is less robust than the last one. The Markdown file is a table for a pull-request
-comment. A sketch for a GitHub Actions step, after the new policy is trained:
+forgives small changes), and the table gives an exact test for the counts: 7 of 8 against 3 of 8
+can be chance (p = 0.12), 12 of 24 against 3 of 24 is not (p = 0.01). A floor, battery, payload or
+terrain test ends one of three ways, **walked**, **stalled** (still on its feet but no longer
+getting anywhere) or **fell**, and gets worse when the ending does.
+
+### Is the comparison fair?
+
+A comparison says so when it is not. It is **inconclusive**, with the reason, when:
+
+- the commanded speed differs, or the robot's model file does (a check-up records both);
+- the check-up was saved before this was recorded (rerun it, or compare it as it is with
+  `--allow-legacy`);
+- a case was run by only one side;
+- a test ended worse but went farther than the other run's: a stalled robot that went 2.5 m and
+  one that crawled 1 m are both hurt, so both measurements are shown and the verdict is left open;
+- the weak-motor tests weakened a different motor on each side. A check-up of several policies
+  weakens the first policy's hardest-working motor for all of them; `--weak-joint NAME` picks one.
+
+Every random disturbance is seeded from the case itself (not the policy, the techniques or the
+title), so each policy meets the same ones.
+
+`--fail-on-regression` is for a training pipeline: it exits **0** for a pass, **1** when a fair
+comparison found a test that got worse, **3** when the comparison is inconclusive, and **2** when
+the results could not be read. The Markdown file is a table for a pull-request comment. A sketch
+for a GitHub Actions step, after the new policy is trained:
 
 ```yaml
 - run: uv run creature-lab robots checkup unitree-g1 --yes --out new
