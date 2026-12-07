@@ -94,6 +94,12 @@ class Diagnosis:
             lines.append(f"  Change: {best.trial.hint}")
             for other in self.fixes[1:3]:
                 lines.append(f"  Also works: {other.trial.words} ({other.run.text()}).")
+            same = [a for a in self.fixes if _family(a.trial.key) == _family(best.trial.key)]
+            if len(same) > 1:
+                lines.append(
+                    "  Several values of the same setting walk, so the best is not certain: take "
+                    "the exact value from your training configuration."
+                )
         else:
             lines.append("No single change makes it walk. What each attempt did:")
         for attempt in self.attempts:
@@ -132,6 +138,16 @@ class Diagnosis:
             ],
             "elapsed_s": round(self.elapsed_s, 1),
         }
+
+
+def _family(key: str) -> str:
+    """``action_scale_0.5`` and ``action_scale_0.25`` are the same setting at two values."""
+    head, _, tail = key.rpartition("_")
+    try:
+        float(tail)
+    except ValueError:
+        return key
+    return head
 
 
 # ---- the suspected mistakes ---------------------------------------------------------------------

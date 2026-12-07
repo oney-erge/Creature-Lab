@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- **Changed, and it can break a CI job.** `robots compare --fail-on-regression` now exits **3**
+  (inconclusive) when either check-up was saved by an older version, because those files do not
+  record what makes a comparison fair (the commanded speed, the model, the weakened motor). Rerun
+  the old check-up with this version, or compare it as it is with `--allow-legacy`. A different
+  speed, model or weakened motor between two check-ups is also exit 3 now (it used to read "No
+  change"). Exit 1 still means a fair comparison found a test that got worse; 2 is still an error.
+- **Smaller polish.** A saved test's robot check follows the model file only (a tidied
+  `robot.toml` in a release no longer turns tests inconclusive); a checkpoint whose file moved or
+  was overwritten says so with the fix (`robots checkpoint list` flags it too); `robots sample
+  --forget` removes the sample robot and its checkpoint (and leaves a Stick biped you added
+  yourself); the doctor says when several values of one setting walk; the app hides *Add a
+  checkpoint* on robots that cannot take one and can remove a saved test; `examples/regression/`
+  has the demo's 400 N case as a test.
+
 - **A comparison you can trust** (Phase 8.1). `robots compare` now says when it is not fair.
   - **Inputs recorded.** `checkup.json` is schema 2: it keeps the commanded speed, a hash of the
     model, the simulator version and the motor the weak-motor tests weakened. A comparison of

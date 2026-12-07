@@ -247,7 +247,7 @@ def _blockers_and_notes(
         else:
             blockers.append(
                 "a check-up from before the inputs were recorded cannot be compared fairly: "
-                "rerun it with this version"
+                "rerun it with this version, or compare it as it is with --allow-legacy"
             )
     if abs(before.command - after.command) > 1e-9:
         blockers.append(

@@ -1,0 +1,32 @@
+{
+  "schema_id": "creature-lab.regression-test/1",
+  "name": "Unitree G1 (29 joints): 400 N side shove, robot stays up",
+  "robot": "unitree_g1_29dof",
+  "robot_sha256": "c18f825cf01b7b9350a1c25f6ce31cc3ca1f647da20ae4f33a25725f76d742ef",
+  "case": {
+    "command": 0.6,
+    "push_n": 400.0
+  },
+  "rule": {
+    "kind": "stays_up",
+    "within_s": 2.0,
+    "share": 0.8,
+    "walks_share": 0.5
+  },
+  "reference": {
+    "policy": "standard",
+    "policy_sha256": "766092e498a89bd03318890dad92ea51d118470ab6be6bd82b17968b6b18b8dc",
+    "passed": false,
+    "measured": {
+      "outcome": "fell",
+      "distance_m": 2.659,
+      "recovery_s": null,
+      "pre_push_mps": 0.419,
+      "fall_time_s": 4.56
+    },
+    "creature_lab": "0.5.0",
+    "mujoco": "4.1.0"
+  },
+  "created": "2026-12-07T04:01:40Z",
+  "note": "Saved from the small-shove policy's check-up: it falls at 4.6 s. The strong-shove policy passes."
+}

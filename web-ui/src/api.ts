@@ -149,6 +149,7 @@ export const api = {
     (await getJSON<{ tests: TestCard[] }>(`/api/tests?robot=${encodeURIComponent(robot)}`)).tests,
   openTest: async (text: string) => (await postJSON<{ test: TestCard }>("/api/tests/open", { text })).test,
   testFileUrl: (file: string) => `/api/tests/${encodeURIComponent(file)}`,
+  deleteTest: (file: string) => deleteJSON<{ removed: string }>(`/api/tests/${encodeURIComponent(file)}`),
   runTest: (file: string, policy: string, against: string | null) =>
     postJSON<TestResult>(`/api/tests/${encodeURIComponent(file)}/run`, { policy, against }),
   addCheckpoint: (robot: string, path: string, key: string) =>

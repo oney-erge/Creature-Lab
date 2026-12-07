@@ -99,6 +99,25 @@ def run_sample(out: Path, progress=None) -> SampleResult:
     )
 
 
-def forget_sample() -> None:
-    """Remove the unpacked sample (the checkpoint and the robot's registration stay harmless)."""
-    shutil.rmtree(sample_folder().parent, ignore_errors=True)
+def forget_sample() -> list[str]:
+    """Undo ``run_sample``: forget the robot and its checkpoint and delete the unpacked files.
+    Returns what was removed, in words. Your own outputs folder is left alone."""
+    from creature_lab.robots.checkpoints import CheckpointError, remove_checkpoint
+    from creature_lab.robots.pack import _read_registry, unregister_pack
+
+    removed: list[str] = []
+    own = _read_registry().get(KEY)
+    # A Stick biped you added yourself (from examples/robot-pack) has the same key: leave it.
+    ours = own is not None and Path(own).resolve() == sample_folder().resolve()
+    if ours:
+        try:
+            remove_checkpoint(KEY, "leaning")
+            removed.append("the leaning checkpoint")
+        except (CheckpointError, KeyError):
+            pass
+        unregister_pack(KEY)
+        removed.append("the Stick biped from your robot list")
+    if sample_folder().parent.exists():
+        shutil.rmtree(sample_folder().parent, ignore_errors=True)
+        removed.append("the unpacked sample files")
+    return removed

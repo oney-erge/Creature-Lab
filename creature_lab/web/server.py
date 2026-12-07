@@ -256,6 +256,9 @@ def create_app(
                     "summary": info.summary,
                     "heightCm": info.height_cm,
                     "base": info.base,
+                    #: A policy file of the person's can be added to a robot pack, not to the
+                    #: hand-written adapters.
+                    "acceptsCheckpoints": info.pack,
                     "credit": info.credit,
                     "licenseNotice": info.license_notice,
                     "nonCommercial": info.non_commercial,
@@ -711,6 +714,22 @@ def create_app(
             media_type="application/json",
             headers={"Content-Disposition": f'attachment; filename="{name}"'},
         )
+
+    @app.delete("/api/tests/{name}")
+    def delete_saved_test(name: str) -> dict:
+        """Forget a saved test, and the runs it made (the folder named for it, inside the app's
+        own tests folder)."""
+        from creature_lab.robots.recipe import RecipeError
+
+        try:
+            test = regression.read(name)
+            regression.remove(name)
+        except RecipeError as error:
+            raise HTTPException(404, str(error)) from error
+        shutil.rmtree(
+            library.tests_root / test.robot / name.removesuffix(".test.json"), ignore_errors=True
+        )
+        return {"removed": name}
 
     @app.post("/api/tests/open")
     def open_test(body: OpenTestRequest) -> dict:

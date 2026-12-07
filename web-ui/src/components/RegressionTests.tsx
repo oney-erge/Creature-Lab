@@ -23,10 +23,12 @@ function SavedTest({
   card,
   robot,
   onWatch,
+  onRemoved,
 }: {
   card: TestCard;
   robot: RobotInfo;
   onWatch: (runId: string) => void;
+  onRemoved: () => void;
 }) {
   const [policy, setPolicy] = useState(card.referencePolicy ?? robot.policies[0]?.key ?? "");
   const [against, setAgainst] = useState("");
@@ -82,6 +84,13 @@ function SavedTest({
         </label>
         <button type="button" className="primary" disabled={busy || !policy} onClick={() => void run()}>
           {busy ? "Running…" : "Run"}
+        </button>
+        <button
+          type="button"
+          className="link"
+          onClick={() => void api.deleteTest(card.file).then(onRemoved, (e) => setError(errorText(e)))}
+        >
+          Remove this test
         </button>
       </div>
       {error && (
@@ -257,7 +266,7 @@ export function RegressionPanel({
           <h3 className="eyebrow sub">Saved tests</h3>
           <ul className="saved-tests">
             {tests.map((card) => (
-              <SavedTest key={card.file} card={card} robot={robot} onWatch={onWatch} />
+              <SavedTest key={card.file} card={card} robot={robot} onWatch={onWatch} onRemoved={() => void reload()} />
             ))}
           </ul>
         </>
@@ -279,6 +288,7 @@ export function RegressionPanel({
         </label>
       </div>
 
+      {robot.acceptsCheckpoints !== false && (
       <details className="plugins-list">
         <summary>Add a checkpoint of your own</summary>
         <p className="muted small">
@@ -305,6 +315,7 @@ export function RegressionPanel({
           </button>
         </div>
       </details>
+      )}
 
       {note && (
         <p className="muted small" role="status">

@@ -78,6 +78,8 @@ export interface RobotInfo {
   checkup: CheckupSummary | null;
   /** "free" (stands on the floor) or "fixed" (bolted down, like an arm). */
   base?: "free" | "fixed";
+  /** True for a robot pack: a policy file of the person's can be added to it. */
+  acceptsCheckpoints?: boolean;
 }
 
 /** A joint of a live robot: its range, default angle and torque limit. */

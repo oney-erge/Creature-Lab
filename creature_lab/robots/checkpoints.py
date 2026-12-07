@@ -66,6 +66,17 @@ def default_key(file: Path) -> str:
     return key[:48]
 
 
+def health(entry: dict) -> tuple[str, str]:
+    """``("ok", "")``, ``("moved", words)`` or ``("changed", words)`` for an added checkpoint: its
+    file may have been moved or deleted, or overwritten by a later export."""
+    path = Path(entry["file"])
+    if not path.is_file():
+        return "moved", f"the file is no longer at {path}"
+    if sha256_of(path) != entry.get("sha256"):
+        return "changed", f"{path.name} has changed since it was added (it was overwritten?)"
+    return "ok", ""
+
+
 def checkpoints(robot: str) -> dict[str, dict]:
     """The checkpoints added to ``robot``: policy key -> its file, title and hash."""
     return dict(_read().get(robot, {}))

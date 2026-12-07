@@ -160,3 +160,23 @@ def test_saving_and_running_need_the_guard_header(client):
 
     assert bare.post(f"/api/runs/{run['id']}/save-test", json={}).status_code == 403
     assert bare.post("/api/tests/open", json={"text": "{}"}).status_code == 403
+
+
+def test_a_saved_test_can_be_removed_with_its_runs_and_robots_say_if_they_take_checkpoints(client):
+    run = _ok_run(client)
+    name = client.post(f"/api/runs/{run['id']}/save-test", json={}).json()["test"]["file"]
+    client.post(f"/api/tests/{name}/run", json={"policy": "stand"})
+
+    removed = client.delete(f"/api/tests/{name}")
+
+    assert removed.status_code == 200 and removed.json() == {"removed": name}
+    assert client.get("/api/tests").json()["tests"] == []
+    assert client.get(f"/api/tests/{name}").status_code == 404
+    assert client.delete(f"/api/tests/{name}").status_code == 404
+    robots = {r["key"]: r for r in client.get("/api/robots").json()["robots"]}
+    assert robots["stick_biped"]["acceptsCheckpoints"] is True
+    assert all(
+        r["acceptsCheckpoints"] is False
+        for k, r in robots.items()
+        if k in ("microduck", "unitree_g1")
+    )
