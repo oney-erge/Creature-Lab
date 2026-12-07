@@ -56,9 +56,11 @@ jobs:
             spec="creature-lab[robots]==$version"
           fi
           echo "PACKAGE=$spec" >> "$GITHUB_ENV"
-      - name: The sample (nothing to download)
+      - name: The sample (nothing to download), timed with the install
         run: |
+          start=$SECONDS
           uvx --refresh --from "$PACKAGE" creature-lab robots sample --out sample
+          echo $((SECONDS - start)) > install_and_sample_seconds.txt
           test -f sample/rerun/result.json
       - name: The checked-in G1 test, on the published package
         run: |
@@ -73,6 +75,7 @@ jobs:
           out = {
               "os": os.environ["RUNNER_OS"],
               "sample_status": sample["status"],
+              "install_and_sample_s": int(open("install_and_sample_seconds.txt").read()),
               "g1_status": g1["status"],
               "g1": {
                   "candidate": {

@@ -43,7 +43,7 @@ def test_three_systems_that_agree_within_a_physics_wobble_pass(tmp_path):
     verdicts = module.load(tmp_path)
 
     assert module.disagreements(verdicts, 0.5, 0.3) == []
-    assert "| Linux | regression | fixed |" in module.table(verdicts)
+    assert "| Linux | ? s | regression | fixed |" in module.table(verdicts)
 
 
 def test_a_flipped_status_or_outcome_or_a_big_move_is_named_with_both_systems(tmp_path):
