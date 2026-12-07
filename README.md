@@ -4,7 +4,7 @@
 
 <h1 align="center">Creature Lab</h1>
 
-<p align="center"><strong>Stress-test a real robot, see exactly why it fell, and prove the fix.<br />On a laptop, in a browser.</strong></p>
+<p align="center"><strong>Turn a robot's fall into a regression test.<br />Run two walking policies through the same shoves, see where they differ, and keep each failure as a test your team can rerun.</strong></p>
 
 <p align="center">
   <a href="https://github.com/oney-erge/Creature-Lab/actions/workflows/ci.yml"><img src="https://github.com/oney-erge/Creature-Lab/actions/workflows/ci.yml/badge.svg" alt="CI status" /></a>
@@ -21,7 +21,38 @@
 <p align="center"><sub>The real app on saved runs: a 150 N shove, why it fell, and one click to try it gentler.
 <a href="https://oneyerge.com/media/creature-lab-tour.mp4">Watch the 1-minute tour</a>. Unitree G1 model and policy by Unitree Robotics, BSD 3-Clause. Simulation.</sub></p>
 
-<p align="center"><a href="https://oneyerge.com/Creature-Lab/"><strong>Try it online</strong></a>: the G1, the 29-joint G1 and the H1, every shove and terrain test in 3D, in your browser. Nothing to install.</p>
+<p align="center"><a href="https://oneyerge.com/Creature-Lab/"><strong>Try it online</strong></a>: it opens on one recorded crash test, the same 400 N shove under two G1 policies, side by side. Nothing to install.</p>
+
+## The workflow
+
+A new checkpoint is better on some shoves and worse on others, and a reward curve does not say which.
+Creature Lab runs the old and the new policy through the same MuJoCo cases, shows where they
+differ, and keeps the case that broke as a file:
+
+```bash
+# 1. Crash-test a policy; every fall is explained.
+creature-lab robots checkup unitree-g1-29dof
+# 2. Keep the fall you care about as a test (the exact shove, a rule for passing).
+creature-lab robots save-test RUN_FOLDER --out tests/robot/shove_400N.test.json
+# 3. Rerun it on your next checkpoint, here or in CI. Exit 0 pass, 1 regression, 3 inconclusive.
+creature-lab robots checkpoint add unitree-g1-29dof logs/model_1500.onnx --key candidate
+creature-lab robots test tests/robot/shove_400N.test.json --policy candidate --against standard
+```
+
+- **No policy yet?** `creature-lab robots sample` runs the whole thing on a robot that ships in the
+  package in about a second, with nothing to download.
+- **A policy that will not walk?** `creature-lab robots doctor my-robot` names the one setting that
+  is wrong (joint order, gravity, a scale...), and `robots validate --trace` compares it with a
+  recording from your training environment.
+- **A training run?** `creature-lab robots watch RUN --robot R --against BASELINE` tests every
+  checkpoint it exports and says which to keep.
+- **In CI:** [a pull-request workflow](examples/ci/robot-regression.yml) with a job summary and a
+  badge. Guides: [save a failure as a test](docs/REGRESSION_TESTS.md),
+  [follow a training run](docs/FOLLOW_A_RUN.md), [robot packs and the doctor](docs/ROBOT_PACKS.md).
+
+Comparisons say when they are not fair: a different commanded speed, model or weakened motor makes
+a comparison **inconclusive** with the reason, instead of a verdict. Across the G1's 400 to 700 N
+shoves, 12 of 24 stay up with the strong-shove policy and 3 of 24 with the small-shove one.
 
 Creature Lab runs published robots with their **real trained walking policies**. It shoves them at
 dozens of strengths and moments, walks them over stairs, ramps, rough ground and stepping stones,
@@ -82,8 +113,10 @@ shove a robot, write a five-line balance reflex and prove it with a check-up.
 - **Bring your own robot and policy**: a MuJoCo model, an ONNX policy and a small `robot.toml`
   (`robots validate`, `robots add`; [guide](docs/ROBOT_PACKS.md)) get the same shoves and explanations.
 - **Check for regressions** from the command line: `robots compare` says which tests got better or
-  worse between two check-ups (`--fail-on-regression` for CI), and `robots card` writes an SVG
-  robustness card for a README or model card.
+  worse between two check-ups, or that it cannot tell and why (`--fail-on-regression` for CI: exit
+  1 for a regression, 3 for inconclusive), and `robots card` writes an SVG robustness card for a
+  README or model card. Save a fall as a [regression test](docs/REGRESSION_TESTS.md) and rerun it on
+  any checkpoint.
 - **Build your own** quadruped, hexapod, worm or humanoid with sliders, and run it.
 - **Add your own tests and fixes**: a few lines of Python make a *disturbance* (a gust, Moon gravity,
   random kicks), a *technique* wrapped around the policy (a filter, sensor noise, a balance reflex)
@@ -137,6 +170,9 @@ still fall on a real floor.
 |---|---|
 | [Browser app](docs/WEB_APP.md) | Robots, replays, "what if" and check-ups in the app |
 | [Robot check-up](docs/ROBOT_CHECKUP.md) | The tests, how falls are explained, licenses |
+| [Save a failure as a test](docs/REGRESSION_TESTS.md) | Regression tests, checkpoints, CI |
+| [Follow a training run](docs/FOLLOW_A_RUN.md) | Test every checkpoint a run exports, and pick one |
+| [Robot packs](docs/ROBOT_PACKS.md) | Your own robot and policy; the policy doctor and reference traces |
 | [Sandbox](docs/SANDBOX.md) | Your own disturbances, techniques and fall rules |
 | [MCP](docs/MCP.md) | Creature Lab as tools for AI assistants |
 | [Colab notebook](examples/sandbox.ipynb) | Shove, write a reflex, prove it, with no install |

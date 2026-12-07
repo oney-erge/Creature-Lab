@@ -24,6 +24,12 @@
   - **A sample you can run now.** `creature-lab robots sample` shoves the Stick biped that ships in
     the package, saves the run as a test and reruns it on a leaning checkpoint (a regression), with
     nothing to download; about a second.
+  - **Follow a training run** (Phase 8.5). `creature-lab robots watch RUN --robot R --against BASELINE`
+    adds each exported checkpoint to the robot as it appears, runs it through a short suite on the
+    CPU (a nominal walk, side shoves across the stride, a weakened motor, a slippery floor, and your
+    saved tests) and writes `history.json`, `report.md` and `history.svg`: every case across
+    checkpoints, where one first got worse, and which checkpoint to keep. On the G1 a checkpoint
+    takes about five seconds. See docs/FOLLOW_A_RUN.md.
   - **The policy doctor** (Phase 8.4). `creature-lab robots doctor ROBOT` walks a pack, and if it
     does not walk, walks it again with one suspected mistake corrected at a time (gravity sign,
     joint order, action scale, joint-velocity scale, default pose, gains) and names the one change

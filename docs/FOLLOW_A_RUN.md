@@ -1,0 +1,66 @@
+# Follow a training run
+
+Reward is a poor way to choose which checkpoint to keep: the highest-reward one is often not the
+most robust. `robots watch` tests every checkpoint a training run exports, on the CPU beside the
+training, and says which one to keep and why.
+
+```bash
+uv run creature-lab robots watch logs/rsl_rl/g1/2026-12-06_10-00-00 \
+  --robot unitree-g1-29dof --against standard --tests tests/robot
+```
+
+It looks in the run folder for exported policies (`.onnx`, up to two folders down), adds each new
+one to the robot as a checkpoint (nothing is copied; a file already tested, by hash, is not run
+again) and runs it through the same cases as the baseline you name with `--against`:
+
+| Case | What it is |
+| --- | --- |
+| nominal walk | only when the baseline walks: it covers at least half the commanded distance |
+| shoves | three side shoves at a middle strength, across the stride, alternating sides |
+| a weakened motor | the baseline's hardest-working motor at 30% of its torque |
+| a slippery floor | grip at a middle value of the robot's levels |
+| your saved tests | every `*.test.json` for this robot in `--tests` ([save a failure as a test](REGRESSION_TESTS.md)) |
+
+Every case is deterministic and identical for every checkpoint. On the G1 a checkpoint takes about
+five seconds. `--once` tests what exists and stops (for CI); the default keeps looking every
+`--interval` seconds until you press Ctrl+C. It only reads the run folder.
+
+## What you get
+
+In `--out` (default `outputs/watch/<run name>`):
+
+- `history.json`: every checkpoint's result for every case, its file, hash and time.
+- `report.md`: a table of every case across the baseline and the checkpoints, the cell where a case
+  **first got worse**, and the recommendation.
+- `history.svg`: the same as a grid (each square carries `ok` or `x`, never only a colour).
+
+The recommendation is the **latest checkpoint that passes everything the baseline passes**. When
+another checkpoint passes more cases but fails one the baseline passes, both are shown with what
+differs. If none passes everything the baseline does, it says so and names the closest. The exit
+status is 0 with a recommendation and 1 without one.
+
+```text
+No checkpoint passes everything standard passes. The closest is shoved (5 of 6 cases).
+
+| Case                               | `standard` | shoved   |
+| nominal walk                       | pass       | pass     |
+| 400 N shove, point 1 of the stride | **fail**   | pass     |
+| 400 N shove, point 2 of the stride | pass       | **fail** |
+| 400 N shove, point 3 of the stride | **fail**   | pass     |
+```
+
+That is the first four of six rows for the G1's two bundled policies run as if they were two
+checkpoints (the other two cases, a weakened motor and a slippery floor, both pass): the stronger-shove one
+fixes two shove timings and breaks a third, which is the kind of trade-off a reward curve hides.
+
+## Limits
+
+- It reads `.onnx` files only (a `.pt` checkpoint needs exporting by your training framework), and a
+  checkpoint appears when the file does: mjlab exports when training ends; to get one at every save,
+  call your framework's ONNX export in its save step.
+- It does not read the training reward, so it cannot chart reward beside robustness.
+- The suite is small on purpose. For a full picture of one checkpoint use `robots checkup`.
+- A checkpoint that does not suit the robot's pack (a different observation) fails every case:
+  check it with [the doctor](ROBOT_PACKS.md) first.
+
+Simulation, not hardware.

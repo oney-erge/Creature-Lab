@@ -644,8 +644,10 @@ out of torque, and get a walking policy trained and checked up on their own GPU 
 
 ### Phase 8 — Walking policy regression and launch
 
-**Status:** final, 2026-12-06. The first implementation milestone is one G1 case that travels
-from browser replay to local rerun to a GitHub Actions result.
+**Status:** final plan 2026-12-06; implemented 2026-12-07 as pull requests #99 to #102 (see
+[Built, and not built](#built-and-not-built-2026-12-07)). The first implementation milestone, one G1
+case that travels from browser replay to local rerun to a CI result, works: the 400 N case saved
+from the existing check-up reruns on both G1 policies in 1.5 s and says *fixed*.
 
 **Product Hunt tagline** · Stress-test robot policies in simulation.
 
@@ -713,6 +715,19 @@ The measures come from four sources:
 - public use of the GitHub Action, found by code search.
 
 Ask; don't track.
+
+#### Built, and not built (2026-12-07)
+
+| Step | Built (pull request) | Not built, or not verified |
+| --- | --- | --- |
+| 8.0 | Phase 7 is in #95 to #97, awaiting the owner's merges and the 0.6.0 release | Everything below is stacked on those |
+| 8.1 | Recorded inputs (schema 2), inconclusive comparisons, three endings (walked, stalled, fell), case-seeded disturbances, one weakened motor for all policies, exact tests, CI exit codes, shoves from any direction, speed recovery (#99) | The same decision on Windows, macOS and Linux (only Windows run); a pass rule's margin; rates are decided by `--tolerance` and shown with their p-value, not gated by significance |
+| 8.2 | `save-test`, `test`, `checkpoint`, the app's panel (save, open, run on a checkpoint), CI example, badge, assistant tools (#100) | A "recorded view link" inside a test; the recorded 400 N case is not yet a checked-in example test |
+| 8.3 | The demo opens on the recorded pair with a sentence, stills and the numbers; `robots sample` (#100) | Pinning the shove and first difference on the shared timeline; "Foot slid" style labels; comprehension tests with newcomers; keyboard and reduced-motion checks; phone width; an in-app "Run the sample test" button; the Colab notebook on the recipe workflow |
+| 8.4 | `robots doctor`, `validate --trace`, `record-trace`, `init --run`, `diagnose_policy` (#101) | Reading an Isaac Lab run's settings; a control period other than 50 Hz; a quaternion order; no external mjlab or Isaac Lab policy tried yet |
+| 8.5 | `robots watch` with `history.json`, `report.md`, `history.svg` and a recommendation (#102) | The chart in the app; training reward beside robustness; a per-save export hook; a real training run (there is none on disk) |
+| 8.6 | README leads with the workflow; launch drafts in `Creature-Lab-launch-kit/` (outside the repo) | Every launch gate that needs other people or other machines (`gates.md` lists each) |
+| 8.7 | Not started, by design: it waits for launch and for hardware data | |
 
 #### Order of work
 
@@ -793,7 +808,8 @@ Speed-recovery checks and shove directions follow in the second pull request.
 - **How "worse" is decided.** In CI every case is deterministic and is decided on its own. A
   regression is a case the baseline passes and the candidate fails, reported with both measured
   values. Rates from robustness studies are reported as counts with an exact test, for example
-  12/24 against 3/24 (p = 0.01). Rates do not fail CI unless a recipe asks for it.
+  12/24 against 3/24 (p = 0.01). As built, a shove strength's verdict follows the change in its
+  cost against `--tolerance` (default 0) and the p-value is shown beside it; it does not gate it.
 - **Shove from any direction.** Today a shove comes from the left or the right only. Rerun's G1
   example pushes from eight directions. Replace the side with an angle, as a new `Scenario` field
   added to `_ADDED` so old hashes hold. The check-up's fixed suite gains front and back shoves.
@@ -921,8 +937,10 @@ and nothing says why.
   concrete [ONNX parity example](https://github.com/openhorizon-labs/asimov-v1-policies).
 
 **Acceptance.** Start from a correct G1 pack and inject one mistake at a time: swapped joint
-order, w-last quaternion, flipped gravity, a doubled action scale, a wrong control period. For
-each, the doctor names that mistake as the change that restores walking. The correct pack gets a
+order, flipped gravity, a wrong joint-velocity scale, a large action scale. For each, the doctor
+names that mistake as the change that restores walking. (As built: a quaternion order and a control
+period cannot be tried, and a doubled action scale does not stop the G1 policy walking, so there is
+nothing for the doctor to find; the tests use six times.) The correct pack gets a
 clean result. One external mjlab policy and one Isaac Lab policy go from their run folders to a
 nominal result. The only hand edits allowed are ones the doctor named.
 
