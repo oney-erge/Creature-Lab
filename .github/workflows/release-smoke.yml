@@ -65,10 +65,22 @@ jobs:
           fi
           echo "PACKAGE=$spec" >> "$GITHUB_ENV"
       - name: The sample (nothing to download), timed with the install
+        # PyPI's CDN edges disagree for minutes after an upload: on 0.8.0 the wait above saw the
+        # version and uv's next request, on Linux only, did not. So uv itself is retried while it
+        # cannot find the version; any other failure stops the job at once.
         run: |
-          start=$SECONDS
-          uvx --python 3.12 --refresh --from "$PACKAGE" creature-lab robots sample --out sample
-          echo $((SECONDS - start)) > install_and_sample_seconds.txt
+          for attempt in $(seq 1 10); do
+            start=$SECONDS
+            if uvx --python 3.12 --refresh --from "$PACKAGE" creature-lab robots sample \
+                --out sample 2> uv-error.log; then
+              echo $((SECONDS - start)) > install_and_sample_seconds.txt
+              break
+            fi
+            cat uv-error.log >&2
+            grep -q "No solution found" uv-error.log || exit 1
+            echo "uv does not see $PACKAGE yet (try $attempt of 10)"
+            sleep 30
+          done
           test -f sample/rerun/result.json
       - name: The checked-in G1 test, on the published package
         run: |
