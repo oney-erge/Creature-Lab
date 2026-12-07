@@ -38,6 +38,16 @@ function SavedTest({
   );
   const [against, setAgainst] = useState("");
   const [copied, setCopied] = useState(false);
+  // A checkpoint added after the card was drawn is the run to make next: move to it, unless the
+  // person already chose another policy.
+  const keys = robot.policies.map((p) => p.key).join(",");
+  const [seen, setSeen] = useState(keys);
+  if (keys !== seen) {
+    setSeen(keys);
+    const before = new Set(seen.split(","));
+    const added = robot.policies.find((p) => !before.has(p.key));
+    if (added && policy === card.referencePolicy) setPolicy(added.key);
+  }
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<TestResult | null>(preset);
   const [error, setError] = useState<string | null>(null);
@@ -257,7 +267,7 @@ export function RegressionPanel({
             <select value={rule} onChange={(e) => setRule(e.target.value as Rule)} aria-label="Rule for passing">
               <option value="stays_up">Stays on its feet</option>
               {walks && <option value="walks">Keeps walking</option>}
-              {run.events.pushAt !== null && <option value="recovers_speed">Speed back within…</option>}
+              {walks && run.events.pushAt !== null && <option value="recovers_speed">Speed back within…</option>}
             </select>
             {rule === "recovers_speed" && (
               <label className="small">

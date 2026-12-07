@@ -29,6 +29,23 @@ who does not know what they are doing, on an empty robot cache.
   clear when you move on (and can be dismissed). On a phone the robot's name no longer hides
   under the outcome badge.
 
+Then a second round, as personas: a junior roboticist bringing a URDF, a senior bringing a
+trained mjlab policy, an enthusiast who wants to see something.
+
+- **The doctor reads the policy's own record.** mjlab writes the joint order, action scales and
+  default pose into the ONNX file; `robots doctor` and `robots validate` now compare the pack
+  with it and name the exact difference ("every action scale is 4 times the policy's"). A scale
+  4x too big had been diagnosed as 2x, the single change that walked farthest.
+- **URDF slips are not fatal.** A joint with no `<limit>` (legal, and common in exports) was
+  refused with an internal "torque_limit must be greater than 0"; it is now assumed like the
+  other joints when holding the pose says nothing about the motors, and said so. A link with no
+  `<inertial>` is named (it has no mass here).
+- **Names.** `robots init --run` names an mjlab export by its run ("Chart policy (run
+  2026-12-06 23:54)"), not its file name; an imported robot's maker is "Imported from FILE";
+  "The holds its pose has no get-up behaviour" and "Check up your My quadruped" read properly; a
+  robot that only stands is not promised slippery floors nor offered walking rules; saving a new
+  pose says to run the check-up again; a checkpoint added to a robot is the next "Run on".
+
 ## 0.8.0 (2026-12-07)
 
 - **A real training run, followed.** mjlab's G1 recipe, the one the bundled `standard` policy came
