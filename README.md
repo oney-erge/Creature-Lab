@@ -68,6 +68,9 @@ shove a robot, write a five-line balance reflex and prove it with a check-up.
 - **Compare policies** on the same test. The 29-joint Unitree G1 has two policies trained for
   Creature Lab, one with small shoves and one with strong shoves; the Microduck has Pollen's walk-only
   and walk-and-get-up policies. A robot with more than two lets you pick which to compare.
+- **Play it live**: *Play live* runs the robot in real time in the app. Drag any part to push it,
+  pose it with a slider per joint and watch each motor's torque, and change its load, gravity
+  and floor while it runs.
 - **Bring your robot from its URDF or MuJoCo model**, with no trained policy:
   `robots import robot.urdf` holds it in its pose and says every value it had to assume. A robot on
   legs then gets shoves, a weak motor and loads. An arm gets a holding check (loads at its tip) and

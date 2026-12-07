@@ -599,12 +599,19 @@ pack.
 - **Where it works:** the app's *Add your own robot* takes a model file as well as a pack folder,
   and the MCP server gets `import_robot` and `robot_torques`.
 
-#### 7.2 Live play (next)
+#### 7.2 Live play ✅ (this change)
 
-The simulation running live in the app: drag the robot to push it, a slider per joint, gravity,
-grip and load sliders, and torque bars that turn red at a motor's limit. Arms come to the app
-here. The local app runs MuJoCo in Python and streams poses; the online demo follows with
-MuJoCo's WebAssembly build.
+*Play live* runs the robot in MuJoCo, in Python, in real time on one thread, and the app polls its
+frame in the replays' pose and marker format. The controls:
+- drag any part to push it (the part under the cursor is picked in 3D), or push it from a side;
+- a slider per joint, followed at a servo's speed, with a torque bar per motor that turns amber at
+  70% and red at its limit; a walking policy steps aside while you pose and comes back on request;
+- load, gravity and grip while it runs;
+- *Save this pose as its default*, for an imported robot.
+
+Arms come to the app here: an arm's page is live play, with motor sizing following the load. One
+robot is live at a time; an unwatched one stops. The online demo stays a recording: in-browser
+physics (MuJoCo's WebAssembly build) remains 6.7.
 
 #### 7.3 Documents to robot, through the assistant (after 7.2)
 

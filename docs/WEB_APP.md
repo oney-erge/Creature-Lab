@@ -37,8 +37,23 @@ build editor.
   [robot pack](ROBOT_PACKS.md) (a MuJoCo model, a trained policy and a `robot.toml`). It checks it,
   says each problem in plain words, and adds it. The robot gets a **Your robot** badge and the same
   check-up, 3D view and what-ifs; *Remove from the list* forgets it and leaves its files alone.
-  An arm is added too, but the app lists arms only once it can play them live (Phase 7.2); until
-  then the dialog says how to check it from a terminal.
+  An arm is added too; its page is live play (below), with its motor sizing beside it.
+- **Play live.** *Play live* in the header runs the robot in MuJoCo in real time, on this computer,
+  and lets you change things as it runs:
+  - **Push it:** drag any part of it in the 3D view, or use the buttons (to its left, right,
+    forward, back) at a strength you choose.
+  - **Pose it:** one slider per joint, each with a bar for how hard its motor works (amber past
+    70% of its torque, red at its limit). Joints follow a slider at a real servo's speed. A trained
+    walking policy steps aside while you pose the robot, and *Back to its policy* returns control
+    to it.
+  - **Change the world:** a load on its trunk (or an arm's tip), gravity (the Moon, Mars, Earth or
+    anything to twice Earth's) and floor grip.
+  - **Save this pose as its default** writes the joint angles into an imported robot's
+    `robot.toml`.
+
+  For an arm, motor sizing follows the load slider: the torque each joint needs here and in its
+  worst pose, and the heaviest load each joint holds. One robot is live at a time, and a live
+  robot nobody watches stops after half a minute.
 - **Ask "what if…".** Under a run, one click changes one thing (the shove from the other side, a
   harder or gentler shove, a very slippery floor, half speed or faster walking, a 6 kg load on the
   G1, a weak battery on the Microduck) and runs the robot again, about a second or two on a laptop.

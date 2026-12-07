@@ -77,14 +77,16 @@ Measured on MuJoCo Menagerie's Franka Panda, it holds up to 10.6 kg at its hand 
 With its rated 3 kg, the worst pose asks 95% of joint 2's torque. The arm's rating covers the
 whole workspace.
 
-Arms come to the browser app with live play (Phase 7.2 of the
-[plan](project/GRAND_PLAN.md)); until then they run from the command line and through the
-[assistant](MCP.md).
+In the browser app, an arm's page is live play: pose it, drag it, hang a load on its hand and see
+its motor sizing follow ([Play live](WEB_APP.md)). The holding check runs from the command line and
+through the [assistant](MCP.md).
 
 ## In the app and through an assistant
 
 - **The app:** *Add your own robot* takes a URDF or MuJoCo model (or its folder) as well as a
-  robot pack, shows what was assumed, and adds it ([browser app](WEB_APP.md)).
+  robot pack, shows what was assumed, and adds it. *Play live* then runs it in real time: push
+  it, pose it joint by joint, change its load, gravity and floor, and save a pose as its default
+  ([browser app](WEB_APP.md)).
 - **An assistant:** `import_robot` and `robot_torques` do the same over MCP ([MCP](MCP.md)). Its
   instructions tell it to say every assumed value and ask for the real ones.
 

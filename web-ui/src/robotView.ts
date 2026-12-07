@@ -551,6 +551,69 @@ export class RobotView {
   };
 
   /** The drawing surface, for recording clips. */
+  // ---- live play: grabbing a part to push it ----------------------------------------------
+  private raycaster = new THREE.Raycaster();
+  private pointer = new THREE.Vector2();
+  private dragLine: THREE.Line | null = null;
+
+  private aim(clientX: number, clientY: number): void {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    this.pointer.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+  }
+
+  /** The body under a point of the canvas (client coordinates), and where on it in its own frame. */
+  pickBody(clientX: number, clientY: number): { body: number; local: THREE.Vector3; point: THREE.Vector3 } | null {
+    const loaded = this.loaded;
+    if (!loaded) return null;
+    this.aim(clientX, clientY);
+    const hit = this.raycaster.intersectObject(loaded.root, true)[0];
+    if (!hit) return null;
+    let object: THREE.Object3D | null = hit.object;
+    while (object && !loaded.bodies.includes(object as THREE.Group)) object = object.parent;
+    if (!object) return null;
+    const group = object as THREE.Group;
+    return { body: loaded.bodies.indexOf(group), local: group.worldToLocal(hit.point.clone()), point: hit.point.clone() };
+  }
+
+  /** Where a point given in a body's own frame is now, in the world. */
+  bodyPoint(body: number, local: THREE.Vector3): THREE.Vector3 | null {
+    const group = this.loaded?.bodies[body];
+    return group ? group.localToWorld(local.clone()) : null;
+  }
+
+  /** Where a point of the canvas meets the level plane at height `z`. */
+  pointOnLevel(clientX: number, clientY: number, z: number): THREE.Vector3 | null {
+    this.aim(clientX, clientY);
+    const out = new THREE.Vector3();
+    return this.raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), -z), out);
+  }
+
+  /** Turn the camera's mouse controls off while a part is being pulled. */
+  setOrbit(enabled: boolean): void {
+    this.controls.enabled = enabled;
+  }
+
+  /** A line from where a part is held to where it is pulled; null hides it. */
+  setDragLine(from: THREE.Vector3 | null, to: THREE.Vector3 | null): void {
+    if (!from || !to) {
+      if (this.dragLine) this.dragLine.visible = false;
+      this.dirty = true;
+      return;
+    }
+    if (!this.dragLine) {
+      this.dragLine = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([from, to]),
+        new THREE.LineBasicMaterial({ color: ORANGE, depthTest: false }),
+      );
+      this.dragLine.renderOrder = 10;
+      this.scene.add(this.dragLine);
+    }
+    this.dragLine.geometry.setFromPoints([from, to]);
+    this.dragLine.visible = true;
+    this.dirty = true;
+  }
+
   get canvas(): HTMLCanvasElement {
     return this.renderer.domElement;
   }

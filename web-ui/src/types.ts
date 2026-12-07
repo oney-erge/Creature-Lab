@@ -76,6 +76,91 @@ export interface RobotInfo {
   preview?: string | null;
   policies: PolicyInfo[];
   checkup: CheckupSummary | null;
+  /** "free" (stands on the floor) or "fixed" (bolted down, like an arm). */
+  base?: "free" | "fixed";
+}
+
+/** A joint of a live robot: its range, default angle and torque limit. */
+export interface LiveJoint {
+  name: string;
+  min: number;
+  max: number;
+  default: number;
+  torqueLimit: number;
+  slide: boolean;
+}
+
+/** A robot simulated live (`POST /api/live/start`). */
+export interface LiveDescription {
+  id: string;
+  robot: string;
+  policy: string;
+  policyTitle: string;
+  /** True for a trained walking policy; false for one that holds the pose. */
+  walks: boolean;
+  base: "free" | "fixed";
+  massKg: number;
+  /** Where a load goes: the trunk, or an arm's tip. */
+  loadBody: string;
+  maxPushN: number;
+  joints: LiveJoint[];
+  controlHz: number;
+  /** True when the pose can be saved as the default (a robot imported from its model file). */
+  canSavePose: boolean;
+}
+
+/** The live robot now (`GET /api/live/{id}/frame`). */
+export interface LiveFrame {
+  t: number;
+  /** bodies x 7 (position, then quaternion w x y z), as the replays' pose stream. */
+  poses: (number | null)[];
+  /** The balance markers, as one frame of the replays' overlay stream (null for NaN). */
+  overlay: (number | null)[];
+  /** Each motor's torque as a share of its limit, signed. */
+  loads: number[];
+  upright: number;
+  fallen: boolean;
+  paused: boolean;
+  /** True while the joints follow the sliders rather than a policy. */
+  manual: boolean;
+  push: number[] | null;
+  pushBody: number | null;
+  running: boolean;
+}
+
+export interface LiveCommand {
+  targets?: Record<string, number>;
+  release?: boolean;
+  push?: number[];
+  pushBody?: number;
+  pushSeconds?: number;
+  loadKg?: number;
+  gravity?: number;
+  grip?: number;
+  paused?: boolean;
+  reset?: boolean;
+}
+
+/** Motor sizing (`GET /api/robots/{key}/torques`). */
+export interface TorqueRow {
+  joint: string;
+  limit: number;
+  holding: number;
+  loaded: number | null;
+  worst: number | null;
+  max_load_kg: number | null;
+}
+
+export interface TorqueReport {
+  robot: string;
+  base: "free" | "fixed";
+  load_kg: number;
+  load_body: string;
+  samples: number;
+  summary: string;
+  max_load_kg: number | null;
+  joints: TorqueRow[];
+  notes: string[];
 }
 
 /** What checking a robot folder found (`POST /api/robots/validate` and `/add`). */
