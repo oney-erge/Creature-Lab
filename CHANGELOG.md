@@ -50,7 +50,8 @@
   CPU (a nominal walk, side shoves across the stride, a weakened motor, a slippery floor, and your
   saved tests) and writes `history.json`, `report.md` and `history.svg`: every case across
   checkpoints, where one first got worse, and which checkpoint to keep. On the G1 a checkpoint
-  takes about five seconds. See docs/FOLLOW_A_RUN.md.
+  takes about five seconds. Each case that got worse is saved as a regression test in
+  `regressions/`. See docs/FOLLOW_A_RUN.md.
 - **The policy doctor** (Phase 8.4). `creature-lab robots doctor ROBOT` walks a pack, and if it
   does not walk, walks it again with one suspected mistake corrected at a time (gravity sign,
   joint order, action scale, joint-velocity scale, default pose, gains) and names the one change

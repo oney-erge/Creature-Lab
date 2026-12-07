@@ -202,3 +202,18 @@ def test_a_run_that_exports_over_one_file_gets_a_column_per_save(lab):
         history = watch(run, "stick_biped", tmp / "out", against="stand", once=True)
 
     assert [row["label"] for row in history["checkpoints"]] == ["2026-12-06_chart", "step_00100"]
+
+
+def test_a_case_that_got_worse_is_saved_as_a_test_that_reruns(lab):
+    from creature_lab.robots.recipe import read_test, run_test
+
+    tmp, run = lab
+    history = watch(run, "stick_biped", tmp / "out", against="stand", once=True)
+
+    saved = sorted((tmp / "out" / "regressions").glob("*.test.json"))
+    assert [p.name for p in saved] == ["a-motor-at-30.test.json"]
+    test = read_test(saved[0])
+    assert "first worse at step_300" in test.name and test.reference.policy == "stand"
+    lean = history["checkpoints"][2]["key"]
+    assert run_test(test, lean).status == "regression"
+    assert "regressions/a-motor-at-30.test.json" in (tmp / "out" / "report.md").read_text("utf-8")
