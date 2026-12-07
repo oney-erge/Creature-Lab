@@ -474,7 +474,7 @@ def _recorded(test: RegressionTest) -> Attempt | None:
     ref = test.reference
     if ref is None:
         return None
-    return Attempt(ref.policy, ref.passed, ref.measured, _what_it_did(ref.measured) + " (saved)")
+    return Attempt(ref.policy, ref.passed, ref.measured, _what_it_did(ref.measured))
 
 
 def _what_it_did(measured: Measured) -> str:

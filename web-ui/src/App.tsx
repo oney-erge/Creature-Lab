@@ -14,6 +14,7 @@ import { featuredRun, pairName, quickestStart, roughDuration, runForShove } from
 import { Playback } from "./playback";
 import { prefersReducedMotion } from "./prefs";
 import { hashFor, parseHash } from "./url";
+import { errorText } from "./errors";
 
 /** The place in the address bar. An exported copy has no designer, so it always opens robots. */
 function placeFromHash(hash: string) {
@@ -22,9 +23,6 @@ function placeFromHash(hash: string) {
 }
 import type { Featured, Job, TestResult, PluginsResponse, RobotInfo, RunCard, RunDetail, SandboxCheckup } from "./types";
 
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
 
 /** Polls a job until it finishes, reporting each state; resolves with the final one. */
 async function follow(job: Job, onUpdate: (job: Job) => void): Promise<Job> {
@@ -41,7 +39,11 @@ async function follow(job: Job, onUpdate: (job: Job) => void): Promise<Job> {
 function Hero({
   robot,
   job,
+  jobRobot,
   missing,
+  firstVisit,
+  sampling,
+  onSample,
   onDownload,
   onCheckup,
   onRemove,
@@ -50,7 +52,13 @@ function Hero({
 }: {
   robot: RobotInfo;
   job: Job | null;
+  /** The title of the robot the job is for (it may be another robot). */
+  jobRobot: string | null;
   missing: string[];
+  /** No robot has results yet: lead with what Creature Lab is and the sample. */
+  firstVisit: boolean;
+  sampling: boolean;
+  onSample?: () => void;
   onDownload: () => void;
   onCheckup: () => void;
   onRemove: () => void;
@@ -58,9 +66,29 @@ function Hero({
   onConfirmStopped: () => void;
 }) {
   const busy = job?.state === "running" || job?.state === "cancelling" || job?.outcome_unknown;
+  // A job for another robot is not this robot's progress: say which robot is busy instead.
+  const ours = !!job && job.robot === robot.key;
   return (
     <div className="hero" data-testid="hero">
       <div className="hero-text">
+        {firstVisit && onSample && (
+          <div className="hero-first" data-testid="first-visit">
+            <p className="hero-tagline">Turn a robot&apos;s fall into a regression test.</p>
+            <p className="muted small">
+              New here? The sample shoves a small robot, saves that as a test and reruns it on a second
+              checkpoint. About fifteen seconds, nothing to download.
+            </p>
+            <button type="button" className="primary" disabled={sampling} onClick={onSample}>
+              {sampling ? "Running the sample…" : "▶ Try the sample test"}
+            </button>
+            {sampling && (
+              <p className="muted small" role="status" aria-live="polite">
+                Unpacking the sample robot, saving a 12 N shove as a test, rerunning it on a leaning checkpoint and
+                giving the robot a check-up. The first time takes about fifteen seconds.
+              </p>
+            )}
+          </div>
+        )}
         <p className="eyebrow">{robot.maker}</p>
         <h1>
           {robot.custom
@@ -72,7 +100,12 @@ function Hero({
               : `Meet the ${robot.title}`}
         </h1>
         <p className="lede">{robot.summary}</p>
-        {busy && job ? (
+        {busy && job && !ours ? (
+          <p className="muted" role="status">
+            A {job.kind === "download" ? "download" : "check-up"} of {jobRobot ?? "another robot"} is running. This
+            one can start when it ends (its progress is at the top of the page).
+          </p>
+        ) : busy && job ? (
           <div className="hero-progress" role="status" aria-live="polite">
             <progress max={1} value={job.progress} aria-label="Progress" />
             <p>
@@ -113,7 +146,12 @@ function Hero({
               explains every fall. The model is about 25 MB and comes from its authors; you will see
               the license first.
             </p>
-            <button type="button" className="primary big" disabled={busy} onClick={onDownload}>
+            <button
+              type="button"
+              className={firstVisit && onSample ? "ghost big" : "primary big"}
+              disabled={busy}
+              onClick={onDownload}
+            >
               Download and check up
             </button>
             {robot.firstRunSeconds > 0 && (
@@ -212,6 +250,8 @@ export default function App() {
   const [adding, setAdding] = useState(false);
   /** The sample workflow is running, or has just finished with this result for its saved test. */
   const [sampling, setSampling] = useState(false);
+  /** The note that says what the sample just did, until dismissed. */
+  const [sampleNote, setSampleNote] = useState(false);
   const [sampleResult, setSampleResult] = useState<{ file: string; result: TestResult } | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
   /** A shove a case link named, waiting for the robot's runs to arrive. */
@@ -297,6 +337,9 @@ export default function App() {
         setFeatured(featuredCase);
         const opening = asked.robot ? null : featuredCase;
         const wanted = list.find((r) => r.key === (asked.robot ?? opening?.robot));
+        if (asked.robot && !wanted) {
+          setBanner(`There is no robot called "${asked.robot}" here; the link may be from another computer.`);
+        }
         const first =
           wanted ?? list.find((r) => r.hasResults) ?? list.find((r) => r.installed) ?? quickestStart(list);
         if (first) {
@@ -355,7 +398,10 @@ export default function App() {
     const match = runForShove(runs, wantedShove);
     setWantedShove(null);
     if (match) setRunId(match.id);
-    else setBanner(`This recording has no ${wantedShove.newtons} N shove for ${wantedShove.policy}.`);
+    else
+      setBanner(
+        `${STATIC ? "This recording" : "This robot's check-up"} has no ${wantedShove.newtons} N shove for ${wantedShove.policy}.`,
+      );
   }, [wantedShove, runs]);
 
   // The selected run's story.
@@ -484,6 +530,7 @@ export default function App() {
       const list = await refresh();
       await openRobot(done.robot, list, null);
       setSampleResult({ file: done.file, result: done });
+      setSampleNote(true);
       const leaning = done.runs["leaning"];
       if (leaning) watch(leaning);
     } catch (e) {
@@ -621,11 +668,13 @@ export default function App() {
 
   const openEditor = (preset: string) => {
     userNav.current = true;
+    setBanner(null); // an old message belongs to where it was said
     setBuildPreset(preset);
     setView("build");
   };
   const showRobots = () => {
     userNav.current = true;
+    setBanner(null);
     setView("robots");
   };
 
@@ -699,6 +748,25 @@ export default function App() {
             <strong>{robot?.title ?? "…"}</strong>
           </nav>
         )}
+        {job && !(robot && !hasStage && job.robot === robot.key) && (
+          <div className={`jobbar ${job.state}`} role="status" aria-live="polite">
+            <span>
+              {job.kind === "download" ? "Downloading" : "Check-up"} of{" "}
+              {robots.find((r) => r.key === job.robot)?.title ?? job.robot} · {job.message || "working…"}
+            </span>
+            <progress max={1} value={job.progress} aria-label="Progress" />
+            {job.kind === "checkup" && busy && !job.outcome_unknown && (
+              <button type="button" className="ghost" disabled={job.cancel_requested && !job.cancel_signal_failed} onClick={() => void cancelJob()}>
+                {job.cancel_signal_failed ? "Try stopping again" : job.cancel_requested ? "Stopping…" : "Stop check-up"}
+              </button>
+            )}
+            {job.outcome_unknown && (
+              <button type="button" className="ghost" onClick={() => void confirmStopped()}>
+                I confirmed the previous process{job.process_pid ? ` (PID ${job.process_pid})` : ""} stopped
+              </button>
+            )}
+          </div>
+        )}
         <div className="spacer" />
         {view === "robots" && !STATIC && robot?.hasResults && (
           <a className="ghost button" href={api.reportUrl(robot.key)} target="_blank" rel="noopener">
@@ -710,11 +778,12 @@ export default function App() {
             {playing ? "Back to the check-up" : "Play live"}
           </button>
         )}
-        {view === "robots" && !STATIC && !isArm && (
+        {view === "robots" && !STATIC && !isArm && robot?.installed && (
           <button
             type="button"
             className="primary"
-            disabled={!robot || !robot.installed || busy || missing.length > 0}
+            disabled={busy || missing.length > 0}
+            title={busy ? "A check-up or download is running; this one can start when it ends." : undefined}
             onClick={() => robot && checkup(robot)}
           >
             <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
@@ -749,24 +818,6 @@ export default function App() {
         </div>
       )}
 
-      {job && !(robot && !hasStage && job.robot === robot.key) && (
-        <div className={`jobbar ${job.state}`} role="status" aria-live="polite">
-          <span>
-            {job.kind === "download" ? "Downloading" : "Check-up"} · {job.message || "working…"}
-          </span>
-          <progress max={1} value={job.progress} aria-label="Progress" />
-          {job.kind === "checkup" && busy && !job.outcome_unknown && (
-            <button type="button" className="ghost" disabled={job.cancel_requested && !job.cancel_signal_failed} onClick={() => void cancelJob()}>
-              {job.cancel_signal_failed ? "Try stopping again" : job.cancel_requested ? "Stopping…" : "Stop check-up"}
-            </button>
-          )}
-          {job.outcome_unknown && (
-            <button type="button" className="ghost" onClick={() => void confirmStopped()}>
-              I confirmed the previous process{job.process_pid ? ` (PID ${job.process_pid})` : ""} stopped
-            </button>
-          )}
-        </div>
-      )}
       {banner && (
         <div className="banner" role="alert">
           <span>{banner}</span>
@@ -811,6 +862,7 @@ export default function App() {
           selected={robotKey ?? ""}
           onSelect={(key) => {
             userNav.current = true;
+            setBanner(null);
             setCompare(false);
             void openRobot(key, robots);
             showPlayer();
@@ -847,6 +899,26 @@ export default function App() {
                   }
                 />
               )}
+            {loaded && sampleNote && sampleResult && runId && Object.values(sampleResult.result.runs).includes(runId) && (
+              <div className="sample-note" role="note" data-testid="sample-note">
+                <p>
+                  <strong>The sample is done.</strong> It shoved the stand-still policy with 12 N and saved that as a
+                  regression test (it stays up), then reran the test on a leaning checkpoint:{" "}
+                  <strong>{sampleResult.result.status === "regression" ? "a regression" : sampleResult.result.status.replace("_", " ")}</strong>.{" "}
+                  {sampleResult.result.candidate?.why} This replay is that run; the test is under <em>Regression tests</em>.
+                </p>
+                <div className="sample-note-actions">
+                  {!pairShown && (
+                    <button type="button" className="primary" onClick={() => setCompare(true)}>
+                      See both side by side
+                    </button>
+                  )}
+                  <button type="button" className="ghost" onClick={() => setSampleNote(false)}>
+                    Dismiss
+                  </button>
+                </div>
+              </div>
+            )}
             {loaded && robot && source && hasStage && !pairShown && (
               <StageGuard>
                 <Stage source={source} run={detail} playback={playback} />
@@ -872,7 +944,11 @@ export default function App() {
               <Hero
                 robot={robot}
                 job={job}
+                jobRobot={job ? (robots.find((r) => r.key === job.robot)?.title ?? job.robot) : null}
                 missing={missing}
+                firstVisit={!robots.some((r) => r.hasResults)}
+                sampling={sampling}
+                onSample={STATIC ? undefined : () => void trySample()}
                 onDownload={() => setLicenseFor(robot)}
                 onCheckup={() => checkup(robot)}
                 onRemove={() => removeRobot(robot)}

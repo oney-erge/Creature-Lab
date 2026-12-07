@@ -30,6 +30,11 @@ WALKS = TrialRun(fell=False, stalled=False, distance_m=2.1, walks=True)
 def pack(tmp_path, monkeypatch):
     monkeypatch.setenv("CREATURE_LAB_ROBOTS_DIR", str(tmp_path / "cache"))
     folder = copy_example(tmp_path / "pack")
+    # The doctor checks walking policies: the example's stand-still one is declared a walker here.
+    toml = folder / "robot.toml"
+    toml.write_text(
+        toml.read_text(encoding="utf-8").replace("walks = false", "walks = true"), encoding="utf-8"
+    )
     register_pack(folder)
     return load_pack(folder)
 

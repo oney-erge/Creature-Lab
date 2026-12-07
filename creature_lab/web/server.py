@@ -276,7 +276,13 @@ def create_app(
                     "introClip": f"/clips/{key}.webp" if clip.is_file() else None,
                     "preview": f"/previews/{key}.jpg" if preview.is_file() else None,
                     "policies": [
-                        {"key": p.key, "title": p.title, "summary": p.summary, "getsUp": p.gets_up}
+                        {
+                            "key": p.key,
+                            "title": p.title,
+                            "summary": p.summary,
+                            "getsUp": p.gets_up,
+                            "walks": p.walks,
+                        }
                         for p in info.policies
                     ],
                     "checkup": summary,

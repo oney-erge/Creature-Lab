@@ -360,7 +360,11 @@ export function Inspector({
                   <span className="cond-text">
                     <span>{c.label}</span>
                     <span className="muted small">
-                      {Math.round(c.relativeDistance * 100)}% of normal distance
+                      {robot.policies.find((p) => p.key === policy.policy)?.walks === false
+                        ? c.passed
+                          ? "Stayed on its feet"
+                          : "Fell over"
+                        : `${Math.round(c.relativeDistance * 100)}% of normal distance`}
                     </span>
                   </span>
                 </button>

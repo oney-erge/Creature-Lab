@@ -10,6 +10,8 @@ export interface PolicyInfo {
   title: string;
   summary: string;
   getsUp: boolean;
+  /** False for a policy that only stands: its tests are judged by staying up, not distance. */
+  walks?: boolean;
 }
 
 export interface ShoveRow {

@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { api } from "../api";
+import { errorText } from "../errors";
 import type { RobotInfo, RunDetail, TestCard, TestResult, TestStatus } from "../types";
 
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
 
 const STATUS_WORDS: Record<TestStatus, { label: string; tone: string }> = {
   pass: { label: "Passed", tone: "pass" },
@@ -32,8 +30,14 @@ function SavedTest({
   onRemoved: () => void;
   preset: TestResult | null;
 }) {
-  const [policy, setPolicy] = useState(card.referencePolicy ?? robot.policies[0]?.key ?? "");
+  // A policy by its title, as everywhere else in the app (a checkpoint's key when it has none).
+  const titleOf = (key: string) => robot.policies.find((p) => p.key === key)?.title ?? key;
+  // The next run worth making is on another policy than the one the test was saved from.
+  const [policy, setPolicy] = useState(
+    robot.policies.find((p) => p.key !== card.referencePolicy)?.key ?? card.referencePolicy ?? "",
+  );
   const [against, setAgainst] = useState("");
+  const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<TestResult | null>(preset);
   const [error, setError] = useState<string | null>(null);
@@ -58,7 +62,7 @@ function SavedTest({
       <p className="muted small">
         The robot {card.rule}.
         {card.referencePolicy &&
-          ` Made from ${card.referencePolicy}, which ${card.referencePassed ? "passes" : "fails"} it.`}
+          ` Saved from the ${titleOf(card.referencePolicy)}, which ${card.referencePassed ? "passes" : "fails"} it.`}
         {card.view?.startsWith("https://") && (
           <>
             {" "}
@@ -105,7 +109,10 @@ function SavedTest({
       </div>
       {error && (
         <p className="small tone-bad" role="alert">
-          {error}
+          {error}{" "}
+          <button type="button" className="link" onClick={() => setError(null)}>
+            Dismiss
+          </button>
         </p>
       )}
       {result && words && (
@@ -114,13 +121,14 @@ function SavedTest({
             <span className={`status ${words.tone}`}>{words.label}</span>{" "}
             {result.candidate && (
               <>
-                {result.candidate.policy}: {result.candidate.why}
+                {titleOf(result.candidate.policy)}: {result.candidate.why}
               </>
             )}
           </p>
           {result.reference && (
             <p className="muted small">
-              {result.reference.policy} ({result.reference_rerun ? "rerun" : "saved"}): {result.reference.why}
+              {titleOf(result.reference.policy)} ({result.reference_rerun ? "rerun now" : "when the test was saved"}):{" "}
+              {result.reference.why}
             </p>
           )}
           {result.reasons.map((reason) => (
@@ -131,15 +139,20 @@ function SavedTest({
           <p className="small">
             {Object.entries(result.runs).map(([key, id]) => (
               <button key={key} type="button" className="link" onClick={() => onWatch(id)}>
-                Watch {key}
+                Watch {titleOf(key)}
               </button>
             ))}{" "}
             <button
               type="button"
               className="link"
-              onClick={() => void navigator.clipboard?.writeText(result.markdown)}
+              onClick={() =>
+                void navigator.clipboard?.writeText(result.markdown).then(() => {
+                  setCopied(true);
+                  window.setTimeout(() => setCopied(false), 2000);
+                })
+              }
             >
-              Copy for a pull request
+              {copied ? "Copied" : "Copy for a pull request"}
             </button>
           </p>
         </div>
@@ -343,7 +356,10 @@ export function RegressionPanel({
       )}
       {error && (
         <p className="small tone-bad" role="alert">
-          {error}
+          {error}{" "}
+          <button type="button" className="link" onClick={() => setError(null)}>
+            Dismiss
+          </button>
         </p>
       )}
     </section>

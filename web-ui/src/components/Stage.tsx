@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
+import { errorText } from "../errors";
 import { decodeOverlay, decodePoses } from "../decode";
 import { outcomeLabel, outcomeTone } from "../format";
 import type { Playback } from "../playback";
@@ -117,7 +118,7 @@ export function Stage({ source, run, playback, follower = false, label }: Props)
         setStatus("ready");
       } catch (e) {
         if (cancelled) return;
-        setError(e instanceof Error ? e.message : String(e));
+        setError(errorText(e));
         setStatus("error");
       }
     })();
@@ -158,7 +159,7 @@ export function Stage({ source, run, playback, follower = false, label }: Props)
         }
       } catch (e) {
         if (!cancelled) {
-          setError(e instanceof Error ? e.message : String(e));
+          setError(errorText(e));
           setStatus("error");
         }
       }
@@ -185,7 +186,7 @@ export function Stage({ source, run, playback, follower = false, label }: Props)
       );
       saveBlob(blob, clipFileName([source.title, run.policyTitle, run.title]));
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(errorText(e));
     } finally {
       setRecording(false);
     }

@@ -447,17 +447,13 @@ code {
 
 /* ---- jobs and banners ---- */
 .jobbar {
-  position: fixed;
-  left: 50%;
-  bottom: 18px;
-  z-index: 30;
-  transform: translateX(-50%);
+  /* In the header, between the robot's name and the buttons: it never covers the page. */
   display: flex;
   align-items: center;
-  gap: 14px;
-  width: max-content;
-  max-width: calc(100vw - 24px);
-  padding: 10px 16px;
+  gap: 12px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 6px 12px;
   background: #14203a;
   border: 1px solid var(--line-2);
   border-radius: 12px;
@@ -465,6 +461,8 @@ code {
   font-size: 13px;
 }
 .jobbar span {
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 .jobbar progress {
@@ -1846,4 +1844,66 @@ table.sizing th {
 }
 .have .seg {
   flex-wrap: wrap;
+}
+
+/* First visit: what Creature Lab is for, and the sample one click away */
+.hero-first {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 20px;
+  padding: 14px 16px;
+  border: 1px solid rgba(255, 122, 48, 0.45);
+  border-radius: 12px;
+  background: rgba(255, 122, 48, 0.08);
+}
+.hero-first p {
+  margin: 0;
+}
+.hero-tagline {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+/* After the sample: what it did, above its replay */
+.sample-note {
+  margin-bottom: 12px;
+  padding: 12px 16px;
+  border: 1px solid rgba(255, 122, 48, 0.45);
+  border-radius: 12px;
+  background: rgba(255, 122, 48, 0.08);
+}
+.sample-note p {
+  margin: 0 0 8px;
+}
+.sample-note-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* Phones: the robot's name and the outcome share the top of the 3D view without overlapping,
+   and the credit line keeps clear of the camera buttons. */
+@media (max-width: 640px) {
+  .hud.tl {
+    max-width: calc(46% - 14px);
+    overflow: hidden;
+  }
+  .hud.tl .hud-robot {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .hud.tr {
+    max-width: calc(54% - 20px);
+    text-align: right;
+  }
+  .hud.bl {
+    max-width: calc(100% - 210px);
+  }
+}
+.jobbar button {
+  white-space: nowrap;
+  padding: 6px 10px;
 }

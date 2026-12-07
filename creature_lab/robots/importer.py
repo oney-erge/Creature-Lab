@@ -737,8 +737,14 @@ def _free_key(wanted: str) -> str:
     from creature_lab.robots.pack import _read_registry
 
     # Robots someone added count too: a model called "stick_biped" must not become another
-    # robot already in the list (and inherit its checkpoints).
-    taken = set(ROBOTS) | set(bundled_keys()) | set(_read_registry())
+    # robot already in the list (and inherit its checkpoints). An earlier import of the same
+    # robot, in its own folder, is that robot: importing it again replaces it.
+    added = {
+        name
+        for name, folder in _read_registry().items()
+        if Path(folder).resolve() != default_folder(name).resolve()
+    }
+    taken = set(ROBOTS) | set(bundled_keys()) | added
     if key in taken:
         key = f"my_{key}"[:40]
     return key

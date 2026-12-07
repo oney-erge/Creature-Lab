@@ -19,7 +19,7 @@ gait_period_s = 0.8                 # seconds per stride; shoves are spread acro
 
 [license]
 notice = "Example robot and stand-still policy written for Creature Lab, Apache-2.0."
-credit = "Stick biped: Creature Lab example, Apache-2.0"
+credit = "Sample biped: Creature Lab example, Apache-2.0"
 non_commercial = false
 
 # Every actuated joint, in the order the policy outputs its actions.
