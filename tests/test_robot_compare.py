@@ -438,3 +438,21 @@ def test_an_old_check_up_message_names_the_way_out(good):
     comparison = compare_checkups(checkup.model_copy(update={"inputs": None}), checkup)
 
     assert "--allow-legacy" in comparison.summary()
+
+
+def test_a_random_disturbance_draws_the_same_numbers_under_every_policy_and_technique():
+    """Plan 8.1's acceptance: a random disturbance generates the same scheduled inputs across
+    checkpoints. The plug-ins' random numbers come from _seed(scenario, ...)."""
+    from creature_lab.robots.plugins import _seed
+    from creature_lab.robots.types import PluginUse
+
+    case = {"robot": "unitree_g1", "push_n": 300.0, "disturbances": [PluginUse(name="gust")]}
+    one = Scenario(policy="standard", **case).with_case_seed()
+    other = Scenario(
+        policy="shoved", techniques=[PluginUse(name="smooth_actions")], title="x", **case
+    ).with_case_seed()
+
+    assert (_seed(one, 1000).random(16) == _seed(other, 1000).random(16)).all()
+    # Before the case seed, the numbers followed the policy too (kept for old saved scenarios).
+    legacy = [s.model_copy(update={"seed": None}) for s in (one, other)]
+    assert not (_seed(legacy[0], 1000).random(16) == _seed(legacy[1], 1000).random(16)).all()

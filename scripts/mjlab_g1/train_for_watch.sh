@@ -35,7 +35,7 @@ if [ ! -x "$VENV/bin/python" ]; then
   log "making the Python environment in $VENV"
   python3 -m venv "$VENV" >/dev/null 2>&1 || {
     log "no ensurepip: installing python3-venv from the Ubuntu archive"
-    apt-get install -y python3-venv >/dev/null 2>&1 || fail "could not install python3-venv"
+    { apt-get update -qq && apt-get install -y -qq python3-venv; } >/dev/null 2>&1       || fail "could not install python3-venv (apt-get update / install)"
     rm -rf "$VENV"
     python3 -m venv "$VENV" || fail "python3 -m venv"
   }
