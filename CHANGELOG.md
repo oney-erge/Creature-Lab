@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0 (2026-12-06)
 
 - **Changed, and it can break a CI job.** `robots compare --fail-on-regression` now exits **3**
   (inconclusive) when either check-up was saved by an older version, because those files do not
@@ -36,31 +36,33 @@
   - **Honest where it cannot decide.** A test that ended worse but went farther is
     `inconclusive`, with both distances. Shove rows carry an exact test (p-value).
   - **CI.** `--fail-on-regression` exits 0 (pass), 1 (regression), 3 (inconclusive); 2 stays an error.
-  - **Save a failure as a test** (Phase 8.2). `robots save-test RUN` keeps the exact case, a pass rule
-    (`stays_up`, `walks`, `recovers_speed`) and what the run did in a small JSON file;
-    `robots test FILE --policy X [--against Y]` reruns it on any policy, and `robots checkpoint add`
-    brings a policy file of yours. Results: pass, fixed, fail, regression, still failing, or
-    inconclusive when the robot's model differs. Exit 0/1/3, a job summary, a README badge, a CI
-    example (`examples/ci/robot-regression.yml`) and three assistant tools. See docs/REGRESSION_TESTS.md.
-  - **A sample you can run now.** `creature-lab robots sample` shoves the Stick biped that ships in
-    the package, saves the run as a test and reruns it on a leaning checkpoint (a regression), with
-    nothing to download; about a second.
-  - **Follow a training run** (Phase 8.5). `creature-lab robots watch RUN --robot R --against BASELINE`
-    adds each exported checkpoint to the robot as it appears, runs it through a short suite on the
-    CPU (a nominal walk, side shoves across the stride, a weakened motor, a slippery floor, and your
-    saved tests) and writes `history.json`, `report.md` and `history.svg`: every case across
-    checkpoints, where one first got worse, and which checkpoint to keep. On the G1 a checkpoint
-    takes about five seconds. See docs/FOLLOW_A_RUN.md.
-  - **The policy doctor** (Phase 8.4). `creature-lab robots doctor ROBOT` walks a pack, and if it
-    does not walk, walks it again with one suspected mistake corrected at a time (gravity sign,
-    joint order, action scale, joint-velocity scale, default pose, gains) and names the one change
-    that works, with the line to change. On the real G1 it names each of four injected mistakes.
-    `robots validate --trace FILE` compares a trace recorded where the policy was trained, term by
-    term; `robots record-trace` writes one; `robots init --run FOLDER` drafts a pack from a training
-    run's exported policy. See docs/ROBOT_PACKS.md.
-  - **Shoves from any direction.** A scenario has a shove angle (`push_angle_deg`; 0 is the way the
-    robot walks). The check-up adds front and back shoves at every second strength, drawn in the
-    app and the films. `shove` rows keep the median time for the speed to come back.
+- **Save a failure as a test** (Phase 8.2). `robots save-test RUN` keeps the exact case, a pass rule
+  (`stays_up`, `walks`, `recovers_speed`) and what the run did in a small JSON file;
+  `robots test FILE --policy X [--against Y]` reruns it on any policy, and `robots checkpoint add`
+  brings a policy file of yours. Results: pass, fixed, fail, regression, still failing, or
+  inconclusive when the robot's model differs. Exit 0/1/3, a job summary, a README badge, a CI
+  example (`examples/ci/robot-regression.yml`) and three assistant tools. See docs/REGRESSION_TESTS.md.
+- **A sample you can run now.** `creature-lab robots sample` shoves the Stick biped that ships in
+  the package, saves the run as a test and reruns it on a leaning checkpoint (a regression), with
+  nothing to download; about a second.
+- **Follow a training run** (Phase 8.5). `creature-lab robots watch RUN --robot R --against BASELINE`
+  adds each exported checkpoint to the robot as it appears, runs it through a short suite on the
+  CPU (a nominal walk, side shoves across the stride, a weakened motor, a slippery floor, and your
+  saved tests) and writes `history.json`, `report.md` and `history.svg`: every case across
+  checkpoints, where one first got worse, and which checkpoint to keep. On the G1 a checkpoint
+  takes about five seconds. See docs/FOLLOW_A_RUN.md.
+- **The policy doctor** (Phase 8.4). `creature-lab robots doctor ROBOT` walks a pack, and if it
+  does not walk, walks it again with one suspected mistake corrected at a time (gravity sign,
+  joint order, action scale, joint-velocity scale, default pose, gains) and names the one change
+  that works, with the line to change. On the real G1 it names each of four injected mistakes.
+  `robots validate --trace FILE` compares a trace recorded where the policy was trained, term by
+  term; `robots record-trace` writes one; `robots init --run FOLDER` drafts a pack from a training
+  run's exported policy. See docs/ROBOT_PACKS.md.
+- **Shoves from any direction.** A scenario has a shove angle (`push_angle_deg`; 0 is the way the
+  robot walks). The check-up adds front and back shoves at every second strength, drawn in the
+  app and the films. `shove` rows keep the median time for the speed to come back.
+
+## 0.6.0 (2026-12-06)
 
 - **Your robot from its URDF or MuJoCo model, with no trained policy.**
   `creature-lab robots import robot.urdf` (or a xacro file, or a MuJoCo model) writes a robot pack
