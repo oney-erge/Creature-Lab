@@ -172,7 +172,14 @@ def keyboard_case(page, check: Check, url: str) -> None:
             page.wait_for_timeout(1500)
     page.evaluate("document.activeElement && document.activeElement.blur()")
     _pause(page)
-    if check.that(page.get_by_text("The runs part at").count() > 0, "the two runs show their pin"):
+    pin = page.get_by_text("The runs part at")
+    try:  # the second run's frames arrive after the button is pressed
+        pin.wait_for(timeout=15_000)
+    except Exception:
+        pass
+    page.wait_for_load_state("networkidle")
+    _pause(page)  # side by side starts both runs again, from just before the shove
+    if check.that(pin.count() > 0, "the two runs show their pin"):
         if check.that(
             tab_to(page, check, "el => !!el.closest('.legend') && el.tagName === 'BUTTON'"),
             "Tab reaches the first-difference pin",
