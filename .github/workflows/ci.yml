@@ -176,6 +176,34 @@ jobs:
       - name: Real first-run browser journey and process cleanup
         run: uv run python scripts/browser_smoke.py
 
+  app-access:
+    # The app's first minute from the keyboard, with reduced motion and without colour: the sample
+    # test (its robot ships in the package, so nothing is downloaded), its replay, the timeline
+    # and the regression panel, in a real browser.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          cache-suffix: app-access
+      - name: Set up Python
+        run: uv python install 3.12
+      - name: Install the app and the browser
+        run: |
+          uv sync --python 3.12 --extra app --extra browser
+          uv run playwright install --with-deps chromium
+      - name: Keyboard, reduced motion and colour-free reading
+        run: uv run python scripts/app_access_smoke.py --shots access-shots
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: access-shots
+          path: access-shots
+          if-no-files-found: ignore
+
   frontend:
     # The browser app's source (web-ui/) and the bundle committed in
     # creature_lab/web/static must agree, so users never need Node.
