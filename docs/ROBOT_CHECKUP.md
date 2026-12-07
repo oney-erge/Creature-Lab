@@ -94,7 +94,11 @@ run `creature-lab robots fetch ...` in a terminal, which shows the license first
 2. **Shoves.** A sideways force on the trunk for 0.2 s, at several strengths. Each strength is
    tried **eight times, at eight points of the stride, alternating sides**, because whether a
    shove topples a walking robot depends on which foot is down when it lands. One lucky or
-   unlucky timing would otherwise decide the result.
+   unlucky timing would otherwise decide the result. Every second strength is also tried from
+   the front (pushing the robot the way it walks) and from behind, at four points of the stride.
+   For a shove it stays up through, the table gives the median time until its forward speed was
+   back to 80% of its pre-shove pace and held for a second, and how many never got it back.
+   A shove from any angle is `Scenario.push_angle_deg` (0 is the way it walks, 90 its left).
 3. **Uneven ground.** Four short courses laid ahead of the robot, each at a few heights: stairs
    (four steps up, a landing, four down), a ramp up and over, rough ground of randomly raised
    tiles, and stepping stones over a pit. Every course is sized from the robot's height: for the

@@ -9,6 +9,7 @@ from creature_lab.robots.analysis import (
     _signed_distance_to_hull,
     analyze,
     balance_margin_cm,
+    speed_recovery,
 )
 from creature_lab.robots.types import RobotRun, Scenario
 
@@ -197,3 +198,65 @@ def test_a_stall_on_a_course_says_where_it_stopped():
 def test_a_shove_is_never_called_stalled():
     # A shove's question is whether it stayed up; how far it got is not the test.
     assert not analyze(_stalled_at(synthetic_run(push_n=1.0), 5.0)).stalled
+
+
+# ---- a shove from any direction, and how fast the walk comes back (Phase 8.1) -------------------
+
+
+def _walk_with_a_dip(*, dip_s: float, pace: float = 1.0, push_at: float = 4.0):
+    """A walk at ``pace`` m/s that stops for ``dip_s`` seconds when it is shoved, then resumes."""
+    from creature_lab.robots.types import CONTROL_HZ
+
+    run = synthetic_run(push_n=100.0, push_at=push_at, seconds=10.0)
+    speed = np.full(len(run.time), pace)
+    speed[(run.time >= push_at) & (run.time < push_at + 0.2 + dip_s)] = 0.0
+    run.trunk_pos[:, 0] = np.cumsum(speed) / CONTROL_HZ
+    return run
+
+
+def test_the_speed_comes_back_after_a_shove_and_it_says_when():
+    quick = speed_recovery(_walk_with_a_dip(dip_s=0.4))
+    slow = speed_recovery(_walk_with_a_dip(dip_s=1.6))
+
+    assert quick.pre_push_mps == pytest.approx(1.0, abs=0.05)
+    # Measured from the end of the shove, and smoothed over half a second.
+    assert 0.3 < quick.recovery_s < 1.3
+    assert slow.recovery_s - quick.recovery_s == pytest.approx(1.2, abs=0.25)
+
+
+def test_a_walk_that_never_regains_its_speed_has_no_recovery_time():
+    run = _walk_with_a_dip(dip_s=10.0)
+
+    assert speed_recovery(run).recovery_s is None
+
+
+def test_there_is_nothing_to_recover_without_a_shove_or_a_walk():
+    assert speed_recovery(synthetic_run()) is None  # no shove
+    standing = _walk_with_a_dip(dip_s=0.4, pace=0.02)
+    assert speed_recovery(standing) is None  # it was not walking before the shove
+
+
+def test_the_shove_has_a_direction():
+    side = Scenario(robot="microduck", policy="velstand", push_n=3.0)
+    right = side.model_copy(update={"push_side": "right"})
+    forward = side.model_copy(update={"push_angle_deg": 0.0})
+    backward = side.model_copy(update={"push_angle_deg": 180.0})
+    diagonal = side.model_copy(update={"push_angle_deg": 45.0})
+
+    assert side.push_direction == (0.0, 1.0) and right.push_direction == (0.0, -1.0)
+    assert forward.push_direction == (1.0, 0.0) and backward.push_direction == (-1.0, 0.0)
+    assert diagonal.push_direction == pytest.approx((0.7071, 0.7071), abs=1e-3)
+    assert [s.push_word for s in (side, right, forward, backward, diagonal)] == [
+        "side",
+        "side",
+        "forward",
+        "backward",
+        "45°",
+    ]
+    # A scenario that does not use the angle hashes as it always did.
+    assert side.digest() == side.model_copy(update={"push_angle_deg": None}).digest()
+    assert side.digest() != forward.digest()
+    with pytest.raises(ValidationError):
+        side.model_copy(update={"push_angle_deg": 360.0}).model_validate(
+            {**side.model_dump(), "push_angle_deg": 360.0}
+        )

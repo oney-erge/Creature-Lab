@@ -25,7 +25,7 @@ POSE_STRIDE = 7
 #: Floats per frame in the overlay stream, in this order: the outline of the feet
 #: (``SUPPORT_VERTICES`` x/y pairs, NaN-padded), the extrapolated centre of mass (2), the
 #: sideways shove force (1) and the trunk position (3).
-OVERLAY_STRIDE = SUPPORT_VERTICES * 2 + 2 + 1 + 3
+OVERLAY_STRIDE = SUPPORT_VERTICES * 2 + 2 + 1 + 3 + 1
 
 
 @dataclass
@@ -111,7 +111,8 @@ def overlay_payload(run: RobotRun) -> bytes:
     out[:, : SUPPORT_VERTICES * 2] = run.support.reshape(frames, -1)
     out[:, SUPPORT_VERTICES * 2 : SUPPORT_VERTICES * 2 + 2] = extrapolated_com(run)
     out[:, SUPPORT_VERTICES * 2 + 2] = run.push_force
-    out[:, SUPPORT_VERTICES * 2 + 3 :] = run.trunk_pos
+    out[:, SUPPORT_VERTICES * 2 + 3 : SUPPORT_VERTICES * 2 + 6] = run.trunk_pos
+    out[:, SUPPORT_VERTICES * 2 + 6] = run.push_force_x  # the forward part of the shove
     return out.tobytes()
 
 

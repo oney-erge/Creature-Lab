@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
@@ -51,6 +52,9 @@ class Scenario(StrictModel):
     #: Sideways force on the trunk, in newtons, held for ``push_for_s``.
     push_n: float = Field(default=0.0, ge=0.0, le=2000.0)
     push_side: Literal["left", "right"] = "left"
+    #: Direction of the force in degrees, 0 pushing the robot the way it walks, 90 to its left, 180
+    #: backwards, 270 to its right. Unset, ``push_side`` decides (left is 90, right is 270).
+    push_angle_deg: float | None = Field(default=None, ge=0.0, lt=360.0)
     push_at_s: float = Field(default=4.0, ge=0.0)
     push_for_s: float = Field(default=0.2, gt=0.0, le=2.0)
     #: Multiplier on every contact friction coefficient (1 = the model's own).
@@ -103,6 +107,23 @@ class Scenario(StrictModel):
     def push_sign(self) -> float:
         return 1.0 if self.push_side == "left" else -1.0
 
+    @property
+    def push_direction(self) -> tuple[float, float]:
+        """The shove's direction as a unit vector (x forward, y left) in the world frame."""
+        if self.push_angle_deg is None:
+            return 0.0, self.push_sign
+        angle = math.radians(self.push_angle_deg)
+        return round(math.cos(angle), 12), round(math.sin(angle), 12)
+
+    @property
+    def push_word(self) -> str:
+        """The shove in a word: forward, backward, side, or the angle for anything between."""
+        if self.push_angle_deg is None or self.push_angle_deg in (90.0, 270.0):
+            return "side"
+        return {0.0: "forward", 180.0: "backward"}.get(
+            self.push_angle_deg, f"{self.push_angle_deg:g}°"
+        )
+
 
 #: Scenario fields added after the first release, with the value that means "not used".
 _ADDED = {
@@ -113,6 +134,7 @@ _ADDED = {
     "disturbances": [],
     "techniques": [],
     "seed": None,
+    "push_angle_deg": None,
 }
 
 
@@ -144,14 +166,19 @@ class RobotRun:
     #: Force pressing on the side or edge of a step, stone or tile each frame, in newtons: a toe
     #: catching a step shows up here. Always 0 on a flat floor.
     edge_force: np.ndarray | None = None
+    #: Forward push force each frame, in newtons (the sideways one is ``push_force``).
+    push_force_x: np.ndarray | None = None
     provenance: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
-        # Runs saved before these were recorded read as "flat floor, nothing caught".
+        # Runs saved before these were recorded read as "flat floor, nothing caught, no forward
+        # push".
         if self.lowest_contact_z is None:
             self.lowest_contact_z = np.zeros(len(self.time))
         if self.edge_force is None:
             self.edge_force = np.zeros(len(self.time))
+        if self.push_force_x is None:
+            self.push_force_x = np.zeros(len(self.time))
 
     ARRAYS = (
         "time",
@@ -167,9 +194,10 @@ class RobotRun:
         "push_force",
         "lowest_contact_z",
         "edge_force",
+        "push_force_x",
     )
     #: Arrays a run saved by an earlier version may not have (``__post_init__`` fills them).
-    OPTIONAL = ("lowest_contact_z", "edge_force")
+    OPTIONAL = ("lowest_contact_z", "edge_force", "push_force_x")
 
     def __len__(self) -> int:
         return len(self.time)

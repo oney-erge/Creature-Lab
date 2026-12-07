@@ -13,7 +13,7 @@ from pydantic import Field
 
 from creature_lab import VERSION
 from creature_lab.io_utils import atomic_write_text
-from creature_lab.robots.analysis import RunAnalysis, analyze, joint_text
+from creature_lab.robots.analysis import RunAnalysis, analyze, joint_text, speed_recovery
 from creature_lab.robots.catalog import CheckupLevels, RobotInfo, robot_info
 from creature_lab.robots.terrain import course
 from creature_lab.robots.terrain import key as terrain_key
@@ -23,6 +23,10 @@ from creature_lab.schema.base import StrictModel
 
 #: Shoves per strength, spread evenly across one stride (alternating sides).
 SHOVE_PHASES = 8
+#: Shoves per strength from the front and from behind, across one stride, at two of the strengths.
+DIRECTION_PHASES = 4
+#: The directions besides the side: where the force points, in degrees (0 is the way it walks).
+DIRECTIONS = {"forward": 0.0, "backward": 180.0}
 #: Shares of its torque the weakened motor keeps, and the command delays tried (ms).
 WEAK_STRENGTHS = (0.6, 0.3)
 DELAYS_MS = (20.0, 40.0, 60.0)
@@ -50,6 +54,12 @@ class ShoveRow(StrictModel):
     stayed_up: int
     got_up: int
     stayed_down: int
+    #: ``side`` (alternating left and right), or the way a walking robot is pushed.
+    direction: Literal["side", "forward", "backward"] = "side"
+    #: Seconds until the speed came back to 80% of the pre-shove pace, for each shove that left
+    #: the robot on its feet and walking; the median here, and how many never got it back.
+    median_recovery_s: float | None = None
+    never_regained: int = 0
     #: The failing run saved for filming, if any shove at this strength made it fall.
     example_fall_run: str | None = None
     example_ok_run: str | None = None
@@ -215,37 +225,56 @@ def run_checkup(
     baseline = analyze(baseline_run)
     baseline_name = _save(baseline_run, out_dir, "baseline")
 
-    shoves = []
-    for force in levels.shoves_n:
-        say(f"shoves at {force:g} N")
+    def shove_row(force: float, direction: str, phases: int) -> ShoveRow:
+        say(f"shoves at {force:g} N" + ("" if direction == "side" else f" ({direction})"))
         outcomes = {"stayed_up": 0, "got_up": 0, "stayed_down": 0}
         example_fall = example_ok = None
-        for phase in range(SHOVE_PHASES):
+        regained: list[float] = []
+        never = 0
+        tag = "" if direction == "side" else f"_{direction}"
+        for phase in range(phases):
+            if direction == "side":
+                aim = {"push_side": "left" if phase % 2 == 0 else "right"}
+            else:
+                aim = {"push_angle_deg": DIRECTIONS[direction]}
             scenario = base(
                 push_n=force,
-                push_side="left" if phase % 2 == 0 else "right",
-                push_at_s=4.0 + phase * info.gait_period_s / SHOVE_PHASES,
-                title=f"{force:g} N shove",
+                push_at_s=4.0 + phase * info.gait_period_s / phases,
+                title=f"{force:g} N shove" + ("" if direction == "side" else f" ({direction})"),
+                **aim,
             )
             run = run_scenario(scenario)
             result = analyze(run)
             if not result.fell:
                 outcomes["stayed_up"] += 1
                 if example_ok is None:
-                    example_ok = _save(run, out_dir, f"shove_{force:g}N_ok")
+                    example_ok = _save(run, out_dir, f"shove_{force:g}N{tag}_ok")
+                pace = speed_recovery(run) if walks else None
+                if pace is not None:
+                    if pace.recovery_s is None:
+                        never += 1
+                    else:
+                        regained.append(pace.recovery_s)
             else:
                 outcomes["got_up" if result.outcome == "fell_and_got_up" else "stayed_down"] += 1
                 if example_fall is None:
-                    example_fall = _save(run, out_dir, f"shove_{force:g}N_fall")
-        shoves.append(
-            ShoveRow(
-                force_n=force,
-                total=SHOVE_PHASES,
-                example_fall_run=example_fall,
-                example_ok_run=example_ok,
-                **outcomes,
-            )
+                    example_fall = _save(run, out_dir, f"shove_{force:g}N{tag}_fall")
+        return ShoveRow(
+            force_n=force,
+            total=phases,
+            direction=direction,  # type: ignore[arg-type]
+            example_fall_run=example_fall,
+            example_ok_run=example_ok,
+            median_recovery_s=float(np.median(regained)) if regained else None,
+            never_regained=never,
+            **outcomes,
         )
+
+    shoves = [shove_row(force, "side", SHOVE_PHASES) for force in levels.shoves_n]
+    # From the front and from behind at two strengths: a robot that takes a side shove is not
+    # always steady when pushed along its own line of travel.
+    for direction in DIRECTIONS:
+        shoves += [shove_row(force, direction, DIRECTION_PHASES) for force in levels.shoves_n[1::2]]
 
     conditions = []
 
@@ -317,6 +346,7 @@ def run_checkup(
 TWIN_FIELDS = (
     "push_n",
     "push_side",
+    "push_angle_deg",
     "push_at_s",
     "push_for_s",
     "grip",
@@ -384,7 +414,9 @@ def add_twins(folders: dict[str, Path], progress: Callable[[str], None] | None =
         seen.add(key)
         if progress and added == 0:
             progress("the same shoves for every policy")
-        name = f"shove_{scenario['push_n']:g}N_{scenario['push_side']}_{scenario['push_at_s']:.2f}s"
+        aim = scenario.get("push_angle_deg")
+        side = scenario["push_side"] if aim is None else f"{aim:g}deg"
+        name = f"shove_{scenario['push_n']:g}N_{side}_{scenario['push_at_s']:.2f}s"
         _save(run_scenario(Scenario.model_validate(scenario)), Path(folders[policy]), name)
         added += 1
     return added
@@ -402,6 +434,7 @@ def planned_steps(robot: str) -> int:
         return 1 + len(levels.payloads_kg) + 2 + 1
     total = 0
     for policy in info.policies:
-        per_policy = 1 + len(levels.shoves_n) + len(levels.batteries_v) + len(levels.payloads_kg)
+        shoves = len(levels.shoves_n) + len(DIRECTIONS) * len(levels.shoves_n[1::2])
+        per_policy = 1 + shoves + len(levels.batteries_v) + len(levels.payloads_kg)
         total += per_policy + (len(levels.grips) if policy.walks else 0)
     return total

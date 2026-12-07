@@ -193,6 +193,7 @@ def run_robot(robot: MujocoRobot) -> RobotRun:
         name: [] for name in ("qpos", "qvel", "load", "upright", "trunk_pos", "com", "com_vel")
     }
     support, slide_speed, push_force, lowest_z, edge_force = [], [], [], [], []
+    push_force_x = []
     push_on = scenario.push_at_s
     push_off = scenario.push_at_s + scenario.push_for_s
     # Late commands: the motors hold their starting targets until the first command arrives.
@@ -204,12 +205,15 @@ def run_robot(robot: MujocoRobot) -> RobotRun:
             in_flight.append(robot._target.copy())
             robot._target = in_flight.popleft()
         pushing = scenario.push_n > 0 and push_on <= time_s < push_off
-        force = scenario.push_sign * scenario.push_n if pushing else 0.0
+        push_x, push_y = scenario.push_direction
+        force_x = push_x * scenario.push_n if pushing else 0.0
+        force = push_y * scenario.push_n if pushing else 0.0
+        data.xfrc_applied[robot.loaded, 0] = force_x
         data.xfrc_applied[robot.loaded, 1] = force
         sandbox.before_physics(time_s)
         for _ in range(robot.substeps):
             robot.physics_step()
-        data.xfrc_applied[robot.loaded, 1] = 0.0
+        data.xfrc_applied[robot.loaded, :2] = 0.0
         sandbox.after_physics()
         mujoco.mj_subtreeVel(model, data)
         outline, slide, lowest, edge = _ground_contacts(robot)
@@ -227,6 +231,7 @@ def run_robot(robot: MujocoRobot) -> RobotRun:
         support.append(outline)
         slide_speed.append(slide)
         push_force.append(force)
+        push_force_x.append(force_x)
         lowest_z.append(lowest)
         edge_force.append(edge)
     return RobotRun(
@@ -236,6 +241,7 @@ def run_robot(robot: MujocoRobot) -> RobotRun:
         support=np.array(support),
         slide_speed=np.array(slide_speed),
         push_force=np.array(push_force),
+        push_force_x=np.array(push_force_x),
         lowest_contact_z=np.array(lowest_z),
         edge_force=np.array(edge_force),
         provenance={

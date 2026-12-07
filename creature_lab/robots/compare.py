@@ -287,15 +287,19 @@ def compare_checkups(
         _ranked("baseline", "Baseline walk", _baseline_outcome(before), _baseline_outcome(after))
     )
 
-    before_rows = {row.force_n: row for row in before.shoves}
-    after_rows = {row.force_n: row for row in after.shoves}
-    for force in sorted(before_rows.keys() | after_rows.keys()):
-        old, new = before_rows.get(force), after_rows.get(force)
+    before_rows = {(row.direction, row.force_n): row for row in before.shoves}
+    after_rows = {(row.direction, row.force_n): row for row in after.shoves}
+    for row_key in sorted(
+        before_rows.keys() | after_rows.keys(), key=lambda k: (k[0] != "side", k)
+    ):
+        direction, force = row_key
+        name = f"{force:g} N shove" if direction == "side" else f"{force:g} N {direction} shove"
+        old, new = before_rows.get(row_key), after_rows.get(row_key)
         if old is None or new is None:
-            skipped.append(f"{force:g} N shove")
+            skipped.append(name)
             continue
         if old.total != new.total:
-            skipped.append(f"{force:g} N shove (different shove counts)")
+            skipped.append(f"{name} (different shove counts)")
             continue
         delta = _row_cost(new) - _row_cost(old)
         verdict: Verdict = "worse" if delta > tolerance else "better" if delta < 0 else "same"
@@ -306,10 +310,17 @@ def compare_checkups(
                 f"({old.stayed_up}/{old.total} up before, {new.stayed_up}/{new.total} after; "
                 f"p = {p:.2f})"
             )
+        if old.median_recovery_s is not None and new.median_recovery_s is not None:
+            if abs(new.median_recovery_s - old.median_recovery_s) >= 0.5:
+                pace = (
+                    f"(median speed back after {old.median_recovery_s:.1f} s, "
+                    f"then {new.median_recovery_s:.1f} s)"
+                )
+                note = f"{note} {pace}".strip()
         changes.append(
             Change(
                 kind="shove",
-                label=f"{force:g} N shove",
+                label=name,
                 before=_row_text(old),
                 after=_row_text(new),
                 verdict=verdict,
