@@ -484,6 +484,8 @@ def _what_it_did(measured: Measured) -> str:
         return f"It fell{when}."
     if measured.outcome == "stalled":
         return f"It stayed up but stopped moving at {measured.distance_m:.1f} m."
+    if abs(measured.distance_m) < 0.25:  # a stand-still policy, or one that hardly moved
+        return "It stayed on its feet."
     return f"It stayed on its feet and went {measured.distance_m:.1f} m."
 
 

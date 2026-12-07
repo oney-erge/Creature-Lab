@@ -244,7 +244,9 @@ export function RegressionPanel({
     setError(null);
     try {
       const made = await api.addCheckpoint(robot.key, path, name);
-      setNote(`Added ${made.policy}: choose it under “Run on”.`);
+      const from = made.source ? ` (${made.source})` : "";
+      const warn = (made.notes ?? []).join(" ");
+      setNote(`Added ${made.policy}${from}: choose it under “Run on”.${warn ? ` Note: ${warn}` : ""}`);
       setPath("");
       setName("");
       onRobotsChanged();
@@ -335,13 +337,15 @@ export function RegressionPanel({
       <details className="plugins-list">
         <summary>Add a checkpoint of your own</summary>
         <p className="muted small">
-          A policy file (.onnx) for {robot.title}. Nothing is copied; it is listed beside the robot&apos;s own policies.
+          A policy file for {robot.title}: .onnx, .pt (a TorchScript export, or a training checkpoint such as
+          model_1500.pt from legged_gym, Isaac Lab or mjlab; no PyTorch needed) or .npz. Nothing is copied; it is
+          listed beside the robot&apos;s own policies.
         </p>
         <div className="prove-row">
           <input
             type="text"
             value={path}
-            placeholder="Path to the .onnx file"
+            placeholder="Path to the policy file (.onnx or .pt)"
             onChange={(e) => setPath(e.target.value)}
             aria-label="Path to the checkpoint file"
           />

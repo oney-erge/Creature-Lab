@@ -109,6 +109,14 @@ class RobotInfo:
     base: str = "free"
     #: A fixed robot's tip body, where a load hangs.
     tip: str | None = None
+    #: True for a hand-written adapter that can run a policy file of yours in place of its own
+    #: (same inputs and outputs): the Unitree G1, whose policy comes from unitree_rl_gym.
+    takes_checkpoints: bool = False
+
+    @property
+    def accepts_checkpoints(self) -> bool:
+        """Can a checkpoint (a policy file of yours) be added to this robot?"""
+        return self.pack or self.takes_checkpoints
 
     def policy(self, key: str) -> PolicyInfo:
         for policy in self.policies:
@@ -214,15 +222,21 @@ ROBOTS: dict[str, RobotInfo] = {
         ),
         film_credits=("Physics: MuJoCo",),
         first_run_s=45,
+        takes_checkpoints=True,
     ),
 }
 
 
 def builtin_robots() -> dict[str, RobotInfo]:
     """The robots that ship with Creature Lab: the hand-written adapters, then bundled packs."""
+    from creature_lab.robots.checkpoints import info_with_checkpoints
     from creature_lab.robots.pack import bundled_infos
 
-    return {**ROBOTS, **bundled_infos()}
+    adapters = {
+        key: info_with_checkpoints(info) if info.takes_checkpoints else info
+        for key, info in ROBOTS.items()
+    }
+    return {**adapters, **bundled_infos()}
 
 
 def all_robots() -> dict[str, RobotInfo]:

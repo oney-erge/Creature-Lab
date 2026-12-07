@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import hashlib
 from importlib import resources
+from pathlib import Path
 
 import mujoco
 import numpy as np
 
 from creature_lab.robots.catalog import robot_info
+from creature_lab.robots.checkpoints import checkpoints, sha256_of
 from creature_lab.robots.fetch import is_installed, robot_dir
-from creature_lab.robots.policies import G1WalkPolicy
+from creature_lab.robots.policies import G1WalkPolicy, load_policy
 from creature_lab.robots.rollout import MujocoRobot
 from creature_lab.robots.scene import load_model, write_studio_scene
 from creature_lab.robots.types import Scenario
@@ -49,7 +51,7 @@ class UnitreeG1(MujocoRobot):
             mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_JOINT, int(model.actuator_trnid[i, 0]))
             for i in range(model.nu)
         ]
-        self.policy = G1WalkPolicy()
+        self.policy, self._policy_sha256 = _policy(scenario.policy)
         self._limit = np.array(
             [model.jnt_actfrcrange[int(model.actuator_trnid[i, 0])][1] for i in range(model.nu)]
         )
@@ -97,10 +99,28 @@ class UnitreeG1(MujocoRobot):
 
     def provenance(self) -> dict:
         info = robot_info("unitree_g1")
-        weights = resources.files("creature_lab.robots").joinpath("data", "unitree_g1_policy.npz")
         return {
             "robot": "unitree_g1",
             "policy": self.scenario.policy,
-            "policy_sha256": hashlib.sha256(weights.read_bytes()).hexdigest(),
+            "policy_sha256": self._policy_sha256,
             "credit": info.credit,
         }
+
+
+def _policy(key: str | None):
+    """Unitree's own policy (``motion``), or a checkpoint added to the G1: a policy file with the
+    same 47 inputs and 12 outputs (a unitree_rl_gym ``motion.pt`` of your own, for one)."""
+    if key in (None, "motion"):
+        weights = resources.files("creature_lab.robots").joinpath("data", "unitree_g1_policy.npz")
+        return G1WalkPolicy(), hashlib.sha256(weights.read_bytes()).hexdigest()
+    entry = checkpoints("unitree_g1").get(key)
+    if entry is None:
+        robot_info("unitree_g1").policy(key)  # raises with the policies there are
+        raise KeyError(key)
+    path = Path(entry["file"])
+    policy = load_policy(path)
+    if getattr(policy, "obs_len", 47) not in (None, 47) or getattr(
+        policy, "action_len", 12
+    ) not in (None, 12):
+        raise ValueError(f"{path.name} does not read 47 numbers and output 12, as the G1's does")
+    return policy, sha256_of(path)

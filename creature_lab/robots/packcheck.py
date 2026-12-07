@@ -16,10 +16,12 @@ from creature_lab.robots.pack import (
     pack_file,
     sensor_widths,
 )
+from creature_lab.robots.policies import memory_warning
 
-#: How long the trial walk runs, in seconds; a robot only holding its pose gets longer, since a
-#: tall one in a pose it cannot balance in tips over slowly.
-_TRIAL_S = 2.0
+#: How long the trial walk runs, in seconds: as long as the check-up's baseline walk, so a policy
+#: that walks for a few seconds and then falls (a recurrent policy whose memory was lost in
+#: export does) is caught here rather than in the check-up.
+_TRIAL_S = 10.0
 _HOLD_S = 5.0
 #: A trunk tilted past this (upright below it) in the trial counts as already fallen.
 _TRIAL_UPRIGHT = 0.5
@@ -107,6 +109,13 @@ def _check_policies(pack: Pack, report: PackReport) -> None:
         except Exception as error:
             report.errors.append(f"policy {policy.key}: {error}")
             continue
+        if getattr(loaded, "source", ""):
+            report.facts[f"policy {policy.key}"] = f"{path.name}, {loaded.source}"
+        for assumed in getattr(loaded, "assumed", []):
+            report.warnings.append(f"policy {policy.key}: assumed {assumed}")
+        warning = memory_warning(path)
+        if warning:
+            report.warnings.append(f"policy {policy.key}: {warning}")
         if loaded.action_len is not None and loaded.action_len != joints:
             report.errors.append(
                 f"policy {policy.key} outputs {loaded.action_len} actions but robot.toml lists "
@@ -251,7 +260,8 @@ def _has_limit(model, joint: int, actuator: int) -> bool:
 
 
 def _trial_walk(pack: Pack, report: PackReport) -> None:
-    """Walk the robot for two seconds with every policy; say if it falls over or fails."""
+    """Walk the robot with every policy for as long as the check-up's baseline; say if it falls
+    over or fails."""
     from creature_lab.robots.packbot import PackRobot
     from creature_lab.robots.rollout import run_robot
     from creature_lab.robots.types import Scenario
@@ -273,16 +283,29 @@ def _trial_walk(pack: Pack, report: PackReport) -> None:
             report.errors.append(f"policy {policy.key}: the trial walk failed: {error}")
             continue
         upright = float(run.upright.min())
-        distance = float(run.trunk_pos[-1, 0] - run.trunk_pos[0, 0])
+        fell = upright < _TRIAL_UPRIGHT
+        end = int(np.argmax(run.upright < _TRIAL_UPRIGHT)) if fell else len(run.upright) - 1
+        distance = float(run.trunk_pos[end, 0] - run.trunk_pos[0, 0])
         report.facts[f"trial walk ({policy.key})"] = (
-            f"{_TRIAL_S:g} s walk, moved {_signed_metres(distance)} m, "
-            f"{'stayed upright' if upright >= _TRIAL_UPRIGHT else 'fell over'}"
+            f"{_TRIAL_S:g} s walk, moved {_signed_metres(distance)} m, stayed upright"
+            if not fell
+            else f"fell over {run.time[end]:.1f} s into a {_TRIAL_S:g} s walk, after "
+            f"{_signed_metres(distance)} m"
         )
-        if upright < _TRIAL_UPRIGHT:
+        if fell:
+            path = pack.policy_path(policy.key)
+            frozen = path is not None and memory_warning(path) is not None
             report.warnings.append(
-                f"policy {policy.key} fell over within {_TRIAL_S:g} s with no shove. Usual causes: "
-                "the observation order or scales differ from training, the default pose or gains "
-                "differ, or the model differs from the one the policy was trained on"
+                f"policy {policy.key} fell over {run.time[end]:.1f} s into its walk with no "
+                "shove. "
+                + (
+                    "Its memory restarts every step (see the warning above): use the .pt file. "
+                    if frozen
+                    else ""
+                )
+                + "Usual causes: the observation order or scales differ from training, the "
+                "default pose or gains differ, or the model differs from the one the policy was "
+                "trained on (`creature-lab robots doctor` tries each)"
             )
 
 

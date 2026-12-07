@@ -10,6 +10,7 @@ from typing import Annotated
 
 import typer
 from rich.console import Console
+from rich.markup import escape
 from rich.panel import Panel
 from rich.table import Table
 
@@ -30,8 +31,8 @@ from creature_lab.robots.pack import (
 )
 
 robots_app = typer.Typer(
-    help="Check up real published robots: shoves, slippery floors and weak batteries, "
-    "with an explanation of every fall."
+    help="Check up a walking policy, a published robot's or your own: shoves, terrain, weak "
+    "motors, slippery floors, with an explanation of every fall, and what to train next."
 )
 console = Console()
 
@@ -87,7 +88,9 @@ def _robot_arg(robot: str) -> str:
     key = robot.replace("-", "_")
     known = all_robots()
     if key not in known:
-        raise typer.BadParameter(f"choose one of: {', '.join(known)}")
+        # The names as `robots list` shows them and the commands take them (unitree-g1).
+        names = ", ".join(name.replace("_", "-") for name in known)
+        raise typer.BadParameter(f"no robot {robot!r}; choose one of: {names}")
     return key
 
 
@@ -174,13 +177,25 @@ def _show_report(report) -> None:
 
 @robots_app.command("init")
 def init(
-    folder: Annotated[Path, typer.Argument(help="A folder holding your model and policies.")],
+    folder: Annotated[
+        Path | None,
+        typer.Argument(
+            help="A folder holding your model and policies (with --deploy: the model's folder "
+            "when left out)."
+        ),
+    ] = None,
     model: Annotated[
-        Path | None, typer.Option("--model", help="The MuJoCo file (default: the only .xml).")
+        Path | None,
+        typer.Option(
+            "--model",
+            help="The MuJoCo file (default: the only .xml, or the robot file a scene includes).",
+        ),
     ] = None,
     policy: Annotated[
         list[Path] | None,
-        typer.Option("--policy", help="A policy file (repeatable; default: every .onnx/.npz)."),
+        typer.Option(
+            "--policy", help="A policy file (repeatable; default: every .onnx, .pt and .npz)."
+        ),
     ] = None,
     key: Annotated[
         str | None, typer.Option(help="The robot's key (default: the folder name).")
@@ -193,21 +208,71 @@ def init(
         Path | None,
         typer.Option(
             "--run",
-            help="A training run's folder: its newest exported policy (.onnx, up to two folders "
-            "down) is copied into FOLDER and used.",
+            help="A training run's folder: its newest policy (an exported .onnx, else the "
+            "newest .pt, up to two folders down) is copied into FOLDER and used.",
+        ),
+    ] = None,
+    deploy: Annotated[
+        Path | None,
+        typer.Option(
+            "--deploy",
+            help="A unitree_rl_gym deploy config (deploy/deploy_mujoco/configs/g1.yaml): its "
+            "model, policy, gains, default pose, scales and observation layout.",
         ),
     ] = None,
 ) -> None:
     """Draft robot.toml from your model and policies, reading what they already say.
 
     Joint order, gains, default pose, action scales and the observation layout come from an ONNX
-    policy's metadata (mjlab writes it) and from the model; what only you know is left as TODO.
-    With --run, the policy is the newest one a training run exported.
+    policy's metadata (mjlab writes it) or a unitree_rl_gym deploy config (--deploy), and from the
+    model; what only you know is left as TODO. With --run, the policy is the newest one a
+    training run wrote. A PyTorch .pt policy is read without PyTorch.
     """
     import shutil
 
-    from creature_lab.robots.packinit import draft_pack, find_exported_policy, write_draft
+    from creature_lab.robots.packinit import (
+        draft_pack,
+        find_exported_policy,
+        read_deploy_config,
+        robot_model,
+        write_draft,
+    )
 
+    config = None
+    if deploy is not None:
+        try:
+            config = read_deploy_config(deploy)
+        except PackError as error:
+            console.print(f"[red]{escape(str(error))}[/red]", highlight=False)
+            raise typer.Exit(code=1) from error
+        if config.model is None or not config.model.is_file():
+            console.print(f"[red]{deploy.name}'s xml_path is not a file: {config.model}[/red]")
+            raise typer.Exit(code=1)
+        found = robot_model([config.model, *config.model.parent.glob("*.xml")])
+        if found is not None and found != config.model:
+            console.print(
+                f"Model: [bold]{found.name}[/bold] (the robot file {config.model.name} includes; "
+                "Creature Lab adds its own floor)"
+            )
+        model = (found or config.model).resolve()
+        if folder is None:
+            folder = model.parent
+        if policy is None and config.policy is not None and config.policy.is_file():
+            target_file = folder.expanduser().resolve() / config.policy.name
+            if config.policy.resolve() != target_file:
+                if target_file.exists() and not force:
+                    console.print(f"[red]{target_file} already exists; use --force.[/red]")
+                    raise typer.Exit(code=1)
+                shutil.copy2(config.policy, target_file)
+                console.print(f"Policy: [bold]{config.policy}[/bold] (copied beside the model)")
+            policy = [target_file]
+        if key is None:
+            key = f"{deploy.stem.lower()}_rl_gym"
+        if title is None:
+            title = f"{deploy.stem.upper().replace('_', '-')} (unitree_rl_gym)"
+    if folder is None:
+        console.print("[red]Name the folder holding your model and policies.[/red]")
+        raise typer.Exit(code=1)
     folder = folder.expanduser().resolve()
     if not folder.is_dir():
         console.print(f"[red]{folder} is not a folder.[/red]")
@@ -228,6 +293,12 @@ def init(
         if model
         else [p for p in sorted(folder.glob("*.xml")) if p.name != "checkup_scene.xml"]
     )
+    if len(models) > 1 and (included := robot_model(models)) is not None:
+        console.print(
+            f"Model: [bold]{included.name}[/bold] (another file includes it as its robot; "
+            "Creature Lab adds its own floor)"
+        )
+        models = [included]
     if len(models) != 1:
         console.print(
             "[red]Say which MuJoCo file to use with --model[/red] "
@@ -237,11 +308,12 @@ def init(
     policies = (
         [p.expanduser() for p in policy]
         if policy
-        else sorted([*folder.glob("*.onnx"), *folder.glob("*.npz")])
+        else sorted([*folder.glob("*.onnx"), *folder.glob("*.pt"), *folder.glob("*.npz")])
     )
     if not policies:
         console.print(
-            "[red]No policy found.[/red] Put an .onnx or .npz file in the folder, or use --policy."
+            "[red]No policy found.[/red] Put an .onnx, .pt or .npz file in the folder, or use "
+            "--policy."
         )
         raise typer.Exit(code=1)
     try:
@@ -250,7 +322,11 @@ def init(
         for path in (model_path, *policy_paths):
             path.resolve().relative_to(folder)
         text = draft_pack(
-            model_path.resolve(), [p.resolve() for p in policy_paths], key=key, title=title
+            model_path.resolve(),
+            [p.resolve() for p in policy_paths],
+            key=key,
+            title=title,
+            deploy=config,
         )
         target = write_draft(folder, text, force=force)
     except ValueError as error:  # a path outside the folder, or a PackError
@@ -264,7 +340,11 @@ def init(
 def validate(
     folder: Annotated[Path, typer.Argument(help="A folder holding robot.toml (or the file).")],
     trial: Annotated[
-        bool, typer.Option("--trial/--no-trial", help="Also walk the robot for two seconds.")
+        bool,
+        typer.Option(
+            "--trial/--no-trial",
+            help="Also walk the robot (ten seconds, as long as the check-up's baseline).",
+        ),
     ] = True,
     trace: Annotated[
         Path | None,
@@ -662,11 +742,33 @@ def checkup(
             "on the same one.",
         ),
     ] = None,
+    phases: Annotated[
+        int,
+        typer.Option(
+            "--phases",
+            min=1,
+            max=64,
+            help="Side shoves per strength, spread across the stride (8). More shoves let a "
+            "comparison tell a real change from chance.",
+        ),
+    ] = 8,
+    repeats: Annotated[
+        int,
+        typer.Option(
+            "--repeats",
+            min=1,
+            max=50,
+            help="Run every terrain, motor, grip and load test this many times, each repeat from "
+            "a slightly different start (1). With 5 or more, compare says which changes are "
+            "beyond chance.",
+        ),
+    ] = 1,
 ) -> None:
     """Run the full check-up and write an HTML report (and optionally a film).
 
     With --disturb or --technique every test runs with those sandbox plug-ins, so the result
     compares with a plain check-up: creature-lab robots compare PLAIN_DIR WITH_DIR
+    For a release gate, --phases 16 --repeats 5 gives every row a count that compare can test.
     """
     key = _robot_arg(robot)
     info = robot_info(key)
@@ -698,6 +800,8 @@ def checkup(
             disturbances=disturbances,
             techniques=techniques,
             weak_joint_name=weak_joint,
+            phases=phases,
+            repeats=repeats,
         )
         results.append(PolicyResult(result, folder))
         if weak_joint is None and result.inputs is not None:
@@ -726,7 +830,96 @@ def checkup(
     elif (out_dir / film_name(key)).exists():
         film_file = film_name(key)
     report = write_report(out_dir, results, film=film_file)
+    _print_train_next(results)
     console.print(f"Report: [bold]{report}[/bold]")
+    console.print(
+        "[dim]See it in the app: start `creature-lab app` in this folder (it shows the "
+        "check-ups under outputs/checkup).[/dim]"
+        if out is None
+        else f"[dim]Settings for mjlab, Isaac Lab and legged_gym: creature-lab robots train-next "
+        f"{out_dir}[/dim]"
+    )
+
+
+def _print_train_next(results) -> None:
+    """The first changes to try in training, one line each, per policy."""
+    from creature_lab.robots.advice import mass_from_runs, train_next
+
+    for item in results:
+        checkup = item.checkup
+        if checkup.mass_kg is None:
+            checkup = checkup.model_copy(update={"mass_kg": mass_from_runs(item.folder)})
+        advice = train_next(checkup)
+        if not advice:
+            continue
+        title = robot_info(checkup.robot).policy(checkup.policy).title
+        console.print(f"[bold]Train next[/bold] ({title}):")
+        for entry in advice[:4]:
+            console.print(f"  - {escape(entry.title)}: {escape(entry.evidence)}")
+
+
+@robots_app.command("train-next")
+def train_next_command(
+    results: Annotated[
+        Path, typer.Argument(help="A check-up folder (checkup.json), or one holding policies.")
+    ],
+    policy: Annotated[
+        str | None, typer.Option("--policy", help="The policy, when the folder holds several.")
+    ] = None,
+    framework: Annotated[
+        str | None,
+        typer.Option(
+            "--framework", help="Only this framework's settings: mjlab, isaaclab or legged_gym."
+        ),
+    ] = None,
+    json_out: Annotated[
+        Path | None, typer.Option("--json", help="Also write the advice as JSON.")
+    ] = None,
+) -> None:
+    """What a check-up's failures suggest changing in training: pushes, foot friction, motor
+    strength, command delay, carried mass or terrain, with a starting value and the setting to
+    change in mjlab, Isaac Lab and legged_gym (unitree_rl_gym). Reads saved results only."""
+    from creature_lab.robots.advice import FRAMEWORKS, mass_from_runs, train_next
+    from creature_lab.robots.checkup import read_checkup
+    from creature_lab.robots.compare import CompareError, find_checkup
+
+    try:
+        folder = find_checkup(results, policy)
+    except (CompareError, FileNotFoundError) as error:
+        console.print(f"[red]error:[/red] {escape(str(error))}")
+        raise typer.Exit(code=2) from error
+    checkup = read_checkup(folder)
+    if checkup.mass_kg is None:
+        checkup = checkup.model_copy(update={"mass_kg": mass_from_runs(folder)})
+    advice = train_next(checkup)
+    names = {
+        "mjlab": "mjlab",
+        "isaaclab": "Isaac Lab",
+        "isaac": "Isaac Lab",
+        "legged_gym": "legged_gym",
+        "unitree_rl_gym": "legged_gym",
+    }
+    wanted = FRAMEWORKS
+    if framework is not None:
+        if framework.lower() not in names:
+            console.print("[red]error:[/red] --framework is mjlab, isaaclab or legged_gym")
+            raise typer.Exit(code=2)
+        wanted = (names[framework.lower()],)
+    if not advice:
+        console.print("Nothing failed in this check-up: no change to suggest.")
+    for number, item in enumerate(advice, 1):
+        console.print(f"[bold]{number}. {escape(item.title)}[/bold]")
+        console.print(f"   {escape(item.evidence)}")
+        console.print(f"   {escape(item.change)}")
+        for name in wanted:
+            if name in item.settings:
+                console.print(f"   [dim]{name}:[/dim] {escape(item.settings[name])}")
+    if json_out is not None:
+        json_out.parent.mkdir(parents=True, exist_ok=True)
+        json_out.write_text(
+            json.dumps([item.to_dict() for item in advice], indent=2) + "\n", encoding="utf-8"
+        )
+        console.print(f"JSON: {json_out}")
 
 
 def _holdcheck(key: str, out_dir: Path) -> None:
@@ -820,6 +1013,17 @@ def compare_command(
             "the robot on the floor costs 2, one it recovers from costs 1."
         ),
     ] = 0,
+    alpha: Annotated[
+        float | None,
+        typer.Option(
+            "--alpha",
+            min=0.0001,
+            max=0.5,
+            help="Only call a change better or worse when it is beyond chance: Fisher's exact "
+            "test below this p (0.05 is usual). A change within the noise counts as the same; "
+            "one that rests on a single run each is inconclusive (check up with --repeats).",
+        ),
+    ] = None,
     json_out: Annotated[
         Path | None, typer.Option("--json", help="Also write the comparison as JSON.")
     ] = None,
@@ -837,7 +1041,12 @@ def compare_command(
 
     try:
         comparison = compare_folders(
-            before, after, policy=policy, tolerance=tolerance, allow_legacy=allow_legacy
+            before,
+            after,
+            policy=policy,
+            tolerance=tolerance,
+            allow_legacy=allow_legacy,
+            alpha=alpha,
         )
     except (CompareError, FileNotFoundError) as exc:
         console.print(f"[red]error:[/red] {exc}")
@@ -939,6 +1148,14 @@ def try_command(
     out: Annotated[
         Path | None, typer.Option("--out", help="Save the run (robot_run.json + states.npz).")
     ] = None,
+    json_out: Annotated[
+        Path | None,
+        typer.Option(
+            "--json",
+            help="Also write the result as JSON (the scenario, outcome, cause and evidence), for "
+            "a script or a notebook. '-' prints it instead of the table.",
+        ),
+    ] = None,
     yes: Annotated[bool, typer.Option("--yes", help="Accept the license notice.")] = False,
 ) -> None:
     """Run one test and explain it: a shove, a slippery floor, your plug-ins. About a second."""
@@ -969,8 +1186,28 @@ def try_command(
             terrain=terrain,
         )
     except (KeyError, PluginError, ValidationError) as error:
-        console.print(f"[red]{error}[/red]")
+        text = error.args[0] if isinstance(error, KeyError) and error.args else error
+        console.print(f"[red]{escape(str(text))}[/red]")
         raise typer.Exit(code=2) from error
+    if json_out is not None:
+        from creature_lab import VERSION
+        from creature_lab.mcp_server import _analysis
+
+        payload = {
+            "schema_id": "creature-lab.try/1",
+            "creature_lab": VERSION,
+            "robot": run.scenario.robot,
+            "policy": run.scenario.policy,
+            "scenario": run.scenario.model_dump(mode="json"),
+            **_analysis(why),
+            "run_folder": str(out) if out is not None else None,
+        }
+        text = json.dumps(payload, indent=2) + "\n"
+        if str(json_out) == "-":
+            sys.stdout.write(text)
+            return
+        json_out.parent.mkdir(parents=True, exist_ok=True)
+        json_out.write_text(text, encoding="utf-8")
     color = "green" if not why.fell else "red"
     lines = [f"[bold {color}]{why.verdict}[/bold {color}]"]
     if why.cause_text:
@@ -1207,7 +1444,10 @@ def doctor_command(
 def watch_command(
     run_folder: Annotated[
         Path,
-        typer.Argument(help="A training run's folder: exported policies (.onnx) appear in it."),
+        typer.Argument(
+            help="A training run's folder: exported policies (.onnx) or rsl_rl checkpoints "
+            "(model_1500.pt) appear in it."
+        ),
     ],
     robot: Annotated[str, typer.Option("--robot", help="The robot pack the policy is for.")],
     against: Annotated[
@@ -1237,8 +1477,9 @@ def watch_command(
 ) -> None:
     """Test every checkpoint a training run exports, and say which to keep.
 
-    Each new .onnx is added to the robot and run through a short suite on the CPU (a nominal walk,
-    side shoves across the stride, a weakened motor, a slippery floor, and your saved tests).
+    Each new export (.onnx, or model_N.pt where none is exported) is added to the robot and run
+    through a short suite on the CPU (a nominal walk, side shoves across the stride, a weakened
+    motor, a slippery floor, and your saved tests).
     history.json, report.md and history.svg show each case across checkpoints and where one first
     got worse. It only reads the run folder. Exit 0, or 1 if no checkpoint passes everything the
     baseline passes."""
@@ -1286,7 +1527,13 @@ robots_app.add_typer(checkpoint_app, name="checkpoint")
 @checkpoint_app.command("add")
 def checkpoint_add(
     robot: Annotated[str, typer.Argument(help="a robot (robots list) whose policy is a file")],
-    file: Annotated[Path, typer.Argument(help="Your policy: an .onnx (or .npz) file.")],
+    file: Annotated[
+        Path,
+        typer.Argument(
+            help="Your policy: .onnx, .pt (a TorchScript export, or an rsl_rl checkpoint such as "
+            "model_1500.pt) or .npz."
+        ),
+    ],
     key: Annotated[
         str | None, typer.Option("--key", help="Its name (default: the file's).")
     ] = None,
@@ -1309,7 +1556,10 @@ def checkpoint_add(
     except (CheckpointError, KeyError) as error:
         console.print(f"[red]error:[/red] {error}")
         raise typer.Exit(code=2) from error
-    console.print(f"Added policy [bold]{entry['key']}[/bold] ({entry['sha256'][:12]}...)")
+    source = f", {entry['source']}" if entry.get("source") else ""
+    console.print(f"Added policy [bold]{entry['key']}[/bold] ({entry['sha256'][:12]}...{source})")
+    for note in entry.get("notes", []):
+        console.print(f"[yellow]note:[/yellow] {escape(note)}")
     console.print(f"Run a test on it: creature-lab robots test TEST.json --policy {entry['key']}")
 
 

@@ -1907,3 +1907,19 @@ table.sizing th {
   white-space: nowrap;
   padding: 6px 10px;
 }
+
+/* Train next: what to change in training, from the check-up's failures. */
+.train-next {
+  margin: 0.6em 0 0;
+  padding-left: 1.2em;
+}
+.train-next li {
+  margin: 0 0 0.8em;
+}
+.train-next p {
+  margin: 0.25em 0 0;
+}
+.train-next code {
+  white-space: normal;
+  word-break: break-word;
+}

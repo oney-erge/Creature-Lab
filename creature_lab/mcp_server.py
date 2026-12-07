@@ -289,7 +289,11 @@ class Tools:
     ) -> dict:
         """The full check-up of one policy: shoves of rising strength at several moments of the
         stride, stairs, ramps, rough ground, stepping stones, weak motors, late commands, slippery
-        floors and loads, with the plug-ins on every test. Takes a minute or two."""
+        floors and loads, with the plug-ins on every test. Takes a minute or two. ``train_next``
+        lists what the failures suggest changing in training (pushes, foot friction, motor
+        strength, command delay, carried mass, terrain), with the setting in mjlab, Isaac Lab and
+        legged_gym."""
+        from creature_lab.robots.advice import train_next
         from creature_lab.robots.catalog import robot_info
         from creature_lab.robots.report import PolicyResult, write_report
         from creature_lab.sandbox import LicenseNotAccepted, robot_key
@@ -320,6 +324,7 @@ class Tools:
             "ran": True,
             "robot": key,
             "policy": checkup.policy,
+            "train_next": [item.to_dict() for item in train_next(checkup)],
             "never_falls_up_to_n": checkup.never_falls_up_to_n,
             "never_stays_down_up_to_n": checkup.never_stays_down_up_to_n,
             "baseline": checkup.baseline.verdict,
@@ -585,8 +590,10 @@ class Tools:
     def add_checkpoint(
         self, robot: str, file: str, key: str | None = None, title: str | None = None
     ) -> dict:
-        """Add a policy file (.onnx or .npz) of your own to a robot so tests can run it under the
-        name key. Nothing is copied; the file's hash is recorded."""
+        """Add a policy file of your own to a robot so tests can run it under the name key: .onnx,
+        .pt (a TorchScript export or an rsl_rl checkpoint such as model_1500.pt, read without
+        PyTorch) or .npz. Nothing is copied; the file's hash is recorded. ``notes`` warns, for
+        one, about an ONNX export whose memory restarts every step."""
         from creature_lab.robots.checkpoints import add_checkpoint
         from creature_lab.sandbox import robot_key
 

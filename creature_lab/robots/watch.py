@@ -1,7 +1,9 @@
 """Follow a training run: test every exported checkpoint as it appears, and say which to keep.
 
-``watch`` looks in a training run's folder for exported policies (``.onnx`` files). Each new one is
-added to the robot as a checkpoint and run through a short fixed suite on the CPU (a nominal walk,
+``watch`` looks in a training run's folder for exported policies (``.onnx`` files), or, in a run
+that exports none (legged_gym, unitree_rl_gym, Isaac Lab with rsl_rl), for its training
+checkpoints (``model_1500.pt``, read without PyTorch). Each new one is added to the robot as a
+checkpoint and run through a short fixed suite on the CPU (a nominal walk,
 side shoves across the stride, a weakened motor, a slippery floor) plus the saved regression tests
 you point it at. Every checkpoint adds a row to ``history.json``; ``report.md`` and ``history.svg``
 show each test across checkpoints, mark where one first got worse, and recommend a checkpoint.
@@ -91,7 +93,9 @@ def load_user_tests(folder: Path | None, robot: str) -> list[SuiteCase]:
 
 
 def find_checkpoints(run: Path) -> list[Path]:
-    """The exported policies in a run folder (``.onnx``, up to two folders down), oldest first."""
+    """The policies in a run folder, oldest first: its exported ``.onnx`` files (up to two folders
+    down), or, when it has none, its rsl_rl training checkpoints (``model_<iteration>.pt``, in
+    iteration order)."""
     run = Path(run)
     found = {
         path
@@ -99,7 +103,14 @@ def find_checkpoints(run: Path) -> list[Path]:
         for path in run.glob(pattern)
         if path.is_file()
     }
-    return sorted(found, key=lambda path: (path.stat().st_mtime, path.name))
+    if found:
+        return sorted(found, key=lambda path: (path.stat().st_mtime, path.name))
+    checkpoints = [
+        (int(match.group(1)), path)
+        for path in run.glob("model_*.pt")
+        if path.is_file() and (match := re.fullmatch(r"model_(\d+)\.pt", path.name))
+    ]
+    return [path for _, path in sorted(checkpoints)]
 
 
 def _label(path: Path, taken: set[str]) -> str:

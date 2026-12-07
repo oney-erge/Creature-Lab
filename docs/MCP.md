@@ -57,12 +57,12 @@ puts them elsewhere.
 | `download_robot` | Without `accept_license` it only returns the license notice; with it, downloads the robot. |
 | `run_test` | One walk with an optional shove, grip, load, command delay, terrain, weak motor and plug-ins; returns the verdict, cause and evidence, and saves the run. About a second. |
 | `explain_run` | Explains a saved run again, with the plug-ins and fall rules loaded now. |
-| `run_checkup` | The full check-up (shoves, terrain, damage, grip, loads) with plug-ins on every test; writes an HTML report. A minute or two. |
+| `run_checkup` | The full check-up (shoves, terrain, damage, grip, loads) with plug-ins on every test; writes an HTML report and returns `train_next`, what the failures suggest changing in training. A minute or two. |
 | `compare_checkups` | What got better or worse between two check-ups. Says `inconclusive` (with why) when the speed or the model differs. |
 | `diagnose_policy` | Why a walking policy does not walk: walks the pack, then again with one suspected mistake corrected at a time, and names the one change that works ([guide](ROBOT_PACKS.md)). |
 | `save_regression_test` | A run saved as a regression test: the case, a pass rule and what the run did ([guide](REGRESSION_TESTS.md)). |
 | `run_regression_test` | A saved test rerun on a policy or checkpoint: pass, fixed, fail, regression, still_failing or inconclusive, with the reasons. |
-| `add_checkpoint` | A policy file of yours added to a robot so tests can run it. |
+| `add_checkpoint` | A policy file of yours (`.onnx`, or a PyTorch `.pt` read without PyTorch) added to a robot so tests can run it; `notes` warns about an ONNX export whose memory restarts every step. |
 | `list_plugins` | The loaded disturbances, techniques and fall rules, with their settings. |
 | `plugin_template`, `plugin_folders`, `reload_plugins` | How to write a plug-in, where plug-in files are loaded from, and loading them again after a file is written. |
 | `import_robot` | Brings in the person's robot from its URDF, xacro or MuJoCo model with no trained policy (it holds its pose), and returns every joint, what was assumed and a trial. See [Import](IMPORT.md). |

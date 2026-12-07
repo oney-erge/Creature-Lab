@@ -216,7 +216,7 @@ def test_checkpoints_are_named_listed_and_never_replace_the_robots_own(lab):
         add_checkpoint("stick_biped", file, key="stand")
     with pytest.raises(CheckpointError, match="already added"):
         add_checkpoint("stick_biped", file, key="lean")
-    with pytest.raises(CheckpointError, match=".onnx or .npz"):
+    with pytest.raises(CheckpointError, match=r"\.onnx, \.pt"):
         add_checkpoint("stick_biped", lab / "pack" / "robot.toml")
     assert set(checkpoints("stick_biped")) == {"lean"}
     assert add_checkpoint("stick_biped", file, key="lean", replace=True)["key"] == "lean"

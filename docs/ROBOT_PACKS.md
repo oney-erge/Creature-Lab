@@ -20,7 +20,7 @@ my-robot/
 a stand-still policy. It needs no download.
 
 ```bash
-uv run creature-lab robots validate examples/robot-pack   # checks everything, walks it for 2 s
+uv run creature-lab robots validate examples/robot-pack   # checks everything, walks it for 10 s
 uv run creature-lab robots add examples/robot-pack        # remembers the folder
 uv run creature-lab robots checkup stick-biped            # report.html with every fall explained
 uv run creature-lab robots remove stick-biped             # forgets it; your files are untouched
@@ -28,6 +28,26 @@ uv run creature-lab robots remove stick-biped             # forgets it; your fil
 
 Copy the folder, replace the model and the policy with yours, and edit `robot.toml`.
 `validate` lists every problem in plain words; fix them and run it again.
+
+### Trained with unitree_rl_gym (or legged_gym's deploy step)
+
+unitree_rl_gym keeps everything a pack needs in its deploy config. One command drafts the pack
+from it, reading `motion.pt` directly (no PyTorch, no export step):
+
+```bash
+uv run creature-lab robots init --deploy unitree_rl_gym/deploy/deploy_mujoco/configs/g1.yaml
+uv run creature-lab robots validate unitree_rl_gym/resources/robots/g1_description
+```
+
+It takes the model from `xml_path` (the robot file `scene.xml` includes, since Creature Lab adds
+its own floor), copies the policy from `policy_path` beside it, and writes the gains, default pose,
+action scale, command and the observation layout `deploy_mujoco.py` builds (angular velocity,
+gravity, command, joints, velocities, last action and a 0.8 s stride clock, chosen by `num_obs`).
+Only the maker and license lines are left to fill in.
+
+For the Unitree G1, H1 and H1-2 themselves there is nothing to draft: add your own policy file to
+the built-in robot (`creature-lab robots checkpoint add unitree-g1 logs/.../motion.pt`) and your
+saved tests run on it beside Unitree's.
 
 ### Start from your own files
 
@@ -161,18 +181,32 @@ test). It is read from the joint's `actuatorfrcrange`, or the actuator's `forcer
   Unitree's G1 policy. The arrays are PyTorch's: `lstm_weight_ih_l0`, `lstm_weight_hh_l0`,
   `lstm_bias_ih_l0`, `lstm_bias_hh_l0`, `fc1_weight`, `fc1_bias`, `fc2_weight`, `fc2_bias`.
 
-A TorchScript `.pt` needs converting first. Policies that stack past observations or keep other
-hidden state are not supported yet.
+- **`.pt`**: a PyTorch file, read without PyTorch and without running anything in it: a
+  TorchScript export (legged_gym's and unitree_rl_gym's `export_policy_as_jit`, Isaac Lab's
+  `exported/policy.pt`, or any scripted `Sequential`), or an rsl_rl training checkpoint
+  (`model_1500.pt`, from legged_gym, Isaac Lab or mjlab). Linear layers with ELU, ReLU, Tanh,
+  LeakyReLU, SELU, Sigmoid or SiLU between them, an LSTM or GRU memory (any number of layers) and
+  an observation normalizer are supported. A training checkpoint does not save its activation:
+  ELU (rsl_rl's default) is assumed and `validate` says so.
 
-## When the robot falls in the 2-second trial
+A recurrent ONNX export runs when it carries its memory as inputs and outputs (Isaac Lab writes
+`obs, h_in, c_in -> actions, h_out, c_out`). A straight `torch.onnx.export` of a recurrent
+TorchScript policy keeps the LSTM but freezes its memory at zero: it may walk for a few seconds
+and then fall, and nothing in `robot.toml` can fix that. `validate`, `checkpoint add` and the
+doctor recognise such a file and say so; use the `.pt` itself. Policies that stack past
+observations are not supported yet.
 
-`validate` walks the robot for two seconds with no shove. If it falls, the pack is still usable
+## When the robot falls in the trial walk
+
+`validate` walks the robot for ten seconds with no shove, as long as the check-up's baseline. If it
+falls, the pack is still usable
 (a bad policy is a legitimate thing to check up), but the usual cause is a mismatch with training:
 
 - the observation terms, their order or their scales differ from training;
 - the default pose or the gains differ;
 - the model differs from the one the policy was trained on (masses, friction, joint limits);
-- the policy expects a different control or physics rate (only 50 Hz control is supported).
+- the policy expects a different control or physics rate (only 50 Hz control is supported);
+- a recurrent policy's memory was lost in export (see above: `validate` names it).
 
 ## The policy doctor: which setting is wrong?
 
@@ -230,10 +264,10 @@ arrays for a few seconds of a rollout of the trained policy: you need the enviro
 observation and the policy's output at each step, which every training framework can give.
 
 `robots init my-robot --run logs/my-run` drafts `robot.toml` from a training run: it copies the
-run's newest exported policy (`.onnx`, up to two folders down) into the pack folder and reads its
-metadata, as mjlab writes it. A run that has only checkpoints (`.pt`) needs exporting first.
-Reading an Isaac Lab run's saved environment settings is not built yet: its exported ONNX has no
-metadata, so `init` leaves those lines as TODO.
+run's newest exported policy (`.onnx`, up to two folders down, else its newest `.pt`, such as
+rsl_rl's `model_1500.pt`) into the pack folder and reads its metadata, as mjlab writes it.
+Reading an Isaac Lab run's saved environment settings (`params/env.yaml`) is not built yet, so
+for an Isaac Lab policy `init` leaves the observation lines as TODO.
 
 ## What is checked
 

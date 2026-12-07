@@ -72,6 +72,8 @@ class Diagnosis:
     elapsed_s: float = 0.0
     #: Where the pack differs from the policy's own record of its training (exact, when present).
     recorded: list[str] = field(default_factory=list)
+    #: Why the policy file's memory does not carry between steps (a frozen ONNX export), or None.
+    memory: str | None = None
 
     @property
     def fixes(self) -> list[Attempt]:
@@ -90,6 +92,9 @@ class Diagnosis:
         if self.status == "walks":
             return f"{head}. Nothing to fix."
         lines = [f"{head}."]
+        if self.memory:
+            # No setting in the pack can fix a policy file that forgets: say it first.
+            lines.append(f"First, the policy file itself: {self.memory}")
         if self.recorded:
             # The policy file says how it was trained: that beats any guess below.
             lines.append("The policy records how it was trained, and the pack differs:")
@@ -144,6 +149,7 @@ class Diagnosis:
             "seconds": self.seconds,
             "status": self.status,
             "recorded_differences": self.recorded,
+            "memory_warning": self.memory,
             "nominal": run(self.nominal),
             "fixes": [
                 {"key": a.trial.key, "words": a.trial.words, "hint": a.trial.hint}
@@ -424,6 +430,11 @@ def diagnose(
     nominal = runner(pack, policy, pack.spec, seconds)
     result = Diagnosis(pack.spec.key, policy, seconds, nominal)
     result.recorded = recorded_differences(pack, policy)
+    path = pack.policy_path(policy)
+    if path is not None:
+        from creature_lab.robots.policies import memory_warning
+
+        result.memory = memory_warning(path)
     if not nominal.walks:
         for trial in hypotheses(pack):
             say(f"trying: {trial.words}")

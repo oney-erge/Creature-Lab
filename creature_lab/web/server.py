@@ -263,7 +263,7 @@ def create_app(
                     "base": info.base,
                     #: A policy file of the person's can be added to a robot pack, not to the
                     #: hand-written adapters.
-                    "acceptsCheckpoints": info.pack,
+                    "acceptsCheckpoints": info.accepts_checkpoints,
                     "credit": info.credit,
                     "licenseNotice": info.license_notice,
                     "nonCommercial": info.non_commercial,
@@ -899,7 +899,12 @@ def create_app(
         except CheckpointError as error:
             raise HTTPException(422, str(error)) from error
         load_scene.cache_clear()
-        return {"policy": entry["key"], "title": entry["title"]}
+        return {
+            "policy": entry["key"],
+            "title": entry["title"],
+            "source": entry.get("source", ""),
+            "notes": entry.get("notes", []),
+        }
 
     @app.get("/api/plugins")
     def plugin_list() -> dict:

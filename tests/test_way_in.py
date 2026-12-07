@@ -1,0 +1,209 @@
+"""Bringing a policy trained elsewhere: checkpoints on the built-in G1, unitree_rl_gym deploy
+configs, the robot file a scene includes, and rsl_rl checkpoints in a run folder."""
+
+from __future__ import annotations
+
+import json
+import shutil
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+pytest.importorskip("mujoco")
+
+from creature_lab.robots.catalog import robot_info  # noqa: E402
+from creature_lab.robots.checkpoints import CheckpointError, add_checkpoint  # noqa: E402
+from creature_lab.robots.pack import register_pack  # noqa: E402
+from creature_lab.robots.packinit import (  # noqa: E402
+    _flat_yaml,
+    draft_pack,
+    read_deploy_config,
+    robot_model,
+)
+from creature_lab.robots.watch import find_checkpoints  # noqa: E402
+
+TORCH = Path(__file__).parent / "data" / "torch"
+EXAMPLE = Path(__file__).parents[1] / "examples" / "robot-pack"
+
+
+@pytest.fixture
+def cache(tmp_path, monkeypatch):
+    monkeypatch.setenv("CREATURE_LAB_ROBOTS_DIR", str(tmp_path / "cache"))
+    return tmp_path / "cache"
+
+
+def _g1_sized_npz(path: Path) -> Path:
+    """An LSTM policy with the G1's 47 inputs and 12 outputs (random weights)."""
+    rng = np.random.default_rng(0)
+    hidden = 4
+    np.savez(
+        path,
+        lstm_weight_ih_l0=rng.normal(size=(4 * hidden, 47)),
+        lstm_weight_hh_l0=rng.normal(size=(4 * hidden, hidden)),
+        lstm_bias_ih_l0=np.zeros(4 * hidden),
+        lstm_bias_hh_l0=np.zeros(4 * hidden),
+        fc1_weight=rng.normal(size=(6, hidden)),
+        fc1_bias=np.zeros(6),
+        fc2_weight=rng.normal(size=(12, 6)),
+        fc2_bias=np.zeros(12),
+    )
+    return path
+
+
+def test_the_builtin_g1_takes_a_checkpoint_of_its_own_shape(cache, tmp_path):
+    """unitree_rl_gym's G1 is built in: a policy trained for it goes straight in."""
+    entry = add_checkpoint("unitree_g1", _g1_sized_npz(tmp_path / "mine.npz"), key="mine")
+
+    assert entry["key"] == "mine"
+    assert [p.key for p in robot_info("unitree_g1").policies] == ["motion", "mine"]
+
+
+def test_a_checkpoint_of_another_shape_is_refused_with_the_sizes(cache):
+    with pytest.raises(CheckpointError, match="reads 5 numbers and outputs 3.*47 and outputs 12"):
+        add_checkpoint("unitree_g1", TORCH / "mlp_jit.pt")
+
+
+def test_a_pytorch_checkpoint_says_what_it_is_and_an_onnx_without_memory_is_flagged(
+    cache, tmp_path
+):
+    pack = tmp_path / "pack"
+    shutil.copytree(EXAMPLE, pack)
+    register_pack(pack)
+
+    added = add_checkpoint("stick_biped", TORCH / "rsl_rl_model_1500.pt", key="trained")
+    frozen = add_checkpoint("stick_biped", TORCH / "lstm_frozen.onnx", key="frozen")
+
+    assert added["source"] == "rsl_rl checkpoint (iteration 1500)"
+    assert any("ELU" in note for note in added["notes"])
+    assert any("restarts at zero" in note for note in frozen["notes"])
+
+
+def test_a_policy_file_of_no_kind_is_refused(cache, tmp_path):
+    other = tmp_path / "policy.h5"
+    other.write_bytes(b"x")
+    with pytest.raises(CheckpointError, match=r"\.onnx, \.pt"):
+        add_checkpoint("unitree_g1", other)
+
+
+def test_the_flat_yaml_of_a_deploy_config():
+    text = """
+# Total simulation time
+policy_path: "{LEGGED_GYM_ROOT_DIR}/deploy/pre_train/g1/motion.pt"
+simulation_dt: 0.002  # seconds
+kps: [100, 100,
+      150]
+cmd_init: [0.5, 0, 0]
+name: walker
+"""
+    data = _flat_yaml(text)
+    assert data["kps"] == [100, 100, 150]
+    assert data["simulation_dt"] == 0.002
+    assert data["policy_path"].startswith("{LEGGED_GYM_ROOT_DIR}")
+    assert data["name"] == "walker"
+
+
+def _unitree_layout(tmp_path: Path) -> Path:
+    """A unitree_rl_gym-shaped folder around the sample biped: its model under resources, a
+    scene that includes it, its policy under deploy/pre_train, and a deploy config."""
+    root = tmp_path / "unitree_rl_gym"
+    robot = root / "resources" / "robots" / "biped"
+    robot.mkdir(parents=True)
+    shutil.copy(EXAMPLE / "stick_biped.xml", robot / "biped.xml")
+    (robot / "scene.xml").write_text(
+        '<mujoco model="scene"><include file="biped.xml"/></mujoco>', encoding="utf-8"
+    )
+    (root / "deploy" / "pre_train" / "biped").mkdir(parents=True)
+    shutil.copy(EXAMPLE / "policy.onnx", root / "deploy" / "pre_train" / "biped" / "motion.onnx")
+    configs = root / "deploy" / "deploy_mujoco" / "configs"
+    configs.mkdir(parents=True)
+    (configs / "biped.yaml").write_text(
+        """policy_path: "{LEGGED_GYM_ROOT_DIR}/deploy/pre_train/biped/motion.onnx"
+xml_path: "{LEGGED_GYM_ROOT_DIR}/resources/robots/biped/scene.xml"
+simulation_dt: 0.002
+control_decimation: 10
+kps: [40, 40, 60, 40, 40, 60]
+kds: [1, 1, 2, 1, 1, 2]
+default_angles: [0.0, -0.2, 0.4,
+                 0.0, -0.2, 0.4]
+ang_vel_scale: 0.25
+dof_pos_scale: 1.0
+dof_vel_scale: 0.05
+action_scale: 0.25
+cmd_scale: [2.0, 2.0, 0.25]
+num_actions: 6
+num_obs: 29
+cmd_init: [0.4, 0, 0]
+""",
+        encoding="utf-8",
+    )
+    return configs / "biped.yaml"
+
+
+def test_a_deploy_config_drafts_the_whole_pack(tmp_path):
+    config = read_deploy_config(_unitree_layout(tmp_path))
+    assert config.model.name == "scene.xml" and config.policy.name == "motion.onnx"
+    assert config.control_dt == pytest.approx(0.02)
+
+    model = robot_model([config.model, *config.model.parent.glob("*.xml")])
+    assert model is not None and model.name == "biped.xml"  # not the scene, which has a floor
+
+    text = draft_pack(model, [], key="biped_rl_gym", title="Biped", deploy=config)
+    assert 'actuator = "pd"' in text and "walk_command = 0.4" in text
+    assert "left_knee = { default = 0.4, kp = 60, kd = 2 }" in text
+    assert 'term = "gait_phase"' in text and "scale = [2, 2, 0.25]" in text
+    assert "kp and kd are not in the policy" not in text
+
+
+def test_rsl_rl_checkpoints_are_followed_in_iteration_order(tmp_path):
+    run = tmp_path / "run"
+    run.mkdir()
+    for step in (1500, 50, 300):
+        (run / f"model_{step}.pt").write_bytes(b"x")
+    assert [p.name for p in find_checkpoints(run)] == [
+        "model_50.pt",
+        "model_300.pt",
+        "model_1500.pt",
+    ]
+    (run / "exported.onnx").write_bytes(b"x")  # an export wins: it is what the run says to use
+    assert [p.name for p in find_checkpoints(run)] == ["exported.onnx"]
+
+
+def _registered_example(tmp_path: Path) -> Path:
+    pack = tmp_path / "pack"
+    shutil.copytree(EXAMPLE, pack)
+    with (pack / "robot.toml").open("a", encoding="utf-8") as handle:
+        handle.write("\n[levels]\nshoves_n = [10]\npayloads_kg = [2]\n")
+    register_pack(pack)
+    return pack
+
+
+def test_a_check_up_with_repeats_counts_every_condition(cache, tmp_path):
+    from creature_lab.robots.checkup import run_checkup
+
+    _registered_example(tmp_path)
+    result = run_checkup("stick_biped", "stand", tmp_path / "out", phases=2, repeats=2)
+
+    assert result.shoves[0].total == 2
+    assert result.conditions and all(
+        c.runs == 2 and c.passes is not None for c in result.conditions
+    )
+    assert result.inputs.repeats == 2 and result.inputs.shove_phases == 2
+    assert result.mass_kg and result.mass_kg > 0
+
+
+def test_version_and_a_run_as_json(cache, tmp_path):
+    from typer.testing import CliRunner
+
+    from creature_lab import VERSION
+    from creature_lab.cli import app
+
+    runner = CliRunner()
+    assert runner.invoke(app, ["--version"]).stdout.strip() == f"creature-lab {VERSION}"
+
+    _registered_example(tmp_path)
+    result = runner.invoke(app, ["robots", "try", "stick_biped", "--seconds", "2", "--json", "-"])
+    assert result.exit_code == 0, result.stdout
+    payload = json.loads(result.stdout)
+    assert payload["schema_id"] == "creature-lab.try/1" and payload["robot"] == "stick_biped"
+    assert {"outcome", "verdict", "evidence", "scenario"} <= set(payload)

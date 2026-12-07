@@ -214,10 +214,17 @@ def test_a_policy_with_the_wrong_number_of_actions_is_caught(pack_copy):
 
 
 def test_an_unsupported_policy_file_says_what_to_do(pack_copy):
+    (pack_copy / "policy.h5").write_bytes(b"not a model")
+    edit(pack_copy, "robot.toml", 'file = "policy.onnx"', 'file = "policy.h5"')
+    report = validate_pack(pack_copy, simulate=False)
+    assert any(".onnx, .pt" in line for line in report.errors), report.errors
+
+
+def test_a_pt_that_is_not_pytorch_says_so(pack_copy):
     (pack_copy / "policy.pt").write_bytes(b"not a model")
     edit(pack_copy, "robot.toml", 'file = "policy.onnx"', 'file = "policy.pt"')
     report = validate_pack(pack_copy, simulate=False)
-    assert any(".onnx or .npz" in line for line in report.errors), report.errors
+    assert any("not a PyTorch zip archive" in line for line in report.errors), report.errors
 
 
 def test_a_robot_that_falls_in_the_trial_is_a_warning_not_an_error(pack_copy):

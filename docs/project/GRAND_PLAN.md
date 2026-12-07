@@ -728,6 +728,7 @@ code fix in them (a model fingerprint that ignores line endings) is in main and 
 | R2 | **The G1 training run.** mjlab's recipe for `standard`, trained again (same mjlab and seed, another GPU), every 50th iteration kept; `robots watch` on all 31 | Me | Done 2026-12-07 | None of the 31 matches `standard`, and the last is worse than iteration 1400 (a motor at 30% passes, fails, passes, fails as training goes on). The run is in `examples/watch/mjlab-g1-retrain`, in `docs/FOLLOW_A_RUN.md` and in the demo; the chart was redrawn to read at 31 checkpoints |
 | R3 | **Gate A, people.** Two newcomers and two enthusiasts, with the script and record sheet in the launch kit (`gate-a-sessions.md`) | You (recruit, watch); me (fix what they find) | This week | Four sheets, nothing they got stuck on left |
 | R4 | **The product gaps that matter before the soft launch**, in this order (below) | Me | Done 2026-12-07 | All six shipped: 1 to 3 in 0.7.1 (#110), 4 to 6 in 0.8.0. On the way: the sample's leaning checkpoint fell over before its shove (now it stands and falls to a 12 N shove), and the app aborted on a Linux computer with no display (now it picks OSMesa or EGL, or skips pictures). Checked in a real browser by `scripts/app_access_smoke.py` (a CI job) and `scripts/demo_smoke.py` |
+| R4b | **The way in, and trust** (persona tests, round 3, below) | Me | Built 2026-12-07, not released | A policy trained with unitree_rl_gym, legged_gym, Isaac Lab or mjlab goes in as its own `.pt`; a check-up says what to train next; a comparison says which changes are beyond chance |
 | R5 | **Soft launch and pilot.** Post the drafts; run comparisons for anyone who sends checkpoints; stop rule after two weeks | You post; me run | Mid-January, 2 to 3 weeks | One outside team compares and reruns a case without help |
 | R6 | **Gate B, then Product Hunt** on a Tuesday or Wednesday | You | Late January or early February | |
 | R7 | **After launch:** the endurance study (8.7), "Open in Rerun", the push-recovery map, public robustness cards and the challenge (6.5), the in-browser sandbox (6.7) | Me, by pilot demand | | |
@@ -756,8 +757,48 @@ robot cards in the sidebar; the report says every shove is sideways; a "what if"
 the new force; the app takes checkpoints one at a time (a folder of exports is CLI-only, `robots
 watch`).
 
+Persona tests, round 3 (2026-12-07; 0.8.1 candidate, real robot files from Unitree's
+unitree_rl_gym: the Go2's URDF with Collada meshes, the G1 and its `motion.pt`). Scores, as
+judged: easy to use 70%, useful 70%, would keep using about 45%, for someone who trains legged
+policies in MuJoCo. The real gap was not the check-up. It was three things around it:
+
+- **The way in.** A policy trained elsewhere had to be converted and its `robot.toml` written by
+  hand; the built-in G1 (exactly unitree_rl_gym's robot and policy) could not take a checkpoint;
+  a straight ONNX export of Unitree's LSTM passed `validate`'s 2 s trial and fell at 3.4 s.
+- **The way forward.** A check-up said why it fell, not what to change in training.
+- **Trust.** `compare` called a 3/4 to 2/4 change "worse" beside "p = 1.00", and called one-run
+  tests better or worse; a noisy-gyro technique gave "4 worse, 4 better", all noise.
+
+R4b, built in response (branch `agent/way-in-and-trust`, not released): `.pt` read without PyTorch
+(TorchScript exports and rsl_rl checkpoints, MLP, LSTM, GRU, normalizer; Unitree's `motion.pt`
+matches the shipped policy exactly); checkpoints on the built-in G1; `init --deploy` for
+unitree_rl_gym's deploy config, and the robot file a scene includes; frozen-memory ONNX caught and
+recurrent ONNX with memory inputs run; a ten-second trial; Train next (report, app, CLI, MCP) with
+mjlab, Isaac Lab and legged_gym settings; p-values on every changed row, `--phases`, `--repeats`,
+`--alpha`; `watch` on `model_N.pt`. With 16 phases and 5 repeats, two of the noisy gyro's ten
+changes were beyond chance.
+
+Next, in order, for the junior and senior roboticist:
+
+1. **Read an Isaac Lab run** (`params/env.yaml`, `agent.yaml`): observation terms and scales, the
+   joint order (Isaac Lab orders joints by its own tree, not the URDF's), actuator gains, default
+   pose, decimation. The largest way-in gap left: an Isaac Lab policy still needs its
+   observation lines written by hand.
+2. **Is it the simulator?** Rerun each failing and borderline case with the physics step halved,
+   softer and harder contacts and an elliptic friction cone; a verdict that flips is marked
+   fragile. The senior's question about any sim result.
+3. **The push-recovery map** (from R7): survival by direction, strength and moment of the stride,
+   one chart instead of a ladder.
+4. **From an imported robot to training:** a better default standing pose (zero brought into each
+   joint's range, not the middle of it: the Go2 crouched), and an mjlab task config written from
+   the pack (actuators, gains, pose, sensors), so a robot imported from its URDF can be trained.
+5. **A real robot's log beside the simulation:** the trace comparison extended to a recording
+   from hardware (mcap or rosbag).
+6. Small: MCP tools reject arguments they do not know (`force_n` ran an unshoved walk); a robot
+   that is not downloaded answers four requests with 409 in the browser console.
+
 Waiting for pilot demand, not before the soft launch: several cases in one test file (a folder of
-tests already works), reading Isaac Lab's saved run settings, training reward beside robustness.
+tests already works), training reward beside robustness.
 
 Not mine to decide: the three Dependabot pull requests (#87, #92 a security update, #93).
 

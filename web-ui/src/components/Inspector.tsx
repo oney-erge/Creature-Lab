@@ -1,4 +1,5 @@
 import { compareSentence, conditionStatus, did, dotLabel, dotsFor, limitText, outcomeLabel, outcomeTone, severity, totals, whatIfSentence } from "../format";
+import { TrainNext } from "./TrainNext";
 import type {
   CheckupSummary,
   OwnShove,
@@ -317,6 +318,9 @@ export function Inspector({
           <p className="muted small">{policy.baseline}</p>
           {sandbox && <ShareButton robot={robot.key} policy={policy.policy} />}
         </section>
+      )}
+      {policy?.trainNext && policy.trainNext.length > 0 && (
+        <TrainNext advice={policy.trainNext} policyTitle={policy.title} />
       )}
 
       {run && (

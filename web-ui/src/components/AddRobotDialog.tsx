@@ -119,8 +119,11 @@ export function AddRobotDialog({ onAdded, onCancel }: Props) {
         {have === "checkpoint" && (
           <p className="lede" data-testid="have-checkpoint">
             Open that robot in the list, then <strong>Add a checkpoint of your own</strong> under{" "}
-            <em>Regression tests</em>: your saved tests run on it beside the robot&apos;s own policy. A training run
-            that is still going can be followed with <code>creature-lab robots watch</code>.
+            <em>Regression tests</em>: your saved tests run on it beside the robot&apos;s own policy. An{" "}
+            <code>.onnx</code> or a PyTorch <code>.pt</code> works (a TorchScript export, or a training checkpoint
+            such as <code>model_1500.pt</code>), so a policy you trained for the Unitree G1, H1 or H1-2 with
+            unitree_rl_gym goes straight in. A training run that is still going can be followed with{" "}
+            <code>creature-lab robots watch</code>.
           </p>
         )}
         {have !== "checkpoint" && (

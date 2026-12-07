@@ -121,7 +121,7 @@ def run_sample(out: Path, progress=None) -> SampleResult:
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
 
-    say("unpacking the stick biped (a 70 cm two-legged sample robot)")
+    say("unpacking the sample biped (a 70 cm two-legged robot)")
     prepare_sample()
 
     say(f"shoving it with {SHOVE_N:g} N while it holds its pose")

@@ -33,13 +33,18 @@ uv run creature-lab mcp
 - `robots checkup <robot>` shoves a published robot with its trained policy and writes an HTML
   report that explains each fall (`robots list`, `robots fetch`, `robots film` and
   `robots loop` are its companions; `robots compare` and `robots card` read saved results to flag
-  regressions in CI and to write a README robustness card). See [Robot check-up](ROBOT_CHECKUP.md).
+  regressions in CI and to write a README robustness card). `--phases N` shoves each strength N
+  times (8) and `--repeats N` runs every other test N times from slightly different starts (1), so
+  `robots compare --alpha 0.05` can call only changes beyond chance. `robots train-next <results>`
+  says what the failures suggest changing in training, with the setting in mjlab, Isaac Lab and
+  legged_gym (`--framework`, `--json`). See [Robot check-up](ROBOT_CHECKUP.md).
 - `robots doctor <robot>` finds the one setting that stops a policy walking (`--policy`,
   `--seconds`, `--json`); `robots validate --trace <file>` compares a reference trace term by term;
   `robots record-trace <pack>` writes one; `robots init <folder> --run <run>` takes the policy
-  from a training run ([Robot packs](ROBOT_PACKS.md)).
+  from a training run, and `robots init --deploy <config.yaml>` drafts the whole pack from a
+  unitree_rl_gym deploy config ([Robot packs](ROBOT_PACKS.md)).
 - `robots watch <run> --robot R --against BASELINE` tests every checkpoint a training run exports
-  and recommends which to keep (`--tests`, `--once`, `--follow`, `--interval`, `--out`; exit 0, or
+  (its `.onnx` files, or its rsl_rl `model_N.pt` checkpoints when it exports none) and recommends which to keep (`--tests`, `--once`, `--follow`, `--interval`, `--out`; exit 0, or
   1 if none passes what the baseline passes) ([Follow a training run](FOLLOW_A_RUN.md)).
 - `robots sample` runs the whole workflow on a sample robot that ships in the package (shove it,
   save the run as a test, rerun the test on a second checkpoint): no download, about a second.
@@ -47,7 +52,9 @@ uv run creature-lab mcp
   `--within`, `--name`, `--view URL` where anyone can watch the case, `--out`); `robots test <file> --policy X [--against Y]` reruns it on a
   policy or checkpoint (`--out`, `--json`, `--markdown`, `--badge`, `--rerun-reference`; exit 0
   pass, 1 fail or regression, 3 inconclusive, 2 could not run); `robots checkpoint add|list|remove`
-  brings a policy file of your own. `robots try --angle DEG` shoves from any direction. See
+  brings a policy file of your own (`.onnx`, `.npz`, or a PyTorch `.pt`: a TorchScript export or
+  an rsl_rl checkpoint, read without PyTorch), including to the built-in Unitree G1.
+  `robots try --angle DEG` shoves from any direction. See
   [Save a failure as a test](REGRESSION_TESTS.md).
 - `robots import <file>` brings in a robot from its URDF, xacro or MuJoCo model with no trained
   policy (it holds its pose), and adds it: `--title`, `--maker`, `--key`, `--base free|fixed|auto`,
@@ -63,8 +70,9 @@ uv run creature-lab mcp
 - `robots init <folder>`, `robots validate <folder>`, `robots add <folder>` and `robots remove
   <robot>` check up your own MuJoCo robot and trained policy: [Bring your own robot](ROBOT_PACKS.md).
 - `robots try <robot>` runs one test and explains it in about a second: `--push N`, `--side`,
-  `--at S`, `--seconds`, `--grip`, `--payload KG`, `--delay MS`, `--terrain KEY`, `--policy`, and
-  `--out DIR` to save the run.
+  `--at S`, `--seconds`, `--grip`, `--payload KG`, `--delay MS`, `--terrain KEY`, `--policy`,
+  `--out DIR` to save the run, and `--json FILE` (or `-` for stdout) for a script or notebook.
+- `creature-lab --version` prints the version.
 - `--disturb NAME[:setting=value,...]` and `--technique NAME[:...]` (both repeatable) add sandbox
   plug-ins to `robots try` and to every test of `robots checkup`, whose result then compares with a
   plain check-up. `robots plugins list|add <folder>|remove <folder>|new <file>` manages them:

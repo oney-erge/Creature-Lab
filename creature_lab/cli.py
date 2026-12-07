@@ -60,10 +60,13 @@ from creature_lab.viewers.viser_viewer import DEFAULT_HOST, find_free_port
 
 app = typer.Typer(
     help=(
-        "Shove a real robot, see exactly why it fell, and prove the fix. Also a local lab for "
-        "designing, running, diagnosing, and improving modular robot creatures from JSON."
+        "Turn a robot's fall into a regression test: check up a walking policy (yours, from an "
+        ".onnx or a PyTorch .pt), see why it fell, rerun the case on every new checkpoint. Start "
+        "with `creature-lab app`, or `creature-lab robots --help` for the terminal. Also a local "
+        "lab for designing creatures from JSON."
     )
 )
+CLASSIC = "Creatures from JSON (the classic lab)"
 console = Console()
 
 ModelT = TypeVar("ModelT", bound=BaseModel)
@@ -382,8 +385,27 @@ def _app_is_installed() -> bool:
     return all(importlib.util.find_spec(name) is not None for name in ("fastapi", "uvicorn"))
 
 
+def _show_version(value: bool) -> None:
+    if value:
+        from creature_lab import VERSION
+
+        typer.echo(f"creature-lab {VERSION}")
+        raise typer.Exit()
+
+
 @app.callback(invoke_without_command=True)
-def _default(ctx: typer.Context) -> None:
+def _default(
+    ctx: typer.Context,
+    version: Annotated[
+        bool,
+        typer.Option(
+            "--version",
+            callback=_show_version,
+            is_eager=True,
+            help="Print the version and exit.",
+        ),
+    ] = False,
+) -> None:
     """Creature Lab: shove a real robot, see why it fell, and prove the fix.
 
     With no subcommand this opens the browser app. Use `creature-lab quick` for a
@@ -412,7 +434,7 @@ def _default(ctx: typer.Context) -> None:
     raise typer.Exit(code=2)
 
 
-@app.command("quick", rich_help_panel="Start Here")
+@app.command("quick", rich_help_panel=CLASSIC)
 def quick() -> None:
     """Run the built-in quadruped once in the terminal and print its score and diagnosis.
 
@@ -502,7 +524,7 @@ def _serve_app(port: int, host: str, open_browser: bool, checkups: Path) -> None
     uvicorn.run(create_app(checkups), host=host, port=port, log_level="warning")
 
 
-@app.command("mcp", rich_help_panel="Start Here")
+@app.command("mcp", rich_help_panel="AI assistants")
 def mcp_command(
     runs: Annotated[
         Path | None,
@@ -588,7 +610,7 @@ def web_app(
     _serve_app(port, host, open_browser, checkups)
 
 
-@app.command(rich_help_panel="Start Here")
+@app.command(rich_help_panel=CLASSIC)
 def demo(
     creature_path: Annotated[
         Path | None, typer.Argument(help="CreatureSpec JSON (overrides --creature).")
@@ -805,7 +827,7 @@ def validate(
         console.print("[green]ok[/green] creature and task are compatible")
 
 
-@app.command(rich_help_panel="Start Here")
+@app.command(rich_help_panel=CLASSIC)
 def build(
     creature_path: Annotated[
         Path | None,
@@ -2911,7 +2933,7 @@ def controller_validate(
 
 
 gallery_app = typer.Typer(help="Build static zoo gallery files.")
-app.add_typer(gallery_app, name="gallery", rich_help_panel="Start Here")
+app.add_typer(gallery_app, name="gallery", rich_help_panel=CLASSIC)
 
 
 def _gallery_failure_note(name: str, task_name: str) -> str:
@@ -3084,14 +3106,14 @@ def mirror_limb_cmd(
 
 
 zoo_app = typer.Typer(help="Browse and run the curated Creature Zoo.")
-app.add_typer(zoo_app, name="zoo", rich_help_panel="Start Here")
+app.add_typer(zoo_app, name="zoo", rich_help_panel=CLASSIC)
 
 app.add_typer(robots_app, name="robots", rich_help_panel="Start Here")
 
 failure_app = typer.Typer(
     help="Explore intentionally broken experiments and their expected causes."
 )
-app.add_typer(failure_app, name="failure", rich_help_panel="Start Here")
+app.add_typer(failure_app, name="failure", rich_help_panel=CLASSIC)
 
 
 @failure_app.command("list")
@@ -3382,6 +3404,11 @@ def import_urdf_cmd(
     )
     for warning in result.warnings:
         console.print(f"[yellow]warning:[/yellow] {warning}")
+
+
+# `--help` lists its panels in the order of their first command: "Start Here" (the app, then the
+# robots) leads, before the classic lab's commands.
+app.registered_commands.sort(key=lambda info: 0 if info.name == "app" else 1)
 
 
 if __name__ == "__main__":
