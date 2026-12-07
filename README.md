@@ -71,6 +71,9 @@ shove a robot, write a five-line balance reflex and prove it with a check-up.
 - **Play it live**: *Play live* runs the robot in real time in the app. Drag any part to push it,
   pose it with a slider per joint and watch each motor's torque, and change its load, gravity
   and floor while it runs.
+- **Draft a robot from its datasheets** through an AI assistant: it describes the parts and
+  joints from your documents, every number with a source, and Creature Lab builds it, checks
+  what does not add up and draws it ([guide](docs/DRAFT_A_ROBOT.md)).
 - **Bring your robot from its URDF or MuJoCo model**, with no trained policy:
   `robots import robot.urdf` holds it in its pose and says every value it had to assume. A robot on
   legs then gets shoves, a weak motor and loads. An arm gets a holding check (loads at its tip) and

@@ -38,6 +38,10 @@ uv run creature-lab mcp
   policy (it holds its pose), and adds it: `--title`, `--maker`, `--key`, `--base free|fixed|auto`,
   `--out <folder>`, `--replace`, `--no-check` ([Import](IMPORT.md)). `robots checkup` then runs
   the stand-still check-up on a robot on legs, or the holding check on an arm.
+- `robots draft <draft.json>` builds a robot from what its documents say (parts as shapes with
+  masses, joints with ranges, torques and speeds, each number with a source), imports it and
+  checks it; `robots check <robot> [--mass KG]` says what does not add up; `robots picture
+  <robot> [--out PNG]` draws it ([Draft a robot](DRAFT_A_ROBOT.md)).
 - `robots torques <robot>` sizes the motors: each joint's torque to hold the robot up, as a share
   of its limit (`--load KG` at an arm's tip or on a trunk, `--samples N` poses for an arm's worst
   case, `--json`).

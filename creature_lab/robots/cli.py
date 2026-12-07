@@ -456,6 +456,99 @@ def torques_command(
         console.print(f"[dim]{note}[/dim]")
 
 
+@robots_app.command("draft")
+def draft_command(
+    spec: Annotated[Path, typer.Argument(help="A robot draft (JSON): see docs/DRAFT_A_ROBOT.md.")],
+) -> None:
+    """Build a robot from what its documents say: parts as shapes with masses, joints with their
+    ranges, torques and speeds, each number with its source. Writes a URDF, imports it with no
+    trained policy, checks it, and lists what has no source or was assumed."""
+    import json
+
+    _require_mujoco()
+    from pydantic import ValidationError
+
+    from creature_lab.robots.draft import RobotDraft, draft_robot
+    from creature_lab.robots.importer import ImportFailed
+
+    try:
+        draft = RobotDraft.model_validate(json.loads(spec.read_text(encoding="utf-8")))
+    except (OSError, ValueError, ValidationError) as error:
+        console.print(f"[red]Not a robot draft.[/red] {error}")
+        raise typer.Exit(code=1) from error
+    try:
+        result = draft_robot(draft)
+    except (ImportFailed, PackError) as error:
+        console.print(f"[red]Not built.[/red] {error}")
+        raise typer.Exit(code=1) from error
+    shown = result["robot"].replace("_", "-")
+    console.print(
+        f"[green]Drafted {result['title']}[/green] ({result['robot']}): "
+        f"{len(result['joints'])} joints, {result['mass_kg']:.3g} kg, {result['base']}"
+    )
+    for line in result["unsourced"]:
+        console.print(f"[yellow]No source:[/yellow] {line}")
+    for line in result["assumed"]:
+        console.print(f"[yellow]Assumed:[/yellow] {line}")
+    for line in result["errors"] + result["problems"]:
+        console.print(f"[red]Problem:[/red] {line}")
+    for line in result["notes"]:
+        console.print(f"Note: {line}")
+    for name, value in result["facts"].items():
+        console.print(f"{name}: {value}")
+    console.print(f"URDF: {result['urdf']}")
+    console.print(
+        f"Next: creature-lab robots picture {shown}   creature-lab app (Play live)   "
+        f"creature-lab robots check {shown}"
+    )
+    if result["errors"] or result["problems"]:
+        raise typer.Exit(code=1)
+
+
+@robots_app.command("check")
+def check_command(
+    robot: Annotated[str, typer.Argument(help="A robot you added, imported or drafted.")],
+    mass: Annotated[
+        float | None, typer.Option("--mass", help="The total mass its documents state (kg).")
+    ] = None,
+) -> None:
+    """What does not add up: parts overlapping at rest, motors that cannot hold its default pose,
+    a total mass far from --mass, and whether it stands (or holds) by itself."""
+    key = _robot_arg(robot)
+    _require_mujoco()
+    from creature_lab.robots.robotcheck import check_robot
+
+    result = check_robot(key, mass)
+    for line in result["problems"]:
+        console.print(f"[red]Problem:[/red] {line}")
+    for line in result["notes"]:
+        console.print(f"[yellow]Note:[/yellow] {line}")
+    for name, value in result["facts"].items():
+        console.print(f"{name}: {value}")
+    if result["ok"]:
+        console.print("[green]Nothing that does not add up.[/green]")
+    else:
+        raise typer.Exit(code=1)
+
+
+@robots_app.command("picture")
+def picture_command(
+    robot: Annotated[str, typer.Argument(help="A robot you added, imported or drafted.")],
+    out: Annotated[Path | None, typer.Option("--out", help="PNG file to write.")] = None,
+) -> None:
+    """Draw the robot in its default pose, to compare with its drawings."""
+    key = _robot_arg(robot)
+    _require_mujoco()
+    from creature_lab.robots.robotcheck import picture
+
+    try:
+        path = picture(key, out or Path(f"{key}.png"))
+    except RuntimeError as error:
+        console.print(f"[red]No picture.[/red] {error}")
+        raise typer.Exit(code=1) from error
+    console.print(f"Picture: [bold]{path}[/bold]")
+
+
 @robots_app.command("remove")
 def remove(
     robot: Annotated[str, typer.Argument(help="The key of a robot you added.")],

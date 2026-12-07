@@ -103,6 +103,10 @@ uv run creature-lab validate examples/tripod.json --task examples/crawl_forward.
   extra). A model file is data: parse it, never run it, and never download from it. Every value
   the file does not give is assumed out loud, in `robot.toml`'s `[imported]` table.
   `holdcheck.py` (an arm's check-up) and `torques.py` (motor sizing) use MuJoCo like `rollout.py`.
+  `draft.py` turns a robot described from its documents (shapes, masses, joints, a source per
+  number) into a URDF and imports it; `robotcheck.py` checks any robot and draws it. Creature
+  Lab ships no language model: the assistant writes the draft, these give it the format and the
+  checks.
 - `creature_lab/mcp_server.py` serves the robots and plug-ins to AI assistants (optional `mcp`
   extra, stdio). stdout is the protocol, so it never prints; its tools are plain functions on
   `Tools` (tested without MCP). It never accepts a robot's license for a person:

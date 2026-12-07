@@ -38,7 +38,15 @@ A person's own robot comes in with import_robot from its URDF or MuJoCo model, w
 policy: it holds its pose. Tell the person every value the import says it assumed (torque \
 limits, servo gains, the default pose) and ask for the real ones. A robot on legs then gets \
 run_test and run_checkup (shoves while standing, a weak motor, loads); an arm gets run_checkup \
-(its holding check: loads at its tip) and robot_torques (motor sizing)."""
+(its holding check: loads at its tip) and robot_torques (motor sizing).
+
+A robot that exists only on paper (datasheets, drawings, notes) is drafted with draft_robot: \
+read the person's documents, describe each part as a simple shape with its mass and each joint \
+with its axis, range, torque and speed, and give every number a source ("datasheet p. 4"). \
+draft_template shows the format. draft_robot builds it, imports it and checks it; then show \
+the person what it lists as unsourced or assumed and ask for those values, show_robot to compare \
+the picture with their drawings, and check_robot again after each correction. Never invent a \
+number silently: a guess goes in with a source that says it is assumed."""
 
 
 def _runs_root(runs_dir: Path | None) -> Path:
@@ -434,6 +442,44 @@ class Tools:
             return {"error": "load_kg is 0 to 2000"}
         return motor_sizing(robot_key(robot), load_kg=load_kg).to_dict()
 
+    def draft_template(self) -> dict:
+        """The format draft_robot takes: an example (a small desk arm, every number sourced) and
+        the JSON schema. Parts are simple shapes (box, cylinder, sphere, capsule) with a mass;
+        each part but the base has a joint to its parent with an axis, a range in degrees (metres
+        for a slide), a torque (N·m) and a speed (deg/s), and a "sources" entry per number."""
+        from creature_lab.robots.draft import RobotDraft
+
+        return {"example": _DRAFT_EXAMPLE, "schema": RobotDraft.model_json_schema()}
+
+    def draft_robot(self, draft: dict) -> dict:
+        """Build a robot from what its documents say (the format: draft_template). It writes a
+        URDF, imports it with no trained policy (it holds its pose), checks it, and returns what
+        was given without a source, what was assumed, and any problem (parts overlapping at rest,
+        a motor that cannot hold it up, a total mass that does not match). Drafting the same
+        name again replaces the earlier draft."""
+        from creature_lab.robots.draft import RobotDraft, draft_robot
+
+        return draft_robot(RobotDraft.model_validate(draft))
+
+    def check_robot(self, robot: str, total_mass_kg: float | None = None) -> dict:
+        """What does not add up about a robot: parts overlapping at rest, motors that cannot hold
+        its default pose, a total mass far from total_mass_kg, and whether it stands (or holds)
+        by itself."""
+        from creature_lab.robots.robotcheck import check_robot
+        from creature_lab.sandbox import robot_key
+
+        return check_robot(robot_key(robot), total_mass_kg)
+
+    def show_robot(self, robot: str) -> dict:
+        """A picture of the robot in its default pose, three-quarters on (a PNG file; the
+        assistant also receives it as an image), to compare with its drawings."""
+        from creature_lab.robots.robotcheck import picture
+        from creature_lab.sandbox import robot_key
+
+        key = robot_key(robot)
+        path = picture(key, self.runs_dir / "pictures" / f"{key}-{_stamp()}.png")
+        return {"robot": key, "picture": str(path)}
+
     def compare_checkups(self, before_folder: str, after_folder: str) -> dict:
         """What got better or worse between two check-ups of the same robot (folders returned by
         run_checkup or written by `creature-lab robots checkup`)."""
@@ -460,6 +506,8 @@ READ_ONLY = (
     "plugin_template",
     "explain_run",
     "robot_torques",
+    "draft_template",
+    "check_robot",
 )
 TOOL_NAMES = (
     "list_robots",
@@ -474,7 +522,95 @@ TOOL_NAMES = (
     "compare_checkups",
     "import_robot",
     "robot_torques",
+    "draft_template",
+    "draft_robot",
+    "check_robot",
+    "show_robot",
 )
+
+#: draft_template's example: a small desk arm, as an assistant would write it from a datasheet.
+_DRAFT_EXAMPLE = {
+    "name": "Desk arm",
+    "maker": "Example Robotics",
+    "base": "fixed",
+    "total_mass_kg": 2.8,
+    "documents": ["DA-4 datasheet rev C", "DA-4 assembly drawing"],
+    "links": [
+        {
+            "name": "base",
+            "shape": "cylinder",
+            "size": [0.07, 0.06],
+            "mass_kg": 1.2,
+            "sources": {"mass_kg": "datasheet p. 2", "size": "drawing A-1"},
+        },
+        {
+            "name": "turret",
+            "parent": "base",
+            "joint": "yaw",
+            "axis": [0, 0, 1],
+            "origin": [0, 0, 0.03],
+            "range": [-170, 170],
+            "torque": 4.0,
+            "speed": 180,
+            "shape": "cylinder",
+            "size": [0.045, 0.08],
+            "along": "z",
+            "mass_kg": 0.5,
+            "sources": {
+                "mass_kg": "datasheet p. 2",
+                "torque": "datasheet p. 3 (J1 rated torque)",
+                "range": "datasheet p. 3",
+                "speed": "datasheet p. 3",
+                "size": "drawing A-2",
+                "origin": "drawing A-2",
+            },
+        },
+        {
+            "name": "upper_arm",
+            "parent": "turret",
+            "joint": "shoulder",
+            "axis": [0, 1, 0],
+            "origin": [0, 0, 0.08],
+            "range": [-90, 90],
+            "torque": 6.0,
+            "speed": 120,
+            "shape": "box",
+            "size": [0.25, 0.05, 0.05],
+            "along": "x",
+            "mass_kg": 0.7,
+            "sources": {
+                "mass_kg": "datasheet p. 2",
+                "torque": "datasheet p. 3 (J2 rated torque)",
+                "range": "datasheet p. 3",
+                "speed": "datasheet p. 3",
+                "size": "drawing A-3",
+                "origin": "drawing A-3",
+            },
+        },
+        {
+            "name": "forearm",
+            "parent": "upper_arm",
+            "joint": "elbow",
+            "axis": [0, 1, 0],
+            "origin": [0.25, 0, 0],
+            "range": [-135, 135],
+            "torque": 3.0,
+            "speed": 120,
+            "shape": "box",
+            "size": [0.2, 0.04, 0.04],
+            "along": "x",
+            "mass_kg": 0.4,
+            "sources": {
+                "mass_kg": "datasheet p. 2",
+                "torque": "assumed: J3 is the same servo as J4 x 2.5, not in the datasheet",
+                "range": "datasheet p. 3",
+                "speed": "datasheet p. 3",
+                "size": "drawing A-4",
+                "origin": "drawing A-4",
+            },
+        },
+    ],
+}
 
 
 def _answer_mistakes(method):
@@ -496,8 +632,23 @@ def _answer_mistakes(method):
             return {"error": f"invalid value: {problems}"}
         except KeyError as error:
             return {"error": str(error.args[0]) if error.args else "not found"}
-        except (PluginError, ValueError, FileNotFoundError) as error:
+        except (PluginError, ValueError, FileNotFoundError, RuntimeError) as error:
             return {"error": str(error)}
+
+    return tool
+
+
+def _with_picture(method):
+    """show_robot's answer plus the picture itself, as an image the assistant can look at."""
+
+    @functools.wraps(method)
+    def tool(*args, **kwargs):
+        answer = method(*args, **kwargs)
+        if not isinstance(answer, dict) or "picture" not in answer:
+            return answer
+        from mcp.server.mcpserver import Image
+
+        return [answer, Image(path=answer["picture"])]
 
     return tool
 
@@ -522,7 +673,10 @@ def build_server(runs_dir: Path | None = None):
             destructive_hint=False,
             open_world_hint=name == "download_robot",
         )
-        server.tool(name=name, annotations=annotations)(_answer_mistakes(method))
+        tool = _answer_mistakes(method)
+        if name == "show_robot":
+            tool = _with_picture(tool)
+        server.tool(name=name, annotations=annotations)(tool)
     return server
 
 
