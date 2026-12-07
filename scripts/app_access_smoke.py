@@ -288,11 +288,13 @@ def main() -> int:
     port = free_port()
     command = [_executable(), "app", "--port", str(port), "--no-open-browser"]
     command += ["--checkups", str(home / "checkups")]
+    log_path = options.shots / "app.log"  # the server's own output, kept for a failure
+    log = log_path.open("w", encoding="utf-8")
     proc = subprocess.Popen(
         command,
         env=env,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
+        stdout=log,
+        stderr=subprocess.STDOUT,
         start_new_session=sys.platform != "win32",
     )
     url = f"http://127.0.0.1:{port}/"
@@ -321,11 +323,18 @@ def main() -> int:
             calm.screenshot(path=str(options.shots / "reduced-motion.png"))
             browser.close()
     finally:
+        died = proc.poll()
         _stop(proc)
+        log.close()
         shutil.rmtree(home, ignore_errors=True)
     for line in check.failures:
         print(f"  - {line}", file=sys.stderr)
-    return 1 if check.failures else 0
+    if check.failures or died is not None:
+        if died is not None:
+            print(f"the app exited during the checks (code {died})", file=sys.stderr)
+        tail = log_path.read_text(encoding="utf-8", errors="replace").splitlines()[-40:]
+        print("the app's last lines:", *tail, sep="\n  ", file=sys.stderr)
+    return 1 if check.failures or died is not None else 0
 
 
 if __name__ == "__main__":
