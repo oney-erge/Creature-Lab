@@ -719,11 +719,12 @@ Ask; don't track.
 Released on 2026-12-07: **0.6.0** (Phase 7: import, live play, documents to robot) and **0.7.0**
 (Phase 8.1 to 8.5: the trustworthy comparison, regression tests and checkpoints, the policy doctor,
 following a training run, the first minute). Pull requests #95 to #105 are merged; main matches
-the tested stack exactly.
+the tested stack exactly. Checking the release (R1) found three faults, fixed in #107 to #109; the
+code fix in them (a model fingerprint that ignores line endings) is in main and ships with R4.
 
 | # | Step | Who | When | Done when |
 | --- | --- | --- | --- | --- |
-| R1 | **Check the release.** Both release runs pass and publish to PyPI; the release smoke installs 0.7.0 on Linux, macOS and Windows with the same verdicts; the demo is rebuilt and passes its phone and no-WebGL check | Me | Today | All four runs green, or a fix released as 0.7.1 |
+| R1 | **Check the release.** Both release runs pass and publish to PyPI; the release smoke installs 0.7.0 on Linux, macOS and Windows with the same verdicts; the demo is rebuilt and passes its phone and no-WebGL check | Me | Done 2026-12-07 | Both release runs published. The first release smoke failed on all three systems: it raced PyPI's package index (#107); the checked-in G1 test carried a Windows checkout's model hash, and uv picked Python 3.15, which onnxruntime has no packages for (#108: the fingerprint ignores line endings, every `uvx` line asks for `--python 3.12`). The rerun on the published 0.7.0 passes on Linux, macOS and Windows with the same verdicts: the G1 test `fixed` on each, the strong-shove policy 4.155 m on each, install and sample 5 to 6 s. Both demos rebuilt; 0.7.0's passed at desktop width, phone width and without WebGL, and is live (its install line gains `--python 3.12` at the next demo build). #109 makes the same-answer check compare every pair of systems, and a fall by its time (a fallen body slid 2.7 to 3.3 m) |
 | R2 | **The G1 training run.** Queued behind the speclab campaign; it keeps every checkpoint's policy. Then `robots watch` on it, and its chart in the demo and the gallery | Me (automatic, then one step) | Tonight, then a short PR | A real robustness-over-training chart on the demo |
 | R3 | **Gate A, people.** Two newcomers and two enthusiasts, with the script and record sheet in the launch kit (`gate-a-sessions.md`) | You (recruit, watch); me (fix what they find) | This week | Four sheets, nothing they got stuck on left |
 | R4 | **The product gaps that matter before the soft launch**, in this order (below) | Me | About a week | Each one shipped and checked in a real browser |
@@ -744,6 +745,9 @@ R4, the product gaps, in order (each from the plan above):
    timing and the pass rule's version, in check-ups and saved tests (8.1).
 6. **A shareable view link** inside a saved test, for runs that are in a public demo (8.2).
 
+Release R4 as 0.7.1 once items 1 to 3 are in (they are what the gate A people sessions meet), with
+the fingerprint fix from #108; items 4 to 6 follow in 0.8.0.
+
 Waiting for pilot demand, not before the soft launch: several cases in one test file (a folder of
 tests already works), reading Isaac Lab's saved run settings, training reward beside robustness.
 
@@ -753,9 +757,9 @@ Not mine to decide: the three Dependabot pull requests (#87, #92 a security upda
 
 | Step | Built (pull request) | Not built, or not verified |
 | --- | --- | --- |
-| 8.0 | Phase 7 is in #95 to #97, awaiting the owner's merges and the 0.6.0 release | Everything below is stacked on those |
-| 8.1 | Recorded inputs (schema 2), inconclusive comparisons, three endings (walked, stalled, fell), case-seeded disturbances, one weakened motor for all policies, exact tests, CI exit codes, shoves from any direction, speed recovery (#99) | The same decision on Windows, macOS and Linux (only Windows run); a pass rule's margin; rates are decided by `--tolerance` and shown with their p-value, not gated by significance |
-| 8.2 | `save-test`, `test`, `checkpoint`, the app's panel (save, open, run on a checkpoint), CI example, badge, assistant tools (#100) | A "recorded view link" inside a test; the recorded 400 N case is not yet a checked-in example test |
+| 8.0 | Phase 7 (#95 to #98), released as 0.6.0; 8.1 to 8.5 released as 0.7.0 | |
+| 8.1 | Recorded inputs (schema 2), inconclusive comparisons, three endings (walked, stalled, fell), case-seeded disturbances, one weakened motor for all policies, exact tests, CI exit codes, shoves from any direction, speed recovery (#99) | A pass rule's margin (the same decision on Windows, macOS and Linux is now checked on every release by the release smoke); rates are decided by `--tolerance` and shown with their p-value, not gated by significance |
+| 8.2 | `save-test`, `test`, `checkpoint`, the app's panel (save, open, run on a checkpoint), CI example, badge, assistant tools (#100) | A "recorded view link" inside a test (R4 item 6). The recorded 400 N case is checked in as `examples/regression/g1-shove-400N.test.json` |
 | 8.3 | The demo opens on the recorded pair with a sentence, stills and the numbers; `robots sample` (#100); the first-difference pin, measured-versus-reading labels, the in-app sample button, the notebook section, phone width and no-WebGL checked in a real browser (pre-release PR) | "Foot slid" style labels; comprehension tests with newcomers; keyboard and reduced-motion checks (not run); the notebook in real Colab (the commands were run locally) |
 | 8.4 | `robots doctor`, `validate --trace`, `record-trace`, `init --run`, `diagnose_policy` (#101) | Reading an Isaac Lab run's settings; a control period other than 50 Hz; a quaternion order; no external mjlab or Isaac Lab policy tried yet |
 | 8.5 | `robots watch` with `history.json`, `report.md`, `history.svg` and a recommendation (#102); the chart and recommendation in the app (pre-release PR) | Training reward beside robustness; a real training run (queued behind the speclab campaign, see #104). No export hook is needed: mjlab exports at every save, and `copy_exports.py` keeps each version |
