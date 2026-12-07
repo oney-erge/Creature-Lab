@@ -187,3 +187,18 @@ def test_the_command_tests_the_run_and_writes_the_report(lab):
         ).exit_code
         == 2
     )
+
+
+def test_a_run_that_exports_over_one_file_gets_a_column_per_save(lab):
+    """mjlab's velocity runner rewrites <run>/<run>.onnx at every save: each version is new content
+    at the same path, named after the newest checkpoint beside it."""
+    tmp, _ = lab
+    run = tmp / "logs" / "mjlab" / "2026-12-06_chart"
+    run.mkdir(parents=True)
+    onnx = run / "2026-12-06_chart.onnx"
+    for iteration, bias in ((50, [0.0] * 6), (100, [0.2, 0, 0, 0.2, 0, 0])):
+        (run / f"model_{iteration}.pt").write_bytes(b"checkpoint")
+        _policy(onnx, bias, 1_000_000 + iteration)
+        history = watch(run, "stick_biped", tmp / "out", against="stand", once=True)
+
+    assert [row["label"] for row in history["checkpoints"]] == ["2026-12-06_chart", "step_00100"]

@@ -87,6 +87,11 @@ def test_compare_checkups_reports_what_changed_with_a_technique(stick_biped):
     assert comparison["robot"] == "stick_biped" and len(comparison["changes"]) > 10
     assert comparison["summary"] and isinstance(comparison["worse"], list)
     assert "error" in tools.compare_checkups(str(stick_biped), str(stick_biped))
+    assert comparison["status"] in ("pass", "regression", "inconclusive")
+    same = tools.compare_checkups(
+        plain["checkup_folder"], plain["checkup_folder"], allow_legacy=True
+    )
+    assert same["status"] == "pass" and same["blockers"] == []
 
 
 mcp = pytest.importorskip("mcp")

@@ -67,14 +67,15 @@ def disagreements(verdicts: dict[str, dict], distance: float, time: float) -> li
 
 def table(verdicts: dict[str, dict]) -> str:
     lines = [
-        "| System | Sample | G1 400 N test | Strong-shove | Small-shove |",
-        "| --- | --- | --- | --- | --- |",
+        "| System | Install + sample | Sample | G1 400 N test | Strong-shove | Small-shove |",
+        "| --- | --- | --- | --- | --- | --- |",
     ]
     for system, v in sorted(verdicts.items()):
         g1 = v.get("g1", {})
         cand, ref = g1.get("candidate", {}), g1.get("reference", {})
         lines.append(
-            f"| {system} | {v.get('sample_status')} | {v.get('g1_status')} | "
+            f"| {system} | {v.get('install_and_sample_s', '?')} s | {v.get('sample_status')} | "
+            f"{v.get('g1_status')} | "
             f"{cand.get('outcome')} {cand.get('distance_m')} m | "
             f"{ref.get('outcome')} {ref.get('distance_m')} m |"
         )

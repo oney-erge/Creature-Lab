@@ -27,4 +27,5 @@ python train_shoved.py Mjlab-G1-Flat-Shoved \
   --agent.run-name shoved_ft --agent.logger tensorboard \
   --agent.resume True --agent.load-run '.*_stock$' --agent.load-checkpoint 'model_900.pt'
 
-# Each run leaves <run>/<run>.onnx beside its checkpoints (mjlab exports it when training ends).
+# Each run leaves <run>/<run>.onnx beside its checkpoints: mjlab's velocity runner rewrites it at
+# every checkpoint save, so the last one remains (train_for_watch.sh keeps every version).
