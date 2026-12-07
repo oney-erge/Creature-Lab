@@ -59,6 +59,7 @@ puts them elsewhere.
 | `explain_run` | Explains a saved run again, with the plug-ins and fall rules loaded now. |
 | `run_checkup` | The full check-up (shoves, terrain, damage, grip, loads) with plug-ins on every test; writes an HTML report. A minute or two. |
 | `compare_checkups` | What got better or worse between two check-ups. Says `inconclusive` (with why) when the speed or the model differs. |
+| `diagnose_policy` | Why a walking policy does not walk: walks the pack, then again with one suspected mistake corrected at a time, and names the one change that works ([guide](ROBOT_PACKS.md)). |
 | `save_regression_test` | A run saved as a regression test: the case, a pass rule and what the run did ([guide](REGRESSION_TESTS.md)). |
 | `run_regression_test` | A saved test rerun on a policy or checkpoint: pass, fixed, fail, regression, still_failing or inconclusive, with the reasons. |
 | `add_checkpoint` | A policy file of yours added to a robot so tests can run it. |

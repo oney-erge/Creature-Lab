@@ -34,6 +34,10 @@ uv run creature-lab mcp
   report that explains each fall (`robots list`, `robots fetch`, `robots film` and
   `robots loop` are its companions; `robots compare` and `robots card` read saved results to flag
   regressions in CI and to write a README robustness card). See [Robot check-up](ROBOT_CHECKUP.md).
+- `robots doctor <robot>` finds the one setting that stops a policy walking (`--policy`,
+  `--seconds`, `--json`); `robots validate --trace <file>` compares a reference trace term by term;
+  `robots record-trace <pack>` writes one; `robots init <folder> --run <run>` takes the policy
+  from a training run ([Robot packs](ROBOT_PACKS.md)).
 - `robots sample` runs the whole workflow on a sample robot that ships in the package (shove it,
   save the run as a test, rerun the test on a second checkpoint): no download, about a second.
 - `robots save-test <run>` saves a run as a regression test (`--rule stays_up|walks|recovers_speed`,

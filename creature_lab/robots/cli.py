@@ -189,18 +189,40 @@ def init(
         str | None, typer.Option(help="The robot's name (default: the folder name).")
     ] = None,
     force: Annotated[bool, typer.Option("--force", help="Replace an existing robot.toml.")] = False,
+    run: Annotated[
+        Path | None,
+        typer.Option(
+            "--run",
+            help="A training run's folder: its newest exported policy (.onnx, up to two folders "
+            "down) is copied into FOLDER and used.",
+        ),
+    ] = None,
 ) -> None:
     """Draft robot.toml from your model and policies, reading what they already say.
 
     Joint order, gains, default pose, action scales and the observation layout come from an ONNX
     policy's metadata (mjlab writes it) and from the model; what only you know is left as TODO.
+    With --run, the policy is the newest one a training run exported.
     """
-    from creature_lab.robots.packinit import draft_pack, write_draft
+    import shutil
+
+    from creature_lab.robots.packinit import draft_pack, find_exported_policy, write_draft
 
     folder = folder.expanduser().resolve()
     if not folder.is_dir():
         console.print(f"[red]{folder} is not a folder.[/red]")
         raise typer.Exit(code=1)
+    if run is not None:
+        try:
+            exported = find_exported_policy(run)
+        except ValueError as error:
+            console.print(f"[red]{error}[/red]", highlight=False)
+            raise typer.Exit(code=1) from error
+        target_file = folder / exported.name
+        if exported.resolve() != target_file.resolve():
+            shutil.copy2(exported, target_file)
+        console.print(f"Policy from the run: [bold]{exported}[/bold]")
+        policy = [Path(exported.name)]
     models = (
         [model.expanduser()]
         if model
@@ -244,6 +266,17 @@ def validate(
     trial: Annotated[
         bool, typer.Option("--trial/--no-trial", help="Also walk the robot for two seconds.")
     ] = True,
+    trace: Annotated[
+        Path | None,
+        typer.Option(
+            "--trace",
+            help="A reference trace recorded where the policy was trained (.npz, see "
+            "docs/ROBOT_PACKS.md): compare what the policy was told and answered, term by term.",
+        ),
+    ] = None,
+    policy: Annotated[
+        str | None, typer.Option("--policy", help="With --trace: the policy to check.")
+    ] = None,
 ) -> None:
     """Check your own robot pack: every likely mistake in plain words, then a short trial walk."""
     from creature_lab.robots.packcheck import validate_pack
@@ -253,7 +286,52 @@ def validate(
     if not report.ok:
         console.print("[red]Not usable yet.[/red] Fix the errors above and run this again.")
         raise typer.Exit(code=1)
+    if trace is not None:
+        from creature_lab.robots.pack import load_pack
+        from creature_lab.robots.trace import TraceError, check_trace
+
+        pack = load_pack(folder)
+        chosen = policy or next(
+            (p.key for p in pack.spec.policies if p.file is not None), pack.spec.policies[0].key
+        )
+        try:
+            result = check_trace(pack, chosen, trace)
+        except TraceError as error:
+            console.print(f"[red]error:[/red] {error}")
+            raise typer.Exit(code=2) from error
+        console.print(
+            Panel(result.summary(), border_style="green" if result.ok else "red", title="trace")
+        )
+        if not result.ok:
+            raise typer.Exit(code=1)
     console.print("[green]Ready to add:[/green] creature-lab robots add " + str(folder))
+
+
+@robots_app.command("record-trace")
+def record_trace_command(
+    folder: Annotated[Path, typer.Argument(help="A folder holding robot.toml (or the file).")],
+    out: Annotated[Path, typer.Option("--out", help="Where to write the trace (.npz).")] = Path(
+        "trace.npz"
+    ),
+    policy: Annotated[str | None, typer.Option("--policy", help="The policy to walk.")] = None,
+    seconds: Annotated[float, typer.Option("--seconds", help="How long to record.")] = 4.0,
+) -> None:
+    """Record a reference trace from a pack that is known to work: the format `robots validate
+    --trace` reads. To check a pack against a training environment, record the same arrays there."""
+    from creature_lab.robots.pack import load_pack
+    from creature_lab.robots.trace import TraceError, record_trace
+
+    _require_extra()
+    pack = load_pack(folder)
+    chosen = policy or next(
+        (p.key for p in pack.spec.policies if p.file is not None), pack.spec.policies[0].key
+    )
+    try:
+        path = record_trace(pack, chosen, out, seconds)
+    except TraceError as error:
+        console.print(f"[red]error:[/red] {error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Trace: [bold]{path}[/bold]")
 
 
 @robots_app.command("add")
@@ -1052,6 +1130,57 @@ def sample_command(
             ]
         )
     )
+
+
+@robots_app.command("doctor")
+def doctor_command(
+    robot: Annotated[str, typer.Argument(help="a robot pack (robots list) with a walking policy")],
+    policy: Annotated[
+        str | None, typer.Option("--policy", help="The policy to examine (default: the robot's).")
+    ] = None,
+    seconds: Annotated[float, typer.Option("--seconds", help="How long each trial walks.")] = 5.0,
+    json_out: Annotated[
+        Path | None, typer.Option("--json", help="Also write the diagnosis as JSON.")
+    ] = None,
+    yes: Annotated[bool, typer.Option("--yes", help="Accept the license notice.")] = False,
+) -> None:
+    """Why does my policy not walk? Walk it, and if it falls or stalls, walk it again with one
+    suspected mistake corrected at a time (joint order, gravity, action scale, gains...). Suggests
+    the one change that makes it walk; never edits your files. Exit 0 if it walks or a single fix
+    was found, 1 if not."""
+    from creature_lab.robots.doctor import diagnose
+    from creature_lab.robots.pack import pack_for
+
+    key = _robot_arg(robot)
+    info = robot_info(key)
+    chosen = policy or info.default_policy
+    _require_extra()
+    if not info.pack:
+        console.print(
+            f"[red]error:[/red] {info.title} is not a robot pack: the doctor checks packs"
+        )
+        raise typer.Exit(code=2)
+    if chosen not in {p.key for p in info.policies}:
+        names = ", ".join(p.key for p in info.policies)
+        console.print(
+            f"[red]error:[/red] {info.title} has no policy {chosen!r}: choose from {names}"
+        )
+        raise typer.Exit(code=2)
+    if not info.policy(chosen).walks:
+        console.print(
+            f"[red]error:[/red] {chosen} only holds a pose; the doctor checks walking policies"
+        )
+        raise typer.Exit(code=2)
+    _ensure_downloaded(key, yes)
+    diagnosis = diagnose(
+        pack_for(key), chosen, seconds=seconds, progress=lambda m: console.print(f"  {m}")
+    )
+    colour = {"walks": "green", "fix_found": "yellow", "no_single_fix": "red"}[diagnosis.status]
+    console.print(Panel(diagnosis.summary(), border_style=colour, title="policy doctor"))
+    if json_out is not None:
+        json_out.parent.mkdir(parents=True, exist_ok=True)
+        json_out.write_text(json.dumps(diagnosis.to_dict(), indent=2) + "\n", encoding="utf-8")
+    raise typer.Exit(code=0 if diagnosis.status != "no_single_fix" else 1)
 
 
 checkpoint_app = typer.Typer(

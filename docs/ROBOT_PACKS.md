@@ -174,6 +174,67 @@ hidden state are not supported yet.
 - the model differs from the one the policy was trained on (masses, friction, joint limits);
 - the policy expects a different control or physics rate (only 50 Hz control is supported).
 
+## The policy doctor: which setting is wrong?
+
+```bash
+uv run creature-lab robots doctor my-robot --policy my_checkpoint
+```
+
+It walks the robot as the pack says. If it falls or stalls, it walks it again with one suspected
+mistake corrected at a time and says which single change makes it walk, with the line to change:
+
+| Tried | What it corrects |
+| --- | --- |
+| `gravity_sign` | the sign of the `projected_gravity` observation |
+| `joint_order` | the order of `[joints]`: the model's own, breadth-first through the model, left and right swapped |
+| `action_scale_*` | every action scale by 0.5, 2, 0.25 or 4 |
+| `joint_vel_scale_*` | the `joint_vel` observation's scale by 0.05 or 20 |
+| `default_zero` | every default pose set to 0 |
+| `gains_*` | every kp (and kd) by 0.5 or 2, for `actuator = "pd"` |
+
+It suggests; it never edits your files. Each trial walks 5 s (`--seconds`), so a whole diagnosis
+takes seconds. When two changes are needed, or the policy does not match the model, it says "no
+single change" and what each attempt did. It only looks when the robot does not walk: a mistake
+the policy shrugs off (a doubled action scale, on the G1's policy) is not found.
+Tested on the Unitree G1: with each of a swapped joint order, flipped gravity, a wrong
+joint-velocity scale and a six-times action scale injected into the correct pack, the doctor names
+that mistake. Not tried: a control period other than 50 Hz (only 50 Hz is supported) and a quaternion
+order (no pack term reads a quaternion).
+
+## A reference trace
+
+When the doctor cannot name it, record a few seconds where the policy was trained and compare:
+
+```bash
+uv run creature-lab robots validate my-robot --trace training_trace.npz --policy my_checkpoint
+```
+
+The trace is a NumPy `.npz` with one row per control step:
+
+| Array | What it holds |
+| --- | --- |
+| `qpos`, `qvel` | the full state of this pack's model (its `nq` and `nv` numbers) |
+| `obs` | the observation vector the policy was given |
+| `action` | the raw action the policy returned |
+| `command`, `target`, `joint_names`, `time` | optional: the command each step, the joint targets the actions became, the policy's joint order, the time |
+
+For each step it rebuilds the observation from the recorded state under the pack's wiring and
+compares it with `obs`, term by term (sensor terms loosely: a sensor is read after the physics
+step, so it lags the state by one step); feeds `obs` to the policy file and compares the answers
+with `action`; and compares `target` with `default + action x scale`. It names the first term,
+joint or number that differs, with the expected and measured values:
+`observation term 5 (joint_vel), left_hip_pitch_joint: expected -1.478, got -29.56`.
+`robots record-trace my-robot --out t.npz` writes a trace of a pack that already works, in this
+format, to see one and to check the check. To record one in your training environment, dump those
+arrays for a few seconds of a rollout of the trained policy: you need the environment's state, its
+observation and the policy's output at each step, which every training framework can give.
+
+`robots init my-robot --run logs/my-run` drafts `robot.toml` from a training run: it copies the
+run's newest exported policy (`.onnx`, up to two folders down) into the pack folder and reads its
+metadata, as mjlab writes it. A run that has only checkpoints (`.pt`) needs exporting first.
+Reading an Isaac Lab run's saved environment settings is not built yet: its exported ONNX has no
+metadata, so `init` leaves those lines as TODO.
+
 ## What is checked
 
 The same tests as for the built-in robots: shoves at five strengths at eight points of the stride,

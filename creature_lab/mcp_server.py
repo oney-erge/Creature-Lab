@@ -499,6 +499,30 @@ class Tools:
             **comparison.model_dump(mode="json"),
         }
 
+    def diagnose_policy(self, robot: str, policy: str | None = None, seconds: float = 5.0) -> dict:
+        """Why does this walking policy not walk? Walk the pack; if it falls or stalls, walk it
+        again with one suspected mistake corrected at a time (gravity sign, joint order, action
+        scale, joint-velocity scale, default pose, gains) and name the one change that works,
+        with the line to change. It never edits the pack."""
+        from creature_lab.robots.catalog import robot_info
+        from creature_lab.robots.doctor import diagnose
+        from creature_lab.robots.pack import pack_for
+        from creature_lab.sandbox import LicenseNotAccepted, _require_installed, robot_key
+
+        key = robot_key(robot)
+        info = robot_info(key)
+        if not info.pack:
+            raise ValueError(f"{info.title} is not a robot pack: the doctor checks packs")
+        chosen = policy or info.default_policy
+        if not info.policy(chosen).walks:
+            raise ValueError(f"{chosen} only holds a pose; the doctor checks walking policies")
+        try:
+            _require_installed(key)
+        except LicenseNotAccepted as error:
+            return {"ran": False, "needs_license_acceptance": True, "license_notice": error.notice}
+        diagnosis = diagnose(pack_for(key), chosen, seconds=seconds)
+        return {"ran": True, **diagnosis.to_dict(), "summary": diagnosis.summary()}
+
     def save_regression_test(
         self,
         run_folder: str,
@@ -591,6 +615,7 @@ TOOL_NAMES = (
     "draft_robot",
     "check_robot",
     "show_robot",
+    "diagnose_policy",
     "save_regression_test",
     "run_regression_test",
     "add_checkpoint",
