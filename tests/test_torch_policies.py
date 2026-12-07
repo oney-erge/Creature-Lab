@@ -59,6 +59,7 @@ def test_what_each_file_is_and_what_was_assumed() -> None:
 
 
 def test_a_stateful_onnx_export_carries_its_memory() -> None:
+    pytest.importorskip("onnxruntime")
     policy = load_policy(DATA / "lstm_stateful.onnx")
     assert policy.recurrent
     np.testing.assert_allclose(

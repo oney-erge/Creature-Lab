@@ -112,10 +112,14 @@ def add_checkpoint(
         )
     try:
         loaded = load_policy(path)
-    except (ValueError, RuntimeError, OSError) as error:
+    except RuntimeError:
+        # The runtime for this kind of file is not installed here (onnxruntime): it cannot be
+        # checked now, and the run that uses it will say what to install.
+        loaded = None
+    except (ValueError, OSError) as error:
         raise CheckpointError(f"{path.name} cannot be run: {error}") from error
     want = _fixed_sizes(info)
-    if want is not None:
+    if want is not None and loaded is not None:
         sizes = (getattr(loaded, "obs_len", None), getattr(loaded, "action_len", None))
         if any(have is not None and have != need for have, need in zip(sizes, want, strict=True)):
             raise CheckpointError(

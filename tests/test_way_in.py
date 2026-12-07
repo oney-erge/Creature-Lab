@@ -179,6 +179,7 @@ def _registered_example(tmp_path: Path) -> Path:
 
 
 def test_a_check_up_with_repeats_counts_every_condition(cache, tmp_path):
+    pytest.importorskip("onnxruntime")  # the example pack's policy is an ONNX file
     from creature_lab.robots.checkup import run_checkup
 
     _registered_example(tmp_path)
@@ -193,6 +194,7 @@ def test_a_check_up_with_repeats_counts_every_condition(cache, tmp_path):
 
 
 def test_version_and_a_run_as_json(cache, tmp_path):
+    pytest.importorskip("onnxruntime")  # the example pack's policy is an ONNX file
     from typer.testing import CliRunner
 
     from creature_lab import VERSION
