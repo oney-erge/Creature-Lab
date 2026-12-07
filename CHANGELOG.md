@@ -17,6 +17,11 @@
   `scripts/app_access_smoke.py` (a new CI job) does the first minute in a real browser by keyboard
   only, with reduced motion and checks the colour-free cues; `scripts/demo_smoke.py` plays the demo
   from the keyboard and checks it with reduced motion.
+- **The app no longer dies on a Linux computer with no display.** MuJoCo's default way to draw (a
+  GLFW window) aborts the whole process there the first time it draws, and the app draws a
+  thumbnail for every run. Creature Lab now picks OSMesa or EGL before MuJoCo loads when one is
+  installed (`MUJOCO_GL` you set is left alone), and otherwise skips pictures instead of drawing.
+  Found by the new browser check on CI.
 - **One walkthrough.** [`docs/WALKTHROUGH.md`](docs/WALKTHROUGH.md) goes from the recorded crash
   test to the sample to your own robot; the README, the docs index and the demo link to it.
 - **A saved test holds across systems.** The robot's fingerprint ignores line endings in a text

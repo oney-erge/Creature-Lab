@@ -70,6 +70,10 @@ class Studio:
         self.model.vis.global_.offwidth = max(self.width, int(self.model.vis.global_.offwidth))
         self.model.vis.global_.offheight = max(self.height, int(self.model.vis.global_.offheight))
         self.data = mujoco.MjData(self.model)
+        from creature_lab.headless import CANNOT_DRAW, can_draw
+
+        if not can_draw():  # MuJoCo would abort the process, not raise
+            raise RuntimeError(CANNOT_DRAW)
         self._renderer = mujoco.Renderer(self.model, self.height, self.width)
         self._option = mujoco.MjvOption()
         self._camera = mujoco.MjvCamera()

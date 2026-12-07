@@ -185,9 +185,11 @@ def test_every_bundled_policy_walks_the_robot_without_falling(key):
         pytest.skip(f"{key} not downloaded")
     from creature_lab.robots.analysis import analyze
     from creature_lab.robots.api import run_scenario
+    from creature_lab.robots.checkpoints import checkpoints
     from creature_lab.robots.types import Scenario
 
-    for policy in bundled_pack(key).spec.policies:
+    added = set(checkpoints(key))  # a person's own checkpoints are theirs to judge, not the pack's
+    for policy in [p for p in bundled_pack(key).spec.policies if p.key not in added]:
         run = run_scenario(Scenario(robot=key, policy=policy.key, command=0.5))
         result = analyze(run)
         assert not result.fell and result.distance_m > 2.0, policy.key

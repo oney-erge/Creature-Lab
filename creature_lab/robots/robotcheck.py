@@ -107,17 +107,10 @@ def check_robot(robot: str, total_mass_kg: float | None = None) -> dict:
 
 
 def can_draw() -> bool:
-    """False on Linux with no display and no headless GL chosen: MuJoCo's default (a GLFW window)
-    cannot start there, so do not try."""
-    import os
-    import sys
+    """False on Linux with no display and no headless GL chosen (see ``creature_lab.headless``)."""
+    from creature_lab.headless import can_draw as drawing_works
 
-    if not sys.platform.startswith("linux"):
-        return True
-    chosen = os.environ.get("MUJOCO_GL", "").lower()
-    if chosen in ("egl", "osmesa"):
-        return True
-    return bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+    return drawing_works()
 
 
 def picture(robot: str, path: Path, width: int = 720, height: int = 540) -> Path:
