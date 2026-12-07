@@ -90,3 +90,22 @@ Neither policy gets back up after a fall: neither was trained to.
 
 The two runs took 73 and 19 minutes of wall time, with other work sharing the machine; at the
 measured 29,000 steps per second the 74 million steps are about 45 minutes of GPU time.
+
+## Train again, and test every checkpoint
+
+`train_for_watch.sh` trains mjlab's stock recipe once more (the same task, seed 7, 2048 robots) and
+keeps the ONNX policy that mjlab's velocity runner exports **every time it saves a checkpoint**
+(every 50 iterations). The runner writes each export over the same file name, so `copy_exports.py`
+runs beside the training and copies every new version to `exports/step_<iteration>.onnx`. Then:
+
+```bash
+WORK=~/mjlab-g1-watch VENV=~/mjlab-venv bash train_for_watch.sh      # Linux or WSL, an NVIDIA GPU
+creature-lab robots watch ~/mjlab-g1-watch/exports --robot unitree-g1-29dof --against standard --once     --tests examples/regression
+```
+
+`robots watch` runs each exported checkpoint through the check-up's short suite and the saved 400 N
+test, and writes `report.md` and `history.svg` (see [Follow a training run](../../docs/FOLLOW_A_RUN.md)).
+The script is meant to run unattended and politely: `WAIT_FOR=FILE` waits for another job's marker,
+`MIN_FREE_MB` waits for free GPU memory, and it records everything in `$WORK/chain.log` with a
+`train.done` or `train.failed` marker. It makes its Python environment once in `$VENV` (on Ubuntu it
+installs `python3-venv` first, since Ubuntu's Python ships without `ensurepip`).
