@@ -144,7 +144,10 @@ class Checkup(StrictModel):
     inputs: CheckupInputs | None = None
     baseline: RunAnalysis
     baseline_run: str
+    #: The ladder of side shoves (alternating left and right) at every strength.
     shoves: list[ShoveRow]
+    #: Shoves along the robot's line of travel, forward and backward, at some strengths.
+    direction_shoves: list[ShoveRow] = Field(default_factory=list)
     conditions: list[ConditionResult] = Field(default_factory=list)
     #: Sandbox plug-ins every test in this check-up ran with (none for a plain check-up).
     disturbances: list[PluginUse] = Field(default_factory=list)
@@ -272,9 +275,13 @@ def run_checkup(
 
     shoves = [shove_row(force, "side", SHOVE_PHASES) for force in levels.shoves_n]
     # From the front and from behind at two strengths: a robot that takes a side shove is not
-    # always steady when pushed along its own line of travel.
-    for direction in DIRECTIONS:
-        shoves += [shove_row(force, direction, DIRECTION_PHASES) for force in levels.shoves_n[1::2]]
+    # always steady when pushed along its own line of travel. Kept apart from ``shoves`` (the
+    # side ladder that the card, the report and "never falls up to" are about).
+    along = [
+        shove_row(force, direction, DIRECTION_PHASES)
+        for direction in DIRECTIONS
+        for force in levels.shoves_n[1::2]
+    ]
 
     conditions = []
 
@@ -330,6 +337,7 @@ def run_checkup(
         baseline=baseline,
         baseline_run=baseline_name,
         shoves=shoves,
+        direction_shoves=along,
         conditions=conditions,
         inputs=CheckupInputs(
             robot_sha256=robot_fingerprint(robot),

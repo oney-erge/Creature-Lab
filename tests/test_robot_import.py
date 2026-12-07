@@ -77,7 +77,8 @@ def test_a_robot_that_only_holds_still_is_shoved_weakened_and_loaded(tmp_path):
     # Terrain, late commands and slippery floors need a walk to mean anything.
     assert not any(k.startswith(("terrain", "damage_delay", "grip")) for k in keys)
     assert all(item.passed for item in checkup.conditions if item.key.startswith("payload"))
-    assert planned_steps(result.key) == 1 + len(checkup.shoves) + 3
+    along = len(checkup.direction_shoves)
+    assert planned_steps(result.key) == 1 + len(checkup.shoves) + along + 3
 
     # In the app: no "walk faster" for a robot that does not walk, and "Stayed up" is the story.
     pytest.importorskip("fastapi")

@@ -354,6 +354,32 @@ def test_a_saved_check_up_from_schema_1_still_reads(good):
     assert read_checkup(folder).inputs is None
 
 
+def test_front_and_back_shoves_are_compared_by_direction_and_leave_the_ladder_alone(good):
+    checkup, _ = good
+    from creature_lab.robots.checkup import ShoveRow
+
+    def along(direction, up, down):
+        return ShoveRow(
+            force_n=3,
+            total=4,
+            stayed_up=up,
+            got_up=4 - up - down,
+            stayed_down=down,
+            direction=direction,
+        )
+
+    before = checkup.model_copy(update={"direction_shoves": [along("forward", 4, 0)]})
+    after = checkup.model_copy(update={"direction_shoves": [along("forward", 1, 3)]})
+
+    comparison = compare_checkups(before, after)
+
+    assert [c.label for c in comparison.regressions] == ["3 N forward shove"]
+    # The ladder's headline number does not move with them.
+    assert before.never_falls_up_to_n == checkup.never_falls_up_to_n
+    # A direction only one side tested is listed, not compared.
+    assert compare_checkups(checkup, before).skipped == ["3 N forward shove"]
+
+
 # ---- the robustness card ------------------------------------------------------------------------
 
 

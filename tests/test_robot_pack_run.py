@@ -101,12 +101,11 @@ def test_a_check_up_runs_on_a_pack_and_saves_its_results(cache, pack_copy, tmp_p
         handle.write("\n[levels]\nshoves_n = [10, 500]\ngrips = [0.4]\npayloads_kg = [2]\n")
     register_pack(pack_copy)
     result = run_checkup("stick_biped", "stand", tmp_path / "out")
-    side = [row for row in result.shoves if row.direction == "side"]
-    assert [row.force_n for row in side] == [10, 500]
-    assert side[0].stayed_up == side[0].total
-    assert side[1].stayed_up < side[1].total
+    assert [row.force_n for row in result.shoves] == [10, 500]  # the side ladder only
+    assert result.shoves[0].stayed_up == result.shoves[0].total
+    assert result.shoves[1].stayed_up < result.shoves[1].total
     # From the front and from behind at every second strength, over fewer moments of the stride.
-    ahead = {row.direction: row for row in result.shoves if row.direction != "side"}
+    ahead = {row.direction: row for row in result.direction_shoves}
     assert set(ahead) == {"forward", "backward"} and ahead["forward"].force_n == 500
     assert ahead["forward"].total == 4
     from creature_lab.robots.catalog import robot_info

@@ -287,8 +287,12 @@ def compare_checkups(
         _ranked("baseline", "Baseline walk", _baseline_outcome(before), _baseline_outcome(after))
     )
 
-    before_rows = {(row.direction, row.force_n): row for row in before.shoves}
-    after_rows = {(row.direction, row.force_n): row for row in after.shoves}
+    before_rows = {
+        (row.direction, row.force_n): row for row in [*before.shoves, *before.direction_shoves]
+    }
+    after_rows = {
+        (row.direction, row.force_n): row for row in [*after.shoves, *after.direction_shoves]
+    }
     for row_key in sorted(
         before_rows.keys() | after_rows.keys(), key=lambda k: (k[0] != "side", k)
     ):
