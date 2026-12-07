@@ -62,6 +62,31 @@ def test_a_flipped_status_or_outcome_or_a_big_move_is_named_with_both_systems(tm
     assert "g1 reference fall time" in text
 
 
+def test_a_fall_is_compared_by_its_time_not_where_the_body_slid(tmp_path):
+    # 0.7.0's release smoke: the same fall at 4.56 s ended 2.659, 2.874 and 3.264 m along.
+    _write(
+        tmp_path,
+        _verdict("Linux", fell=2.874),
+        _verdict("macOS", fell=3.264),
+        _verdict("Windows", fell=2.659),
+    )
+
+    assert module.disagreements(module.load(tmp_path), 0.5, 0.3) == []
+
+
+def test_every_pair_of_systems_is_compared_not_each_with_the_first(tmp_path):
+    _write(
+        tmp_path,
+        _verdict("Linux", walked=4.2),
+        _verdict("macOS", walked=4.6),  # 0.4 m from Linux
+        _verdict("Windows", walked=3.9),  # 0.3 m from Linux, 0.7 m from macOS
+    )
+
+    problems = module.disagreements(module.load(tmp_path), 0.5, 0.3)
+
+    assert problems == ["g1 candidate distance: Windows 3.9 m, macOS 4.6 m"]
+
+
 def test_the_command_exits_0_1_or_2(tmp_path, capsys):
     ok = _write(tmp_path / "ok", _verdict("Linux"), _verdict("Windows"))
     bad = _write(tmp_path / "bad", _verdict("Linux"), _verdict("Windows", sample="pass"))
