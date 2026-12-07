@@ -7,11 +7,9 @@ file, this file wins. Keep **one** active roadmap.
 
 ## Current priorities
 
-0. **[Phase 8](#phase-8--walking-policy-regression-and-launch)** is the final pre-launch plan
-   (2026-12-06). First merge Phase 7 and publish 0.6.0 (8.0). Then make a comparison
-   trustworthy (8.1) and carry one saved failure through the browser, command line and CI.
-   Phase 8 owns the recipe, regression workflow and launch decisions. Its
-   [order of work](#order-of-work) lists the steps, estimates and releases.
+0. **[The remaining plan](#the-remaining-plan-after-070)** (2026-12-07). Phase 7 shipped as
+   0.6.0 and Phase 8.1 to 8.5 as 0.7.0. What is left before the soft launch is a short list of
+   product gaps, the G1 training run, and gate A, which needs people.
 1. Provide a supported compiler-free starter runtime on each platform actually offered; measure
    full download size and first use before making delivery claims.
 2. Verify project controller/backend/seed persistence, replay, the editor's active gait, restored
@@ -715,6 +713,41 @@ The measures come from four sources:
 - public use of the GitHub Action, found by code search.
 
 Ask; don't track.
+
+#### The remaining plan after 0.7.0
+
+Released on 2026-12-07: **0.6.0** (Phase 7: import, live play, documents to robot) and **0.7.0**
+(Phase 8.1 to 8.5: the trustworthy comparison, regression tests and checkpoints, the policy doctor,
+following a training run, the first minute). Pull requests #95 to #105 are merged; main matches
+the tested stack exactly.
+
+| # | Step | Who | When | Done when |
+| --- | --- | --- | --- | --- |
+| R1 | **Check the release.** Both release runs pass and publish to PyPI; the release smoke installs 0.7.0 on Linux, macOS and Windows with the same verdicts; the demo is rebuilt and passes its phone and no-WebGL check | Me | Today | All four runs green, or a fix released as 0.7.1 |
+| R2 | **The G1 training run.** Queued behind the speclab campaign; it keeps every checkpoint's policy. Then `robots watch` on it, and its chart in the demo and the gallery | Me (automatic, then one step) | Tonight, then a short PR | A real robustness-over-training chart on the demo |
+| R3 | **Gate A, people.** Two newcomers and two enthusiasts, with the script and record sheet in the launch kit (`gate-a-sessions.md`) | You (recruit, watch); me (fix what they find) | This week | Four sheets, nothing they got stuck on left |
+| R4 | **The product gaps that matter before the soft launch**, in this order (below) | Me | About a week | Each one shipped and checked in a real browser |
+| R5 | **Soft launch and pilot.** Post the drafts; run comparisons for anyone who sends checkpoints; stop rule after two weeks | You post; me run | Mid-January, 2 to 3 weeks | One outside team compares and reruns a case without help |
+| R6 | **Gate B, then Product Hunt** on a Tuesday or Wednesday | You | Late January or early February | |
+| R7 | **After launch:** the endurance study (8.7), "Open in Rerun", the push-recovery map, public robustness cards and the challenge (6.5), the in-browser sandbox (6.7) | Me, by pilot demand | | |
+
+R4, the product gaps, in order (each from the plan above):
+
+1. **Plain-word outcome labels** on runs and the replay: *Foot slid*, *Stayed up*, *Stopped moving* (8.3).
+2. **Keyboard, reduced-motion and colour-independent use** of the new controls (the regression
+   panel, the timeline pin, the sample button, the demo banner), checked by a browser test (8.3).
+3. **One walkthrough** linking the three ways in: watch the recorded crash test, try the sample,
+   test your robot (8.3).
+4. **Ask at import what you have** (a model only, or a model and a policy) and show the check that
+   fits (8.4).
+5. **Record the rest of the inputs** a fair comparison needs: the initial state, the control
+   timing and the pass rule's version, in check-ups and saved tests (8.1).
+6. **A shareable view link** inside a saved test, for runs that are in a public demo (8.2).
+
+Waiting for pilot demand, not before the soft launch: several cases in one test file (a folder of
+tests already works), reading Isaac Lab's saved run settings, training reward beside robustness.
+
+Not mine to decide: the three Dependabot pull requests (#87, #92 a security update, #93).
 
 #### Built, and not built (2026-12-07)
 
