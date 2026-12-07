@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { STATIC, api } from "./api";
 import { Editor } from "./components/Editor";
 import { DemoBanner } from "./components/DemoBanner";
+import { StageGuard } from "./components/StageGuard";
 import { Inspector, type WhatIfExtra } from "./components/Inspector";
 import { AddRobotDialog } from "./components/AddRobotDialog";
 import { LicenseDialog } from "./components/LicenseDialog";
@@ -765,7 +766,9 @@ export default function App() {
         />
 
         {livePlay && robot && (
-          <LivePlay key={robot.key} robot={robot} onClose={isArm ? undefined : () => setPlaying(false)} />
+          <StageGuard>
+            <LivePlay key={robot.key} robot={robot} onClose={isArm ? undefined : () => setPlaying(false)} />
+          </StageGuard>
         )}
         {!livePlay && (
           <main className="center" id="player" tabIndex={-1}>
@@ -784,20 +787,26 @@ export default function App() {
                   }
                 />
               )}
-            {loaded && robot && source && hasStage && !pairShown && <Stage source={source} run={detail} playback={playback} />}
+            {loaded && robot && source && hasStage && !pairShown && (
+              <StageGuard>
+                <Stage source={source} run={detail} playback={playback} />
+              </StageGuard>
+            )}
             {loaded && robot && source && hasStage && pairShown && detail && other && (
-              <div className="pair" data-testid="pair">
-                {(mirrored ? [other, detail] : [detail, other]).map((r) => (
-                  <Stage
-                    key={r.id}
-                    source={source}
-                    run={r}
-                    playback={playback}
-                    follower={r.id !== detail.id}
-                    label={pairName(r, r.id === detail.id ? other : detail)}
-                  />
-                ))}
-              </div>
+              <StageGuard>
+                <div className="pair" data-testid="pair">
+                  {(mirrored ? [other, detail] : [detail, other]).map((r) => (
+                    <Stage
+                      key={r.id}
+                      source={source}
+                      run={r}
+                      playback={playback}
+                      follower={r.id !== detail.id}
+                      label={pairName(r, r.id === detail.id ? other : detail)}
+                    />
+                  ))}
+                </div>
+              </StageGuard>
             )}
             {loaded && robot && !hasStage && (
               <Hero

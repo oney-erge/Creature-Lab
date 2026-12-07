@@ -1801,3 +1801,13 @@ table.sizing th {
     font-size: 1.1rem;
   }
 }
+
+/* A 3D view that cannot be drawn: a note in the page's flow, not over the view */
+.no-drawing {
+  margin: 8px 0;
+  padding: 12px 14px;
+  border: 1px dashed var(--line-2);
+  border-radius: 10px;
+  color: var(--muted, #9aa7bd);
+  line-height: 1.4;
+}

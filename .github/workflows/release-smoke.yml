@@ -1,0 +1,103 @@
+name: Release smoke
+
+# After a release is published (or by hand): install the PUBLISHED package from PyPI on Linux, macOS
+# and Windows, run the one-second sample and the checked-in G1 test, and check that all three give
+# the same answer. This is the clean-machine check the launch gate asks for, done by CI so it is
+# repeated on every release. The G1's BSD 3-Clause notice is accepted with `--yes`, as the demo
+# workflow does; the Microduck's non-commercial files are never downloaded here.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to install (empty: the latest on PyPI)"
+        required: false
+        default: ""
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  install-and-run:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      WANTED_VERSION: ${{ inputs.version }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - name: Say which package this is
+        run: |
+          spec="creature-lab[robots]"
+          if [ -n "$WANTED_VERSION" ]; then spec="creature-lab[robots]==$WANTED_VERSION"; fi
+          echo "PACKAGE=$spec" >> "$GITHUB_ENV"
+      - name: The sample (nothing to download)
+        run: |
+          uvx --refresh --from "$PACKAGE" creature-lab robots sample --out sample
+          test -f sample/rerun/result.json
+      - name: The checked-in G1 test, on the published package
+        run: |
+          uvx --from "$PACKAGE" creature-lab robots test examples/regression/g1-shove-400N.test.json \
+            --policy shoved --against standard --out g1 --json g1.json --yes
+      - name: Write this system's verdict
+        run: |
+          python - <<'PY'
+          import json, os
+          sample = json.load(open("sample/rerun/result.json"))
+          g1 = json.load(open("g1.json"))
+          out = {
+              "os": os.environ["RUNNER_OS"],
+              "sample_status": sample["status"],
+              "g1_status": g1["status"],
+              "g1": {
+                  "candidate": {
+                      "outcome": g1["candidate"]["measured"]["outcome"],
+                      "distance_m": g1["candidate"]["measured"]["distance_m"],
+                      "fall_time_s": g1["candidate"]["measured"].get("fall_time_s"),
+                  },
+                  "reference": {
+                      "outcome": g1["reference"]["measured"]["outcome"],
+                      "distance_m": g1["reference"]["measured"]["distance_m"],
+                      "fall_time_s": g1["reference"]["measured"].get("fall_time_s"),
+                  },
+              },
+          }
+          json.dump(out, open("verdict.json", "w"), indent=2)
+          print(json.dumps(out, indent=2))
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: verdict-${{ runner.os }}
+          path: |
+            verdict.json
+            sample/rerun/result.json
+            g1/result.json
+          if-no-files-found: ignore
+
+  same-answer:
+    needs: install-and-run
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: verdict-*
+          path: verdicts
+      - name: Same verdict, close numbers, on every system
+        run: |
+          python scripts/compare_verdicts.py verdicts | tee "$GITHUB_STEP_SUMMARY"
