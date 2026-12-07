@@ -49,6 +49,24 @@ Cause = Literal[
     "custom",
 ]
 
+#: Each cause in a few plain words, for a label beside a run; the cause text explains it.
+CAUSE_WORDS: dict[str, str] = {
+    "slipped": "Foot slid",
+    "pushed": "Pushed over",
+    "servos_saturated": "Motors at their limit",
+    "tripped": "Tripped",
+    "missed_footing": "Missed its footing",
+    "slope": "Slope too steep",
+    "weak_motor": "Weak motor gave way",
+    "delay": "Commands came late",
+}
+
+
+def cause_words(cause: str | None) -> str | None:
+    """The cause as a short label ("Foot slid"); None when the robot did not fall, the signals
+    name no one cause, or a sandbox fall rule explained it (its own sentence says it better)."""
+    return CAUSE_WORDS.get(cause) if cause else None
+
 
 class Evidence(StrictModel):
     label: str

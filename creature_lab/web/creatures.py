@@ -255,6 +255,7 @@ def describe(
         "kind": "other",
         "outcome": outcome,
         "outcomeText": headline,
+        "causeWords": None,
         "verdict": headline,
         "fallAt": fell_at,
         "recoveredAt": None,

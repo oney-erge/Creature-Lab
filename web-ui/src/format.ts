@@ -129,6 +129,12 @@ export function groupRuns(runs: RunCard[]): { kind: string; label: string; runs:
   return groups;
 }
 
+/** What happened in a few plain words: "Foot slid, stayed down", or the outcome alone. */
+export function outcomeLabel(run: { outcomeText: string; causeWords?: string | null }): string {
+  if (!run.causeWords) return run.outcomeText;
+  return `${run.causeWords}, ${run.outcomeText.charAt(0).toLowerCase()}${run.outcomeText.slice(1)}`;
+}
+
 /** How bad an outcome is: 0 stayed up, 1 fell but got up, 2 stayed down. */
 export function severity(outcome: Outcome): number {
   return outcome === "walked" ? 0 : outcome === "fell_and_got_up" ? 1 : 2;

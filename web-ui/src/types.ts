@@ -191,6 +191,9 @@ export interface RunCard {
   kind: RunKind;
   outcome: Outcome;
   outcomeText: string;
+  /** Why it fell in a few plain words ("Foot slid"); null when it did not fall or no one cause
+   * shows. */
+  causeWords?: string | null;
   verdict: string;
   fallAt: number | null;
   recoveredAt: number | null;

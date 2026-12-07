@@ -844,7 +844,25 @@ def test_a_walk_that_went_nowhere_is_not_called_a_walk():
     assert _outcome_text(walked(-0.2)) == "Stayed up, barely moved"
     assert _outcome_text(walked(0.1)) == "Stayed up, barely moved"
     # On its feet at the foot of a ramp it never climbed: it stopped, it did not walk 0.7 m up it.
-    assert _outcome_text(walked(0.7, stalled=True)) == "Stopped at 0.7 m"
+    assert _outcome_text(walked(0.7, stalled=True)) == "Stopped moving at 0.7 m"
+
+
+def test_every_run_card_says_why_it_fell_in_plain_words(client):
+    from typing import get_args
+
+    from creature_lab.robots.analysis import CAUSE_WORDS, Cause, cause_words
+
+    named = set(get_args(Cause)) - {"unclear", "custom"}  # those show the outcome alone
+    assert set(CAUSE_WORDS) == named and all(len(w.split()) <= 4 for w in CAUSE_WORDS.values())
+    assert cause_words("slipped") == "Foot slid" and cause_words("unclear") is None
+    assert cause_words(None) is None
+
+    runs = client.get("/api/robots/microduck/runs").json()["runs"]
+    for run in runs:
+        if run["outcome"] == "walked":
+            assert run["causeWords"] is None
+        else:
+            assert "causeWords" in run
 
 
 # ---- what if --------------------------------------------------------------------------------
