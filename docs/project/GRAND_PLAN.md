@@ -7,10 +7,11 @@ file, this file wins. Keep **one** active roadmap.
 
 ## Current priorities
 
-0. **Phase 6: sandbox, assistants and reach** (below). Release the MuJoCo 4.1 fix (0.4.3), then
-   the plug-ins, MCP server and notebook; then recipes, the online demo, the challenge and the
-   outreach, in that order. The robot check-up is the product people meet first; the items
-   below are about the classic creature workbench.
+0. **[Phase 8](#phase-8--walking-policy-regression-and-launch)** is the final pre-launch plan
+   (2026-12-06). First merge Phase 7 and publish 0.6.0 (8.0). Then make a comparison
+   trustworthy (8.1) and carry one saved failure through the browser, command line and CI.
+   Phase 8 owns the recipe, regression workflow and launch decisions. Its
+   [order of work](#order-of-work) lists the steps, estimates and releases.
 1. Provide a supported compiler-free starter runtime on each platform actually offered; measure
    full download size and first use before making delivery claims.
 2. Verify project controller/backend/seed persistence, replay, the editor's active gait, restored
@@ -50,20 +51,20 @@ now exists.
 
 ---
 
-## 1. What Creature Lab is (say it in one breath)
+## 1. The creature workbench
 
 > **Creature Lab is a failure-first, local workbench for reproducible robot morphology
 > experiments.** It helps investigate whether a failure came from the body, controller, task,
 > fragility, or simulator—without requiring URDF or simulator code. Explanations are heuristic.
 
-The loop, and the whole product, is:
+The classic workbench loop:
 
 ```text
 Design → Run → Autopsy → Improve → Verify → Share
 ```
 
-That sentence is the product. Every screen, command, and doc should make *that* loop obvious
-before it shows anything else.
+The classic editor follows this design workflow. The robot-policy workflow has its own entry
+point in [Phase 8](#phase-8--walking-policy-regression-and-launch).
 
 ### What it is **not** (hard boundaries, agreed by all three source plans)
 
@@ -423,9 +424,9 @@ and its Back to Design action now pauses playback and restores the editable pose
 
 ### Phase 6 — Sandbox, assistants and reach (started 2026-12-06)
 
-**Why.** A review on 2026-12-06 scored Creature Lab's check-up as new (no packaged tool shoves a
-published policy, explains each fall from the evidence and flags regressions; researchers write
-one-off scripts) but barely seen:
+**Why.** The 2026-12-06 review found low visibility for the robot check-up. These figures are the
+starting point for Phase 6. [Phase 8](#phase-8--walking-policy-regression-and-launch) has the current
+comparison with other tools.
 
 | Measure | 2026-12-06 baseline |
 | --- | --- |
@@ -440,10 +441,8 @@ install), and what they find is a fixed menu: nobody can bring their own disturb
 without editing Creature Lab. Phase 6 opens the menu, meets people where they already work
 (notebooks, AI assistants, CI) and then tells one story to one audience.
 
-**Audience, first.** People who train or test walking policies: mjlab and Isaac Lab users, and the
-Open Duck Mini / Microduck community. The story: *crash-test your walking policy before the real
-robot falls, and prove the fix.* Students and hobbyists come second, through the notebook and the
-creature workbench.
+**Audience.** People who train or test walking policies and the Open Duck Mini / Microduck community.
+The notebook and creature workbench give students and hobbyists ways to try the same ideas.
 
 **Measures** (checked weekly from GitHub traffic and PyPI): unique visitors per 14 days, stars,
 PyPI downloads (without mirrors), notebook opens (Colab links), and how many people outside the
@@ -502,14 +501,12 @@ every plug-in in the What if menu, **Prove a fix** (the whole check-up with a te
 test by test with the plain one, which stays the main view) and **Share this result** (the
 robustness card as SVG plus a README line). The designer's sliders show their units.
 
-#### 6.4 Recipes: shareable experiments (next)
+#### 6.4 Recipes: shareable experiments (moved to Phase 8.2)
 
-A recipe file (TOML) names a set of tests with their plug-ins and settings, e.g. "warehouse
-floor: 0.4 grip, 5 kg loads, random kicks". `robots checkup --recipe FILE` runs it and the report
-names it; `examples/recipes/` holds a few. A recipe plus its plug-in file is the unit people share
-in issues, discussions and papers.
+A versioned recipe starts with one saved failure and its pass condition. See
+[Phase 8.2](#82-save-a-failure-as-a-test) for the format, round trip and CI path.
 
-#### 6.5 The challenge: "keep the G1 up" (after 6.4)
+#### 6.5 The challenge: "keep the G1 up" (after launch)
 
 A fixed recipe on the 29-joint G1 and a score (strongest shove it never falls to, terrain and
 damage tests passed). A submission is a technique file in `challenges/keep-the-g1-up/` by pull
@@ -535,16 +532,10 @@ online demo. The Python analysis stays the reference; the browser shows live pla
 recorded run back for the full explanation. Prior art to learn from: mjswan, muwanx,
 humanoid-policy-viewer.
 
-#### 6.8 Story and outreach (alongside 6.4-6.6; the owner posts)
+#### 6.8 Story and outreach (moved to Phase 8.6)
 
-- README: lead with the audience and the before/after of a technique; Colab and "Try it online"
-  at the top.
-- A GitHub Action wrapping `robots compare --fail-on-regression` for policy repositories
-  (promoted from the deferred list).
-- Where the audience already is: a check-up of Pollen's own Microduck policies shared with the
-  Open Duck Mini community; "reads mjlab's ONNX metadata" for mjlab users; r/robotics,
-  r/reinforcementlearning, Show HN; MCP directories; awesome-lists for MuJoCo, humanoids and
-  legged locomotion. Drafts are prepared, the owner posts.
+See [Phase 8.6](#86-release-and-launch) for the public story and launch gates. The GitHub Actions
+example ships with the saved-test workflow in [Phase 8.2](#82-save-a-failure-as-a-test).
 
 #### Phase 6 guard rails
 
@@ -651,18 +642,505 @@ it, simulate it, train it, test it, fix it.
 standing in the app within minutes. They push it and move its joints live, see which motor runs
 out of torque, and get a walking policy trained and checked up on their own GPU the same day.
 
+### Phase 8 — Walking policy regression and launch
+
+**Status:** final, 2026-12-06. The first implementation milestone is one G1 case that travels
+from browser replay to local rerun to a GitHub Actions result.
+
+**Product Hunt tagline** · Stress-test robot policies in simulation.
+
+**Product definition.** Creature Lab runs candidate and baseline walking policies through the same
+MuJoCo tests, shows where their behavior differs, and turns a failure into a test the team can
+rerun locally or in CI. The first engineering user already has a trained policy. Visitors and
+enthusiasts start with a recorded case and learn the same workflow. Robot owners with a model
+and no policy can use the standing and holding checks from Phase 7.
+
+**Two usability priorities.** Make the first local experiment runnable from a fresh install
+with the included example. Then make a saved case easy to reopen when a new checkpoint arrives.
+The pilot measures completion of those two tasks separately. Reaching the replay, completing a
+local run, and returning with another policy are different milestones. The scorecard below adds
+two more: getting one's own policy to run ([8.4](#84-bring-a-real-robots-model-and-policy)) and
+coming back with every new training checkpoint ([8.5](#85-follow-a-training-run)).
+
+#### What other tools already cover
+
+| Reference | What exists | Decision for Creature Lab |
+| --- | --- | --- |
+| [Rerun's MuJoCo policy evaluation](https://rerun.com/examples/experiment-loop/mujoco_policy_eval) | G1 ONNX comparisons, force/direction/seed matching, logged failure evidence and replay of matched episodes. | Make a selected failure an assertion-bearing file a team can rerun on a CPU and keep in its repository. Validate this whole workflow on an external policy. |
+| [Berkeley Humanoid Lite Robustness Ladder](https://github.com/joses2017smjh/bhl-robustness-ladder), [Robot Reel](https://github.com/noteflowai/robot-reel) | Checkpoint qualification and portable replay for Berkeley Humanoid Lite. Robot Reel ships paired perturbation studies and inspectable offline evidence for other robot tasks. | Use portable replay and saved evidence as the baseline. Focus on the time and effort to go from a visible locomotion failure to a reusable test. |
+| [Scenario Execution for Robotics](https://arxiv.org/abs/2409.07080), [ScenarioNet](https://metadriverse.github.io/scenarionet/) | Declarative and repeatable robot scenarios. ScenarioNet reconstructs scenarios from driving records for simulation. | Keep the test specification separate from the runner. Make one observed failure easy to reconstruct and turn into a targeted test. |
+| [mjswan](https://mjswan.readthedocs.io/en/latest/), [Robotics Academy](https://jderobot.github.io/RoboticsAcademy/) | Live MuJoCo policy demos in the browser and guided robotics exercises, respectively. | Launch with a guided recorded example and a local experiment on the same case. |
+| [Foxglove Comparison Mode](https://foxglove.dev/blog/compare-robot-recordings-across-runs) | Synchronized comparison of recorded robot runs. | Keep the in-app viewer focused on one test and its evidence. Use run exports to complement established telemetry tools. |
+
+The differentiator to validate is a workflow an unfamiliar user can complete and a robotics
+team can adopt: open the comparison, inspect a measured event, save exactly that case, and
+rerun it with an explicit pass condition. General-purpose replay, perturbation sweeps and
+browser simulation already have strong examples.
+
+#### Where it stands: estimated scores
+
+These are estimates from 2026-12-06, not measurements. They come from the code, the comparison
+problems reproduced on the saved G1 results, and the tools above. The pilot replaces each one with
+the measure in the last column. Definitions:
+
+- *Ease* is the share of people who get there without help.
+- *Benefit* is how much of the job an ideal tool would do.
+- *Try* and *still using* are shares of the people who see it.
+- A *junior* has 0–3 years of experience and knows Python and some MuJoCo or RL.
+- A *senior* owns a walking-policy stack and its CI.
+
+Each cell reads: today → after 8.1–8.3 → after the 8.4 policy doctor and 8.5 run watcher are added.
+
+| Measure | Junior | Senior | Pilot measure |
+| --- | --- | --- | --- |
+| Ease: first result from the demo or the bundled sample | 60% → 85% → 85% | 70% → 90% → 90% | Finished without help; time to the first comparison |
+| Ease: their own policy | 20% → 50% → **70%** | 40% → 75% → **85%** | From a training-run folder to a nominal result without help |
+| Benefit to day-to-day work | 35% → 55% → 60% | 25% → 65% → **75%** | Users who save a case or gate a pull request with it |
+| Would try it after seeing it | 30% → 45% → 50% | 10% → 25% → **35%** | Visitors who install and run the sample |
+| Still using it a month later | 10% → 30% → **40%** | 5% → 30% → **45%** | Users who come back with another checkpoint |
+| Novelty against the tools above | 55% → 70% → 75% | (same) | Pilot users name no tool that does the same |
+
+After 8.1–8.3, the two lowest scores are bringing one's own policy and coming back. Both are
+places where seniors already spend time. They move a policy from the training simulator into
+another one (a routine sim-to-sim check before hardware). They also choose which checkpoint to
+keep. The 8.4 policy doctor covers the first; 8.5 follows a training run for the second.
+
+**How the measures are taken.** Creature Lab sends no telemetry, and Phase 8 does not add any.
+The measures come from four sources:
+- observed pilot sessions, by screen share or written report;
+- GitHub traffic: demo visitors, clones and stars;
+- PyPI downloads, not counting mirrors;
+- public use of the GitHub Action, found by code search.
+
+Ask; don't track.
+
+#### Order of work
+
+| Step | What ships | Estimate | Release |
+| --- | --- | --- | --- |
+| **8.0** | Phase 7 merged (#95 → #96 → #97, then this plan), because Phase 8 builds on its check-up, analysis and import code. The owner merges and publishes. | 1 day | 0.6.0 |
+| **8.1** | A trustworthy comparison | about 1 week | |
+| **8.2** | Save a failure as a test, reopen it with another checkpoint, the GitHub Action | about 1.5 weeks | 0.7.0 |
+| **8.3** | The demo opens on the case, the bundled sample, the phone fallback | about 1 week | |
+| **8.4** | Policy doctor, the Isaac Lab path, the trace check | about 1.5 weeks | 0.8.0 |
+| **Pilot** | Soft launch at gate A; it recruits the pilot users | 2–3 weeks | |
+| **8.5** | Follow a training run, built during the pilot | about 1 week | 0.9.0 |
+| **Launch** | Product Hunt at gate B; the owner posts | | |
+
+Estimates are working time for one stream of implementation and are revised after 8.1. Holiday
+weeks are avoided: the soft launch lands in mid-January 2027 and Product Hunt in late January or
+early February.
+
+**Stop rule.** Two weeks into the soft launch, check whether any pilot user has saved a case and
+rerun it on a second checkpoint. If none has, pause before Product Hunt and revisit the
+definition with what the pilot showed.
+
+**Start here: the first pull request of 8.1.** It changes `compare.py`, `checkup.py`,
+`analysis.py` and `types.py`:
+
+1. **Record what makes check-ups comparable.** Each check-up records:
+   - the command;
+   - the model and pack fingerprints;
+   - the simulator and Creature Lab versions;
+   - the tested levels;
+   - the weakened joint.
+
+   `checkup.json` moves to schema 2. An older file compares as inconclusive, with "rerun with
+   this version".
+2. **Check those fields when comparing.** An unintended difference makes the comparison
+   **Inconclusive** and gives the reasons. The policy and the techniques are the treatment under
+   test.
+3. **Seed random disturbances from the case.** The seed comes from the case identity, not the
+   policy, technique or title. This applies to new runs only; saved hashes stay.
+4. **Weaken the same joint for both policies.** The weakened joint is recorded. Where it
+   differs, those tests compare as inconclusive. `--weak-joint` pins it, and a check-up of
+   several policies at once uses the first policy's choice.
+5. **Report outcomes separately**: fell, got up, stalled and walked, with distance and speed. A
+   stall is never reported as "fell" or "walked".
+6. **Test every acceptance case below.** That includes a checkpoint compared with itself and the
+   saved G1 results.
+
+Speed-recovery checks and shove directions follow in the second pull request.
+
+#### 8.1 Make a comparison trustworthy
+
+- Reuse the saved [`Scenario` and `RobotRun`](../../creature_lab/robots/types.py) and the app's
+  [matched-shove logic](../../creature_lab/robots/checkup.py). Give each resolved case a stable
+  identity independent of its display title and policy. Store the model and pack fingerprints,
+  simulator and control timing, initial state, command, resolved disturbance and seed, and
+  pass-rule version. Record the checkpoint and technique as the treatment under test. Pin other
+  inputs, including which joint is weakened. Treat a policy-selected weak joint as an exploratory
+  result until both policies run against the same joint.
+- Make random disturbances independent of which checkpoint is used. The current plug-in seed
+  follows `Scenario.digest()`, which includes policy and technique. Use the same seed and reset
+  for both arms, and log when and how the perturbation was actually applied. Preserve existing
+  run hashes and use saved legacy results for replay. A strict comparison with incompatible or
+  missing inputs reports **Inconclusive** alongside the reasons. Execution errors are separate.
+- Separate the test result from the observed behavior. Record completion/progress, tracking,
+  falls, get-ups and stalls. For walking, start with a nominal progress and tracking check plus
+  a sustained return toward the pre-shove forward speed after the push. Declare the measured
+  quantity, thresholds and time window in the recipe. Give standing and arm tests their own
+  pass conditions. The 30%-strength G1 ankle example is a test of these definitions. The original
+  covered 0.96 m and kept moving slowly, while the stronger-shove policy covered 2.45 m and then
+  stopped. Show both measurements.
+- Use deterministic cases for the fast CI suite. For robustness studies, predeclare a matrix of
+  forces, sides, timings or seeds and a practically meaningful change. Compare the same cases
+  across policies and retain each outcome, even when only example videos are stored. Repetition
+  of an identical case checks reproducibility. The historical G1 side-shove comparison stayed
+  up 7/8 versus 3/8 at 400 N and 12/24 versus 3/24 across the selected 400–700 N scenarios. Show
+  the per-force counts and label them as results for these checkpoints and scenarios. A study
+  of generalization needs held-out cases and, for training claims, independently trained seeds.
+- **How "worse" is decided.** In CI every case is deterministic and is decided on its own. A
+  regression is a case the baseline passes and the candidate fails, reported with both measured
+  values. Rates from robustness studies are reported as counts with an exact test, for example
+  12/24 against 3/24 (p = 0.01). Rates do not fail CI unless a recipe asks for it.
+- **Shove from any direction.** Today a shove comes from the left or the right only. Rerun's G1
+  example pushes from eight directions. Replace the side with an angle, as a new `Scenario` field
+  added to `_ADDED` so old hashes hold. The check-up's fixed suite gains front and back shoves.
+
+**Acceptance.**
+- The same checkpoint passes against itself.
+- A known bad outcome triggers a regression.
+- Each of these produces an inconclusive comparison:
+  - a valid speed change;
+  - a changed joint;
+  - missing required cases;
+  - a check-up from before schema 2.
+- A random disturbance generates the same scheduled inputs across checkpoints.
+- The CLI and app agree on outcomes, including a stall that stays upright.
+- The bundled cases give the same decision on Windows, macOS and Linux. Where a measured value
+  differs between platforms, the report shows both values and the pass rule's margin.
+
+#### 8.2 Save a failure as a test
+
+- Add **Save as regression test** on the selected replay. Start with one recorded shove. Export
+  a small, versioned recipe containing the case settings, required assets by reference and
+  fingerprint, and a pass rule. Include a recorded view link where one can be shared and the
+  local rerun command. Use the same recipe schema for one test and the suites planned in 6.4.
+  Files are portable and inspectable. Bundling models, weights or traces is an explicit export
+  choice, subject to their licenses. Recipes resolve plug-ins already trusted by the user.
+- Give the recipe one runner for the browser and CLI. Reuse [`robots try`](../../creature_lab/robots/cli.py)
+  for the single-case path and feed the result into `robots compare` with explicit policy selection.
+  First demonstrate exporting the 400 N case with a no-fall rule and rerunning it against both
+  checkpoints. Add the speed-recovery assertion once the baseline and recovery thresholds have
+  been tested. The report points to the test, the failure timestamp and the evidence used to
+  decide the result.
+- Supply a CPU-only GitHub Actions example with a read-only job summary, downloadable result and
+  distinct outcomes for pass, regression, inconclusive inputs and execution failure. Start
+  with trusted example assets. Reuse the existing CLI comparison for machine-readable output.
+  Set a runtime budget from measurements of the single-case path. Offer a README badge showing
+  "pass" or the number of regressions. It links to the result and to Creature Lab, so every
+  repository that uses the Action points new users here.
+- Add **Open saved test** and **Run with another checkpoint** to the local app. Reopen a recipe
+  from a file picker or the user's most recent test. Restore the case and its verified baseline
+  reference. The user selects a candidate and can inspect what will stay fixed before running.
+  If an asset is missing or the candidate is incompatible, explain the field or file to fix and
+  keep the test open. Store only the recipe and local references, reusing the existing runner
+  and results storage. Accept validated recipe contents through the browser, and resolve assets
+  through the local robot library. The same recipe remains usable in the CLI and CI.
+
+**Return-use check.** After restarting the app, a pilot user reopens the case, supplies a second
+checkpoint and gets a comparison without reentering the shove or the pass rule. The same case
+and inputs give the same decision in the app and headless runner. Observe this at least once on
+an external policy and measure how long the return run takes to start.
+
+#### 8.3 Give visitors a useful first minute
+
+Open the public demo on the recorded 400 N side-by-side replay. Keep a single prominent action
+to play it and reuse the existing URL-fragment support to link to the case. Show a sentence in
+ordinary language about what changed. Pin the shove and the first observable difference on the
+shared timeline. Let a click reveal the measurement, units and assumptions. Use labels such as
+*Foot slid*, *Stayed up* and *Stopped moving*. Distinguish what the run measured from an
+interpretation. A [robot fault-diagnosis study](https://link.springer.com/article/10.1007/s12369-025-01219-4)
+compared interfaces and replay presentations, with mixed results for replay. Test comprehension
+on the actual Creature Lab demo.
+
+| Entry | First useful result | Next action |
+| --- | --- | --- |
+| **Watch the crash test** | Anyone can tell which robot recovered and what the recorded evidence shows. | Open the exact replay at the shove or inspect the measurements. |
+| **Try an experiment** | An enthusiast runs a bundled balance test locally and changes the shove strength. | Compare against the original, save the case, or choose the full G1 sample. |
+| **Test my robot** | A trained policy gets a nominal validation result and an initial check-up. A model alone can get a standing or holding check through Phase 7. | Add a second checkpoint, or inspect the model assumptions and save a check. |
+
+One walkthrough links the three entry points. The recorded comparison and its verdict remain
+readable on a phone and without WebGL through a video or still image and text. Verify keyboard
+playback and timeline controls, reduced-motion behavior, and labels that convey outcomes without
+color. Show the license and expected download before first local run. Keep results accessible
+after a download or simulation failure, with a specific retry or fix.
+
+On a fresh local install, **Run the sample test** should use the repo's Apache-2.0
+[stick biped](../../examples/robot-pack/README.md). Package the existing model and policy with
+the app and use a pinned standing-shove comparison from the
+[sandbox notebook](../../examples/sandbox.ipynb) as the starting point. Label it as a simulated
+standing-balance exercise. Leave the recorded G1 walking comparison as the public demo and
+provide a separate setup step for running it locally. The bundled example uses the same recipe,
+comparison and replay workflow. Start by showing one result and a single control for shove
+strength. A new user can explain the result, change the setting, and save the rerun in the app.
+Target two minutes from opening the installed app to the first completed comparison. Verify it
+with robot downloads unavailable, and time installation separately on clean machines. Move the
+[Colab notebook](../../examples/sandbox.ipynb) to the same recipe workflow, so *Try an
+experiment* also works with no install.
+
+#### 8.4 Bring a real robot's model and policy
+
+Pilot one supported mjlab export path and two checkpoints from one external project while the
+single-case workflow is being built. Add Isaac Lab as the second path: it has the larger user
+base. Publish the exact pack and dependency versions used in the walkthrough, and make the sample
+available without training a policy.
+
+**Policy doctor: from a training run to a policy that walks, or the reason it does not.** The
+weakest estimated score is getting one's own policy running: 20% of juniors and 40% of seniors
+manage it without help today. The usual failure is silent. The policy runs, the robot falls,
+and nothing says why.
+
+- **Read the training run, not a hand-written file.** `robots init RUN_FOLDER` reads what the run
+  already saved. For mjlab that is its ONNX metadata, which `init` reads today. For Isaac Lab it
+  is the run's saved environment and agent settings. Together they give the observation terms and
+  scales, action scale, joint names, default pose, gains and control period. Every value it
+  cannot read is assumed out loud, as Phase 7 does for models.
+- **When the policy does not walk, try the known mistakes.** `robots doctor ROBOT` runs a short
+  nominal walk. If the robot falls, drifts or stops, the doctor reruns the walk with one suspected
+  mistake corrected at a time:
+  - joint order; Isaac Lab's documentation warns that
+    [physics backends order joints differently](https://isaac-sim.github.io/IsaacLab/develop/source/concepts/joint_and_body_ordering.html)
+    and that mixing the two orders fails silently;
+  - quaternion order, where the policy observes one;
+  - the sign of projected gravity;
+  - action scale and the default pose;
+  - control period and PD gains;
+  - command order and scales;
+  - a missing last-action term.
+
+  It reports the one change that makes the robot walk, with the distance before and after and the
+  `robot.toml` line to edit. When no single change helps, it reports what each attempt measured.
+  It suggests; it never edits the pack. Budget: under two minutes on a laptop CPU, measured.
+- **A reference trace pins it down.** Optionally, the user records a short trace in the training
+  environment: observations, actions and joint targets, with names. A small recorder for mjlab
+  and Isaac Lab ships with the docs. [`robots validate --trace`](../ROBOT_PACKS.md) compares the
+  two runtimes field by field. It names the first joint or field that disagrees, with the
+  expected and measured values and the likely setting to check. OpenHorizon provides one
+  concrete [ONNX parity example](https://github.com/openhorizon-labs/asimov-v1-policies).
+
+**Acceptance.** Start from a correct G1 pack and inject one mistake at a time: swapped joint
+order, w-last quaternion, flipped gravity, a doubled action scale, a wrong control period. For
+each, the doctor names that mistake as the change that restores walking. The correct pack gets a
+clean result. One external mjlab policy and one Isaac Lab policy go from their run folders to a
+nominal result. The only hand edits allowed are ones the doctor named.
+
+For a model-only import, use the Phase 7 guide and show the source or assumption for scale,
+mass, joint limits, torque and default pose next to the result. Ask at import which input the
+user has, then show the relevant check. A [survey of URDF users](https://arxiv.org/abs/2302.13442)
+identified documentation, model coverage and tooling gaps. Validate this path once with a
+model provided by a robot owner. Name uncalibrated parameters and scope every verdict to the
+simulation. Use a pinned, permissively licensed sample for the public walkthrough.
+
+#### 8.5 Follow a training run
+
+After 8.1–8.4, the lowest estimated score is coming back: about 30% of users would still use
+Creature Lab a month later. 8.2's **Run with another checkpoint** makes a return possible. This
+step makes it automatic, at the moment a team chooses which checkpoint to keep.
+
+- **Watch the run.** `robots watch RUN_FOLDER --against BASELINE` notices each new exported
+  checkpoint. It runs the team's saved tests (8.2) and a short fixed suite: a nominal walk, a few
+  matched shoves, one weakened motor and one low-grip floor. Each checkpoint adds a row to the run's
+  history. It runs on the CPU beside GPU training, with a measured budget of under two minutes per
+  checkpoint. mjlab writes its ONNX file when training ends, so ship a small hook for mjlab and
+  Isaac Lab that also exports at every save. The watcher only reads the run folder. Results go
+  to Creature Lab's own results folder.
+- **Robustness over training.** The app and the report chart each test across checkpoints. The
+  training reward sits alongside when the run's logs provide it. The chart marks the checkpoint
+  where a test first got worse, and one click saves that case as a test (8.2).
+- **Which checkpoint to keep, with reasons.** Recommend the latest checkpoint that passes
+  everything the baseline passes. When a different checkpoint is more robust, show both, for
+  example "1200 stays up at 550 N; 1500 does not; both pass everything else". Reward is a poor
+  basis for choosing, and in practice the choice is often made by
+  [trial and error](https://arxiv.org/abs/2504.15414). [RoboGauge](https://robogauge.github.io/complete)
+  (RSS 2026) chooses among one quadruped's policies with sim-to-sim tests. Creature Lab makes the
+  same check a routine step for any robot pack.
+- **A launch asset.** If the intermediate checkpoints of the G1 run (`scripts/mjlab_g1`) are still
+  on disk, export them and show the public demo's robustness-over-training chart from them.
+  Otherwise, use the next training run.
+
+**Acceptance.** Use a run with at least five exported checkpoints:
+- The history shows every test for every checkpoint.
+- The recommended checkpoint matches a manual `robots compare`.
+- A test that got worse is saved, then rerun headless, with the same decision.
+- One pilot user leaves the watcher running through a real training run and opens the result.
+
+#### 8.6 Release and launch
+
+- Lead the README with the exact recorded comparison and a path from the fresh package to the
+  first result. Link the robot-pack guide, advanced tools and model-only import from that path.
+  Update the G1 evaluation notes when the metric and paired reporting are ready. Publish the
+  versions and measured first-run download size and time for supported platforms.
+- **Launch gates, in three stages.** Record where people get stuck at every stage.
+  - **Gate A: soft launch.** Posts go to the mjlab and Open Duck communities, r/robotics and
+    Show HN. Before posting:
+    - The published package installs and reaches a useful result on clean Windows, macOS and
+      Linux.
+    - The packaged app, its replay and a headless recipe rerun all work.
+    - Two non-robotics newcomers explain the recorded result correctly without help.
+    - Two enthusiasts run a local variation from the repo instructions.
+    - The first replay takes under a minute. The bundled sample comparison finishes within two
+      minutes of opening the installed app. Setup and the optional G1 download are timed
+      separately.
+  - **Gate B: Product Hunt.** Gate A, plus:
+    - At least one external robotics user compares two of their own checkpoints without help,
+      then reruns a saved case on a third.
+    - 8.1's acceptance holds on all three platforms.
+    - No open issue makes a verdict wrong.
+  - **Gate C: 1.0.**
+    - Three external robotics users compare their own checkpoints.
+    - One robot owner gets through model import and an assumptions review.
+- **Finding pilot users.** The soft launch is how the pilot is recruited. Offer to compare two
+  checkpoints for anyone who shares them, and send back the result. The owner contacts people;
+  drafts are prepared. Start with:
+  - the Open Duck Mini and Microduck community, who use Pollen's published policies;
+  - mjlab users, through its GitHub discussions;
+  - authors of public G1, H1 and Berkeley Humanoid Lite policies.
+- **Targets for Product Hunt day**, revised after the soft launch: five people outside the
+  project have compared policies of their own, and the repository has 100 stars.
+- **During the pilot, measure:**
+  - completion and time from the replay to the first local result;
+  - from a saved test to a new checkpoint;
+  - from a training-run folder to a nominal result (8.4);
+  - how many pilot runs keep `robots watch` running to the end (8.5);
+  - where people leave the flow.
+
+  Use these observations to choose follow-up work.
+- **The Product Hunt page.** The gallery is the matched replay, the evidence at the failure
+  timestamp, the CI result and the robustness-over-training chart. A short walkthrough video
+  uses the same case. Drafts are prepared; the owner posts.
+  [Product Hunt page guide](https://help.producthunt.com/en/articles/17834537-4-build-your-product-page)
+
+#### 8.7 Physics research after launch
+
+Use MuJoCo and the same saved tests to build a **push-recovery map with model uncertainty**.
+The question is where a policy recovers, and how much the answer changes across plausible robot
+and floor parameters. A force sweep is a starting point. The harder work is matching measured
+behavior on real hardware and publishing the evidence, parameter bounds and held-out cases so
+others can reproduce the comparison.
+
+1. **Simulate one robot and two checkpoints.** Start with lateral pushes on flat ground. Record
+   the application point, duration and force history. Compare the applied impulse per unit mass
+   (N·s/kg) at measured foot-contact events, with the same triggering rule across checkpoints.
+   Report recovery, stall and fall, and show time to regain forward motion. Refine around changes
+   in outcome while retaining disconnected failure regions. Every sampled case opens a replay
+   and can be saved as a regression test. Published work shows recovery can depend strongly on
+   when a push lands within the gait cycle. [Legged recovery study](https://www.frontiersin.org/journals/robotics-and-ai/articles/10.3389/frobt.2024.1324404/full)
+2. **Show what the physics evidence supports.** Use the existing extrapolated center-of-mass
+   balance estimate on flat, approximately constant-height sections, alongside foot contacts,
+   slip and actuator saturation. Label its assumptions. Test a proposed explanation by changing
+   one model parameter at a time, such as floor friction or command delay, and replay matched
+   cases. Show whether the outcome persists across the declared bounds. [Dynamic stability model](https://pubmed.ncbi.nlm.nih.gov/15519333/)
+3. **Check against physical data with one partner.** Start with read-only logs of normal walking
+   or a public dataset with the necessary signals. Document time alignment, measurement quality
+   and which parameters can actually be identified. Fit one bounded parameter, such as the
+   effective command-to-motion delay when timestamps support it. Compare the fitted and default models
+   on held-out runs using a predeclared signal and error metric. A recovery map earns a hardware
+   comparison only where measured perturbation inputs and outcomes are available. Keep
+   unobserved cells and uncalibrated quantities explicit. Prior work already uses systematic
+   parameter identification across actuators and full robots. [Bjelonic et al.](https://arxiv.org/abs/2509.06342)
+
+**Second study: will it last a whole session?** A 10-second test cannot see a motor that
+overheats or a battery that sags after minutes of walking. A more aggressive checkpoint can pass
+every short test and still fail this way. Published robots hit this limit:
+- Without a thermal reward, Disney's Olaf drove a neck actuator to 100 °C within
+  [40 seconds](https://arxiv.org/abs/2512.16705).
+- [FALCON](https://arxiv.org/abs/2505.06776) reports humanoid wrists overheating under sustained
+  torque, and a sim-to-real gap in actuator endurance.
+- Recent work on [temperature-limited and battery-limited legged locomotion](https://arxiv.org/abs/2611.22231)
+  plans around the temperature each motor heads for.
+
+1. **Estimate from runs already saved.** Work out each motor's heat from the recorded torque and
+   speed: copper losses from the current, which is torque over the torque constant, plus
+   friction. Feed it into a two-node thermal model, winding and housing, as in
+   [online motor-temperature estimation](https://arxiv.org/abs/2407.08055). Add the battery's sag
+   under the summed current. Report the temperature each motor heads for and the minutes until it
+   reaches its limit, without simulating those minutes. Parameters come from datasheets with
+   their sources, or are assumed out loud.
+2. **Simulate the consequence.** Reduce a motor's torque as it heats and run a long walk. Compare
+   checkpoints on minutes to the limit, and on whether the policy keeps walking once a motor
+   loses torque. This also gives Phase 7's motor sizing a continuous rating beside the peak.
+3. **Calibrate from logs the robot already writes.** Many robots log motor temperature with
+   current or estimated torque, including Unitree's SDK and Dynamixel servos. Fit the thermal parameters to one
+   session and check them against another, then keep the fitted model with its source. The
+   friction side builds on [BAM](https://github.com/Rhoban/bam) (Apache-2.0), which Creature Lab
+   already uses for the Microduck's XL330 servos ([`actuator.py`](../../creature_lab/robots/actuator.py)).
+
+**Which physics is the moat.** Equations in an open repository are easy to copy; measured data
+and its validation are not. Both studies earn a lasting advantage only through hardware data.
+The endurance study is the better first bet, for three reasons:
+- It finds a kind of failure that no short test or competing tool checks.
+- It scores every checkpoint (8.5) and every motor choice (Phase 7).
+- Each partner's log adds a calibrated motor that the next user reuses.
+
+Do not build a physics engine. MuJoCo, Newton and Genesis have large teams, and the product's
+trust rests on a standard engine.
+
+Keep both studies in Creature Lab, as optional analyses of existing test artifacts. The product
+benefits directly from any validated case, and the models plug into the same rollout. Measured
+motor parameters belong in a separate data repository with a shared format, as MuJoCo Menagerie
+is for models. Create it once two or more partners contribute logs. A separate repository also
+fits once the hardware data, calibration dependencies or publication workflow need an
+independent lifecycle. Share scenario and result formats between them.
+
+**Other follow-ups.**
+- Revisit public robustness cards, a shared challenge, broader robot discovery, arm payload maps,
+  training and ROS 2 integration according to pilot demand.
+- Add an **Open in Rerun** export of a case (`.rrd`), so Rerun's users can open Creature Lab's
+  cases in a viewer they already know. Do this first if pilot users work in Rerun.
+- The model-only launch path depends on shipping Phase 7.1. Live play and document drafting can
+  go out in their own release sequence.
+
+#### Phase 8 guard rails
+
+- **No telemetry.** The app stays local and listens on loopback only.
+- **Recipes are data and plug-ins are code.** A recipe never brings code. It names plug-ins the
+  user already trusts.
+- **The Action is read-only.** The example runs with read-only permissions, never on
+  `pull_request_target`, and never runs a fork's plug-ins. It is checked by zizmor like the
+  other workflows.
+- **Every verdict is honest about itself.** It names its inputs and says it comes from
+  simulation. It says *inconclusive* rather than guess.
+- **The assistant keeps up.** Each new command gets an assistant tool with the same answers:
+  saving and running a recipe, the doctor and the watcher.
+- **Licenses decide what is bundled.** Bundling models, weights or traces is an explicit choice
+  subject to their licenses. Public demos use BSD- and Apache-licensed robots only.
+- **The front door stays narrow.** The README and the app lead with the comparison. The creature
+  editor, live play, import and drafting come further down.
+
+#### Risks
+
+| Risk | Answer |
+| --- | --- |
+| Rerun or mjlab add pass/fail checks to their examples | Ship 8.1–8.2 first. A Rerun export brings their users here. The lasting advantage is measured data (8.7). |
+| A decision near a threshold differs between platforms | Cross-platform acceptance in 8.1, margins in pass rules, versions recorded |
+| No pilot users | Offer to run comparisons during the soft launch; the stop rule |
+| One maintainer | Keep scope narrow: 6.5, 6.7 and 8.7 wait until after launch |
+| The GPU is busy (shared with other projects) | Nothing before launch needs training. 8.5's chart uses saved checkpoints or waits. |
+
+#### Open decisions (the owner's)
+
+- Merge #95, #96 and #97 in order, then this plan, and publish 0.6.0.
+- Choose the Product Hunt tagline: "Stress-test robot policies in simulation" or "Turn a robot's
+  fall into a regression test". The second names the differentiator.
+- Keep the name Creature Lab? Recommended: yes. The tagline does the explaining, and the name
+  suits the Open Duck community.
+- Set the soft-launch and Product Hunt dates, and choose whom to contact for the pilot. The owner
+  posts everywhere.
+
 ---
 
 ## 6. Explicitly deferred / out of scope for now
 
 Real but later, and never at the cost of the core loop: waypoint & contact-adaptive controllers
 beyond Phase 5's balance/posture and RL work, external (non-`CreatureEnv`) learned-policy
-adapters, hardware-feasibility packs, the Failure Zoo teaching set. (The GitHub Action moved
-into Phase 6.8; MJCF and URDF import into Phase 7.1.)
+adapters, hardware-feasibility packs, the Failure Zoo teaching set. The GitHub Actions example
+is in Phase 8.2. MJCF and URDF import are in Phase 7.1.
 
 ---
 
-## 7. Definition of done for the whole plan
+## 7. Definition of done for the classic workbench
 
 A new user can: install the package → open the editor → pick a creature preset → choose *Move to
 target* → drag a target → run → watch it steer → get a body/controller-specific failure
