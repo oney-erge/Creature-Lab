@@ -1,0 +1,250 @@
+"""Regression tests saved from a run: save one, rerun it on a checkpoint, say what happened."""
+
+from __future__ import annotations
+
+import json
+
+import numpy as np
+import pytest
+from pack_helpers import copy_example, make_policy_module
+from robot_helpers import synthetic_run
+from typer.testing import CliRunner
+
+pytest.importorskip("mujoco")
+pytest.importorskip("onnxruntime")
+
+from creature_lab.robots.analysis import analyze  # noqa: E402
+from creature_lab.robots.api import run_scenario  # noqa: E402
+from creature_lab.robots.checkpoints import (  # noqa: E402
+    CheckpointError,
+    add_checkpoint,
+    checkpoints,
+    remove_checkpoint,
+)
+from creature_lab.robots.cli import robots_app  # noqa: E402
+from creature_lab.robots.pack import register_pack  # noqa: E402
+from creature_lab.robots.recipe import (  # noqa: E402
+    RecipeError,
+    Rule,
+    badge_svg,
+    judge,
+    parse_test,
+    read_test,
+    run_test,
+    save_test,
+)
+from creature_lab.robots.types import CONTROL_HZ, Scenario  # noqa: E402
+
+runner = CliRunner()
+
+
+@pytest.fixture
+def lab(tmp_path, monkeypatch):
+    """The example robot, registered, with a policy that stands and a checkpoint that falls."""
+    monkeypatch.setenv("CREATURE_LAB_ROBOTS_DIR", str(tmp_path / "cache"))
+    register_pack(copy_example(tmp_path / "pack"))
+    module = make_policy_module()
+    leaning = np.array([3.0, 0.0, 0.0, 3.0, 0.0, 0.0])  # tips it over by itself
+    (tmp_path / "lean.onnx").write_bytes(module.policy_bytes(np.zeros((27, 6)), leaning))
+    add_checkpoint("stick_biped", tmp_path / "lean.onnx", key="lean", title="Leaning")
+    return tmp_path
+
+
+def _run(tmp_path, policy="stand", **fields):
+    scenario = Scenario(
+        robot="stick_biped", policy=policy, seconds=5.0, push_at_s=2.0, title="5 N shove", **fields
+    )
+    folder = tmp_path / f"run_{policy}"
+    run_scenario(scenario, save_to=folder)
+    return folder
+
+
+def test_a_run_becomes_a_test_that_keeps_the_case_and_not_the_policy(lab):
+    test, path = save_test(_run(lab, push_n=5.0), lab / "t.test.json")
+
+    assert read_test(path) == test
+    assert test.case == {"push_n": 5.0, "seconds": 5.0, "push_at_s": 2.0}  # only what differs
+    assert test.rule.kind == "stays_up" and test.reference.policy == "stand"
+    assert test.reference.passed and test.robot_sha256 and len(test.reference.policy_sha256) == 64
+    assert "Stick biped: 5 N shove" in test.name
+    # The test names no policy, technique or seed: those are what is being tested.
+    assert not {"policy", "techniques", "seed", "title"} & set(json.loads(path.read_text())["case"])
+
+
+def test_a_checkpoint_that_falls_where_the_reference_stands_is_a_regression(lab):
+    test, _ = save_test(_run(lab, push_n=5.0))
+
+    worse = run_test(test, "lean")
+    same = run_test(test, "stand")
+    versus = run_test(test, "lean", against="stand", out_dir=lab / "out")
+
+    assert (worse.status, worse.exit_code) == ("regression", 1)
+    assert "It fell" in worse.candidate.why and worse.reference.why
+    assert (same.status, same.exit_code) == ("pass", 0)
+    assert versus.status == "regression" and versus.reference_rerun
+    assert (lab / "out" / "lean" / "robot_run.json").is_file()  # the run is kept to replay
+
+
+def test_a_failure_becomes_a_test_that_a_fix_can_pass(lab):
+    failing = _run(lab, policy="lean", push_n=0.0)
+    test, _ = save_test(failing)
+
+    assert not test.reference.passed
+    assert run_test(test, "stand").status == "fixed" and run_test(test, "stand").exit_code == 0
+    still = run_test(test, "lean")
+    assert (still.status, still.exit_code) == ("still_failing", 1)
+
+
+def test_a_different_robot_model_makes_the_result_inconclusive_not_a_pass(lab):
+    test, _ = save_test(_run(lab, push_n=5.0))
+    other = test.model_copy(update={"robot_sha256": "f" * 64})
+
+    result = run_test(other, "stand")
+
+    assert (result.status, result.exit_code) == ("inconclusive", 3)
+    assert "not the one this test was made with" in result.reasons[0]
+
+
+def test_rerunning_the_reference_checks_that_it_still_does_the_same(lab):
+    test, _ = save_test(_run(lab, push_n=5.0))
+    claimed = test.reference.model_copy(update={"passed": False})
+
+    fine = run_test(test, "stand", rerun_reference=True)
+    odd = run_test(test.model_copy(update={"reference": claimed}), "stand", rerun_reference=True)
+
+    assert fine.status == "pass" and fine.reference_rerun
+    assert odd.status == "inconclusive" and "did not do what it did" in odd.reasons[0]
+
+
+def test_a_speed_rule_needs_a_walk_to_resume(lab):
+    folder = _run(lab, push_n=5.0)  # the stick biped stands: it never walks
+
+    with pytest.raises(RecipeError, match="no speed to recover"):
+        save_test(folder, rule="recovers_speed")
+    with pytest.raises(RecipeError, match="unknown rule"):
+        save_test(folder, rule="bounces")
+    with pytest.raises(RecipeError, match="no robot_run.json"):
+        save_test(lab / "nowhere")
+
+
+def _walk(dip_s):
+    run = synthetic_run(push_n=100.0, push_at=4.0, seconds=10.0)
+    speed = np.full(len(run.time), 1.0)
+    speed[(run.time >= 4.0) & (run.time < 4.2 + dip_s)] = 0.0
+    run.trunk_pos[:, 0] = np.cumsum(speed) / CONTROL_HZ
+    return run
+
+
+def test_the_three_rules_judge_a_run(lab):
+    quick, slow = _walk(0.3), _walk(2.5)
+
+    passes, measured, why = judge(Rule(kind="recovers_speed", within_s=2.0), quick, analyze(quick))
+    fails, late, late_why = judge(Rule(kind="recovers_speed", within_s=2.0), slow, analyze(slow))
+    lenient, _, _ = judge(Rule(kind="recovers_speed", within_s=5.0), slow, analyze(slow))
+
+    assert passes and measured.recovery_s < 2.0 and "back after" in why
+    assert not fails and late.recovery_s > 2.0 and "later than 2 s" in late_why
+    assert lenient  # the rule's window is part of the test
+    assert judge(Rule(kind="stays_up"), quick, analyze(quick))[0]
+    # A walk that covers little of what the command asks for does not pass "keeps walking".
+    short = _walk(0.3)
+    short.trunk_pos[:, 0] *= 0.05
+    assert not judge(Rule(kind="walks"), short, analyze(short))[0]
+
+
+def test_a_file_that_is_not_a_test_says_why(tmp_path):
+    with pytest.raises(RecipeError, match="not a regression test"):
+        parse_test('{"name": "x"}')
+    with pytest.raises(RecipeError, match="not a regression test"):
+        parse_test("[1, 2")
+    with pytest.raises(RecipeError, match="no test file"):
+        read_test(tmp_path / "missing.json")
+
+
+def test_checkpoints_are_named_listed_and_never_replace_the_robots_own(lab):
+    file = lab / "lean.onnx"
+
+    with pytest.raises(CheckpointError, match="already has a policy named stand"):
+        add_checkpoint("stick_biped", file, key="stand")
+    with pytest.raises(CheckpointError, match="already added"):
+        add_checkpoint("stick_biped", file, key="lean")
+    with pytest.raises(CheckpointError, match=".onnx or .npz"):
+        add_checkpoint("stick_biped", lab / "pack" / "robot.toml")
+    assert set(checkpoints("stick_biped")) == {"lean"}
+    assert add_checkpoint("stick_biped", file, key="lean", replace=True)["key"] == "lean"
+
+    remove_checkpoint("stick_biped", "lean")
+    assert checkpoints("stick_biped") == {}
+    with pytest.raises(CheckpointError, match="no added checkpoint"):
+        remove_checkpoint("stick_biped", "lean")
+
+
+def test_the_commands_save_a_test_and_rerun_it_for_ci(lab):
+    folder = _run(lab, push_n=5.0)
+    path = lab / "case.test.json"
+    saved = runner.invoke(robots_app, ["save-test", str(folder), "--out", str(path)])
+    assert saved.exit_code == 0, saved.stdout
+    assert "stays on its feet" in " ".join(saved.stdout.split())
+
+    out = lab / "ci"
+    args = [
+        "test",
+        str(path),
+        "--policy",
+        "lean",
+        "--out",
+        str(out),
+        "--markdown",
+        str(lab / "m.md"),
+    ]
+    args += ["--badge", str(lab / "b.svg"), "--json", str(lab / "r.json")]
+    failed = runner.invoke(robots_app, args)
+    passed = runner.invoke(robots_app, ["test", str(path), "--policy", "stand"])
+
+    assert failed.exit_code == 1 and "Regression" in failed.stdout
+    assert passed.exit_code == 0 and "Passed" in passed.stdout
+    result = json.loads((lab / "r.json").read_text(encoding="utf-8"))
+    assert result["status"] == "regression" and result["exit_code"] == 1
+    assert (out / "result.json").is_file() and (out / "summary.md").is_file()
+    assert "Regression" in (lab / "m.md").read_text(encoding="utf-8")
+    badge = (lab / "b.svg").read_text(encoding="utf-8")
+    assert "regression" in badge and badge.startswith("<svg")
+
+    unknown = runner.invoke(robots_app, ["test", str(path), "--policy", "nope"])
+    assert unknown.exit_code == 2 and "choose one of" in " ".join(unknown.stdout.split())
+    assert runner.invoke(robots_app, ["test", str(lab / "none.json")]).exit_code == 2
+
+
+def test_the_checkpoint_commands(lab):
+    listed = runner.invoke(robots_app, ["checkpoint", "list"])
+    assert listed.exit_code == 0 and "lean" in listed.stdout
+    again = runner.invoke(robots_app, ["checkpoint", "add", "stick-biped", str(lab / "lean.onnx")])
+    assert again.exit_code == 2 and "already added" in " ".join(again.stdout.split())
+    removed = runner.invoke(robots_app, ["checkpoint", "remove", "stick-biped", "lean"])
+    assert removed.exit_code == 0 and "untouched" in removed.stdout
+
+
+def test_a_badge_says_the_status(lab):
+    test, _ = save_test(_run(lab, push_n=5.0))
+
+    assert "pass" in badge_svg(run_test(test, "stand"))
+    assert "inconclusive" in badge_svg(
+        run_test(test.model_copy(update={"robot_sha256": "e" * 64}), "stand")
+    )
+
+
+def test_the_assistant_saves_a_test_reruns_it_and_adds_a_checkpoint(lab):
+    from creature_lab.mcp_server import READ_ONLY, TOOL_NAMES, Tools
+
+    assert {"save_regression_test", "run_regression_test", "add_checkpoint"} <= set(TOOL_NAMES)
+    assert not {"save_regression_test", "run_regression_test", "add_checkpoint"} & set(READ_ONLY)
+    tools = Tools(runs_dir=lab / "runs")
+    saved = tools.save_regression_test(str(_run(lab, push_n=5.0)))
+
+    answer = tools.run_regression_test(saved["saved"], policy="lean")
+    json.dumps(answer)  # an MCP answer must be plain JSON
+    assert answer["ran"] and answer["status"] == "regression" and answer["exit_code"] == 1
+    assert (lab / "runs").exists() and answer["result_folder"]
+    assert (
+        tools.add_checkpoint("stick-biped", str(lab / "lean.onnx"), key="lean2")["key"] == "lean2"
+    )

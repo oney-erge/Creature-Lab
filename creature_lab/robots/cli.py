@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -836,6 +837,14 @@ def try_command(
     side: Annotated[
         str, typer.Option("--side", help="Which way the shove pushes it: to its left or right.")
     ] = "left",
+    angle: Annotated[
+        float | None,
+        typer.Option(
+            "--angle",
+            help="Shove direction in degrees instead of --side: 0 pushes it the way it walks, "
+            "90 to its left, 180 backwards, 270 to its right.",
+        ),
+    ] = None,
     at: Annotated[float, typer.Option("--at", help="When the shove starts, in seconds.")] = 4.0,
     seconds: Annotated[float, typer.Option("--seconds", help="How long it walks.")] = 10.0,
     grip: Annotated[float, typer.Option("--grip", help="Floor grip; 1 is normal.")] = 1.0,
@@ -873,6 +882,7 @@ def try_command(
             save_to=out,
             push_n=push,
             push_side=side,
+            push_angle_deg=angle,
             push_at_s=at,
             seconds=seconds,
             grip=grip,
@@ -894,6 +904,226 @@ def try_command(
     console.print(table)
     if out is not None:
         console.print(f"Saved to [bold]{out}[/bold]")
+
+
+@robots_app.command("save-test")
+def save_test_command(
+    run_folder: Annotated[
+        Path, typer.Argument(help="A saved run: a folder holding robot_run.json.")
+    ],
+    rule: Annotated[
+        str,
+        typer.Option(
+            "--rule",
+            help="What counts as passing: stays_up, walks, or recovers_speed (the forward speed "
+            "is back within --within seconds of the shove ending).",
+        ),
+    ] = "stays_up",
+    within: Annotated[
+        float, typer.Option("--within", help="recovers_speed: seconds allowed.")
+    ] = 2.0,
+    name: Annotated[str | None, typer.Option("--name", help="A name for the test.")] = None,
+    note: Annotated[str, typer.Option("--note", help="A line for whoever reruns it.")] = "",
+    out: Annotated[
+        Path | None, typer.Option("--out", help="Where to write it (default: NAME.test.json).")
+    ] = None,
+) -> None:
+    """Save a run as a regression test: the exact case, a pass rule, and what the run did.
+
+    Rerun it on any other policy or checkpoint with `robots test`, locally or in CI.
+    """
+    from creature_lab.robots.recipe import RecipeError, save_test
+
+    target = out or Path(f"{run_folder.name or 'case'}.test.json")
+    try:
+        test, path = save_test(run_folder, target, rule=rule, within_s=within, name=name, note=note)
+    except (RecipeError, FileNotFoundError, KeyError, ValueError) as error:
+        console.print(f"[red]error:[/red] {error}")
+        raise typer.Exit(code=2) from error
+    reference = test.reference
+    console.print(f"Saved [bold]{path}[/bold]")
+    console.print(f"  {test.name}")
+    console.print(f"  Rule: the robot {test.rule.text()}.")
+    if reference is not None:
+        verdict = "passes" if reference.passed else "fails"
+        console.print(f"  Made from [bold]{reference.policy}[/bold], which {verdict} it.")
+    console.print(
+        f"Rerun it on another policy: creature-lab robots test {path} --policy NAME "
+        "(add your own file with `robots checkpoint add`)"
+    )
+
+
+@robots_app.command("test")
+def run_test_command(
+    recipe: Annotated[Path, typer.Argument(help="A test saved with `robots save-test`.")],
+    policy: Annotated[
+        str | None,
+        typer.Option(
+            "--policy", help="The policy or checkpoint to test (default: the one it was made from)."
+        ),
+    ] = None,
+    against: Annotated[
+        str | None,
+        typer.Option(
+            "--against",
+            help="A policy to compare with: it is run too, and a regression is it passing "
+            "where --policy does not.",
+        ),
+    ] = None,
+    rerun_reference: Annotated[
+        bool,
+        typer.Option(
+            "--rerun-reference",
+            help="Run the policy the test was made from again to check it still does the same.",
+        ),
+    ] = False,
+    out: Annotated[
+        Path | None, typer.Option("--out", help="Save the runs, result.json and summary.md here.")
+    ] = None,
+    json_out: Annotated[
+        Path | None, typer.Option("--json", help="Also write the result as JSON.")
+    ] = None,
+    markdown_out: Annotated[
+        Path | None, typer.Option("--markdown", help="Also write a block for a pull request.")
+    ] = None,
+    badge: Annotated[
+        Path | None, typer.Option("--badge", help="Also write a README badge (SVG).")
+    ] = None,
+    yes: Annotated[bool, typer.Option("--yes", help="Accept the license notice.")] = False,
+) -> None:
+    """Rerun a saved regression test on a policy. Exit: 0 pass, 1 fail or regression, 3
+    inconclusive (the robot or the inputs differ), 2 could not run."""
+    from creature_lab.robots.plugins import PluginError
+    from creature_lab.robots.recipe import RecipeError, read_test, run_test, write_result
+
+    try:
+        test = read_test(recipe)
+        _require_extra()
+        _ensure_downloaded(test.robot, yes)
+        chosen = policy or (test.reference.policy if test.reference else None)
+        chosen = chosen or robot_info(test.robot).default_policy
+        result = run_test(
+            test, chosen, against=against, rerun_reference=rerun_reference, out_dir=out
+        )
+    except (RecipeError, KeyError, FileNotFoundError, PluginError) as error:
+        console.print(f"[red]error:[/red] {error}")
+        raise typer.Exit(code=2) from error
+    colour = {0: "green", 1: "red", 3: "yellow"}[result.exit_code]
+    console.print(Panel(result.summary(), border_style=colour, title="regression test"))
+    if out is not None:
+        console.print(f"Result: {write_result(result, out)}")
+    if json_out is not None:
+        json_out.parent.mkdir(parents=True, exist_ok=True)
+        json_out.write_text(json.dumps(result.to_dict(), indent=2) + "\n", encoding="utf-8")
+    if markdown_out is not None:
+        markdown_out.parent.mkdir(parents=True, exist_ok=True)
+        markdown_out.write_text(result.to_markdown(), encoding="utf-8")
+    if badge is not None:
+        from creature_lab.robots.recipe import badge_svg
+
+        badge.parent.mkdir(parents=True, exist_ok=True)
+        badge.write_text(badge_svg(result), encoding="utf-8")
+    raise typer.Exit(code=result.exit_code)
+
+
+@robots_app.command("sample")
+def sample_command(
+    out: Annotated[
+        Path, typer.Option("--out", help="Where to write the test and the runs.")
+    ] = Path("outputs") / "sample",
+) -> None:
+    """The whole workflow on a sample robot that ships with Creature Lab: shove it, save the run
+    as a test, rerun the test on a second checkpoint. No download, about ten seconds."""
+    from creature_lab.robots.sample import run_sample
+
+    _require_extra()
+    result = run_sample(out, progress=lambda m: console.print(f"  {m}"))
+    colour = "red" if result.status in ("regression", "fail", "still_failing") else "green"
+    console.print(Panel(result.summary, border_style=colour, title="the sample test"))
+    nl = chr(10)
+    console.print(
+        nl.join(
+            [
+                f"Done in {result.seconds:.1f} s. Everything is in [bold]{result.folder}[/bold]:",
+                f"  {result.test_file.name}: the saved test (rerun it: creature-lab robots test "
+                f"{result.test_file} --policy leaning)",
+                "  Do the same in the app (Stick biped is in your robot list): creature-lab app",
+                "Simulation of a stand-still sample robot, not walking and not hardware.",
+            ]
+        )
+    )
+
+
+checkpoint_app = typer.Typer(
+    help="Checkpoints: policy files of your own, added to a robot so tests can run them."
+)
+robots_app.add_typer(checkpoint_app, name="checkpoint")
+
+
+@checkpoint_app.command("add")
+def checkpoint_add(
+    robot: Annotated[str, typer.Argument(help="a robot (robots list) whose policy is a file")],
+    file: Annotated[Path, typer.Argument(help="Your policy: an .onnx (or .npz) file.")],
+    key: Annotated[
+        str | None, typer.Option("--key", help="Its name (default: the file's).")
+    ] = None,
+    title: Annotated[str | None, typer.Option("--title", help="A title for lists.")] = None,
+    like: Annotated[
+        str | None,
+        typer.Option(
+            "--like", help="A policy of the robot whose own observation list this one uses."
+        ),
+    ] = None,
+    replace: Annotated[bool, typer.Option("--replace", help="Replace one of that name.")] = False,
+) -> None:
+    """Add a policy file to a robot. Nothing is copied; the file's hash is recorded."""
+    from creature_lab.robots.checkpoints import CheckpointError, add_checkpoint
+
+    try:
+        entry = add_checkpoint(
+            _robot_arg(robot), file, key=key, title=title, like=like, replace=replace
+        )
+    except (CheckpointError, KeyError) as error:
+        console.print(f"[red]error:[/red] {error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Added policy [bold]{entry['key']}[/bold] ({entry['sha256'][:12]}...)")
+    console.print(f"Run a test on it: creature-lab robots test TEST.json --policy {entry['key']}")
+
+
+@checkpoint_app.command("list")
+def checkpoint_list(
+    robot: Annotated[str | None, typer.Argument(help="Only this robot's.")] = None,
+) -> None:
+    """The checkpoints you added."""
+    from creature_lab.robots.checkpoints import _read
+
+    found = {k: v for k, v in _read().items() if robot is None or k == _robot_arg(robot)}
+    if not found:
+        console.print(
+            "No checkpoints added. Add one: creature-lab robots checkpoint add ROBOT FILE"
+        )
+        return
+    table = Table("Robot", "Name", "File", "Hash")
+    for key, entries in sorted(found.items()):
+        for name, entry in sorted(entries.items()):
+            table.add_row(key, name, entry["file"], entry["sha256"][:12])
+    console.print(table)
+
+
+@checkpoint_app.command("remove")
+def checkpoint_remove(
+    robot: Annotated[str, typer.Argument(help="The robot.")],
+    key: Annotated[str, typer.Argument(help="The name it was added under.")],
+) -> None:
+    """Forget a checkpoint. The file is left where it is."""
+    from creature_lab.robots.checkpoints import CheckpointError, remove_checkpoint
+
+    try:
+        remove_checkpoint(_robot_arg(robot), key)
+    except (CheckpointError, KeyError) as error:
+        console.print(f"[red]error:[/red] {error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Removed {key}. The file is untouched.")
 
 
 plugins_app = typer.Typer(

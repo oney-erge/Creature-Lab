@@ -47,6 +47,8 @@ class RunEntry:
     pairs: list[str] = field(default_factory=list)
     #: For a "what if" run: what was changed (``label``, ``short``, ``change``, ``from``).
     what_if: dict | None = None
+    #: True for a run made by a saved regression test (kept apart from the check-up's runs).
+    is_test: bool = False
 
     def card(self) -> dict:
         info = robot_info(self.robot)
@@ -281,11 +283,38 @@ class Library:
         _link_pairs(entries)
         return entries
 
+    # ---- runs made by saved regression tests ------------------------------------------------
+    @property
+    def tests_root(self) -> Path:
+        return self.root / "tests"
+
+    def test_run_folder(self, robot: str, test_name: str, policy: str) -> Path:
+        """Where a regression test keeps its run of ``policy`` (the test's file name, without its
+        extension, names the folder, so a test never mixes with another)."""
+        return self.tests_root / robot / test_name.removesuffix(".test.json") / policy
+
+    def register_test_run(self, folder: Path) -> RunEntry:
+        """Make a test's saved run addressable by id, so the app can replay it."""
+        meta = json.loads((Path(folder) / "robot_run.json").read_text(encoding="utf-8"))
+        scenario = meta["scenario"]
+        entry = self._entry(Path(folder), scenario["robot"], scenario["policy"])
+        entry.is_test = True
+        return entry
+
+    def _test_run_folders(self) -> list[Path]:
+        if not self.tests_root.is_dir():
+            return []
+        return sorted(p.parent for p in self.tests_root.glob("*/*/*/robot_run.json"))
+
     def run(self, run_id: str) -> RunEntry:
         """A run by id (the listing is rebuilt once if the id is new)."""
         if run_id not in self._runs:
             for robot in all_robots():
                 self.runs(robot)
+        if run_id not in self._runs:  # a run a saved test made, after the app restarted
+            for folder in self._test_run_folders():
+                if _run_id(folder) == run_id:
+                    self.register_test_run(folder)
         return self._runs[run_id]
 
     def load(self, run_id: str) -> tuple[RunEntry, RobotRun]:

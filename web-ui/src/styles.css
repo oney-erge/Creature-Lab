@@ -1736,3 +1736,68 @@ table.sizing th {
   color: var(--red);
   font-weight: 700;
 }
+
+/* Regression tests */
+.saved-tests {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.saved-test {
+  border-top: 1px solid var(--line-2);
+  padding: 0.6rem 0;
+}
+.file-button {
+  cursor: pointer;
+  display: inline-block;
+}
+.status.warn {
+  background: rgba(240, 180, 40, 0.18);
+  color: #f0b428;
+}
+
+/* The exported demo's first screen */
+.demo-banner {
+  margin: 0 0 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--line-2);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+}
+.demo-headline {
+  margin: 4px 0 10px;
+  font-size: 1.35rem;
+  line-height: 1.25;
+}
+.demo-stills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 8px 0;
+}
+.demo-stills figure {
+  margin: 0;
+}
+.demo-stills img {
+  display: block;
+  width: 160px;
+  height: 90px;
+  object-fit: cover;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.demo-evidence {
+  margin: 6px 0 10px;
+  padding-left: 1.1em;
+}
+.demo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+@media (max-width: 700px) {
+  .demo-headline {
+    font-size: 1.1rem;
+  }
+}

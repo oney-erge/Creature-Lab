@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { STATIC, api } from "./api";
 import { Editor } from "./components/Editor";
+import { DemoBanner } from "./components/DemoBanner";
 import { Inspector, type WhatIfExtra } from "./components/Inspector";
 import { AddRobotDialog } from "./components/AddRobotDialog";
 import { LicenseDialog } from "./components/LicenseDialog";
@@ -18,7 +19,7 @@ function placeFromHash(hash: string) {
   const place = parseHash(hash);
   return STATIC && place.view === "build" ? { ...place, view: "robots" as const } : place;
 }
-import type { Job, PluginsResponse, RobotInfo, RunCard, RunDetail, SandboxCheckup } from "./types";
+import type { Featured, Job, PluginsResponse, RobotInfo, RunCard, RunDetail, SandboxCheckup } from "./types";
 
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -225,6 +226,8 @@ export default function App() {
   useEffect(() => setPlaying(false), [robotKey]);
   const [other, setOther] = useState<RunDetail | null>(null);
   const [ready, setReady] = useState<string | null>(null);
+  /** An exported demo's opening case: the recorded pair of runs it explains in a sentence. */
+  const [featured, setFeatured] = useState<Featured | null>(null);
   const [view, setView] = useState<"robots" | "build">(() => placeFromHash(window.location.hash).view);
   const [buildPreset, setBuildPreset] = useState<string>(() => placeFromHash(window.location.hash).preset ?? "quadruped");
   const jobRunning = useRef(false);
@@ -283,12 +286,16 @@ export default function App() {
         const list = await refresh();
         // A link or a reload names a robot and a run; otherwise open the first robot with results.
         const asked = placeFromHash(window.location.hash);
-        const wanted = list.find((r) => r.key === asked.robot);
+        // An exported demo with no place in the address opens on its recorded crash test.
+        const featuredCase = await api.featured();
+        setFeatured(featuredCase);
+        const opening = asked.robot ? null : featuredCase;
+        const wanted = list.find((r) => r.key === (asked.robot ?? opening?.robot));
         const first =
           wanted ?? list.find((r) => r.hasResults) ?? list.find((r) => r.installed) ?? quickestStart(list);
         if (first) {
-          await openRobot(first.key, list, wanted ? asked.run : null);
-          setCompare(!!wanted && asked.compare);
+          await openRobot(first.key, list, opening && wanted ? opening.run : wanted ? asked.run : null);
+          setCompare(opening && wanted ? true : !!wanted && asked.compare);
         }
       } catch (e) {
         setBanner(`Could not reach the Creature Lab server (${errorText(e)}). Is it still running?`);
@@ -763,6 +770,20 @@ export default function App() {
         {!livePlay && (
           <main className="center" id="player" tabIndex={-1}>
             {!loaded && <div className="stage-note">Loading…</div>}
+            {loaded &&
+              featured &&
+              robot?.key === featured.robot &&
+              (runId === featured.run || runId === featured.pair) && (
+                <DemoBanner
+                  featured={featured}
+                  onPlay={() => playback.play()}
+                  onEvidence={() =>
+                    document
+                      .querySelector('aside[aria-label="Inspector"]')
+                      ?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" })
+                  }
+                />
+              )}
             {loaded && robot && source && hasStage && !pairShown && <Stage source={source} run={detail} playback={playback} />}
             {loaded && robot && source && hasStage && pairShown && detail && other && (
               <div className="pair" data-testid="pair">
@@ -818,6 +839,7 @@ export default function App() {
                     busy: !!job && (job.state === "running" || job.state === "cancelling"),
                     onCheckupWith: checkupWith,
                     onReload: reloadPlugins,
+                    onRobotsChanged: () => void refresh(),
                   }
             }
           />

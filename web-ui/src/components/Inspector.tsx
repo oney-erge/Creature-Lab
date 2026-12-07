@@ -10,6 +10,7 @@ import type {
   RunDetail,
   SandboxCheckup,
 } from "../types";
+import { RegressionPanel } from "./RegressionTests";
 import { OwnShoveControls, PluginOption, ProveAFixPanel, ShareButton } from "./Sandbox";
 
 export type WhatIfExtra = { shove?: OwnShove; params?: Record<string, PluginValue> };
@@ -39,6 +40,8 @@ interface Props {
     busy: boolean;
     onCheckupWith: (technique: string) => void;
     onReload: () => void;
+    /** A checkpoint was added: the robot list has a new policy. */
+    onRobotsChanged: () => void;
   };
 }
 
@@ -353,6 +356,14 @@ export function Inspector({
             ))}
           </ul>
         </section>
+      )}
+      {sandbox && (
+        <RegressionPanel
+          robot={robot}
+          run={run}
+          onWatch={onRun}
+          onRobotsChanged={sandbox.onRobotsChanged}
+        />
       )}
       {sandbox && (
         <ProveAFixPanel

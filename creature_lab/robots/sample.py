@@ -1,0 +1,104 @@
+"""The sample test: a first result in seconds, with nothing to download and no policy of your own.
+
+A small two-legged robot ships with Creature Lab (the same one as ``examples/robot-pack``). The
+sample holds it still under a 5 N shove, saves that as a regression test, and reruns the test on
+a second checkpoint that leans over by itself: the test says *regression*, and the failure can be
+opened in the app. It is the whole workflow (replay, save a test, rerun it on a checkpoint) on a
+robot whose files are all in the package. It simulates a stand-still robot, not walking.
+"""
+
+from __future__ import annotations
+
+import shutil
+from dataclasses import dataclass
+from importlib import resources
+from pathlib import Path
+
+from creature_lab.robots.fetch import cache_root
+
+KEY = "stick_biped"
+#: The shove, in newtons, that the stand-still policy takes and the leaning checkpoint does not.
+SHOVE_N = 5.0
+_FILES = ("robot.toml", "stick_biped.xml", "policy.onnx", "leaning.onnx")
+
+
+@dataclass
+class SampleResult:
+    folder: Path
+    test_file: Path
+    reference_run: Path
+    status: str
+    summary: str
+    seconds: float
+
+
+def sample_folder() -> Path:
+    """Where the sample robot lives once unpacked (beside the download cache)."""
+    return cache_root() / "sample" / KEY
+
+
+def _unpack() -> Path:
+    target = sample_folder()
+    target.mkdir(parents=True, exist_ok=True)
+    source = resources.files("creature_lab.robots").joinpath("data", "sample", KEY)
+    for name in _FILES:
+        data = source.joinpath(name).read_bytes()
+        file = target / name
+        if not file.is_file() or file.read_bytes() != data:
+            file.write_bytes(data)
+    return target
+
+
+def run_sample(out: Path, progress=None) -> SampleResult:
+    """Run the whole workflow into ``out`` (a folder); returns where everything is."""
+    import time
+
+    from creature_lab.robots.api import run_scenario
+    from creature_lab.robots.checkpoints import add_checkpoint
+    from creature_lab.robots.pack import register_pack
+    from creature_lab.robots.recipe import run_test, save_test, write_result
+    from creature_lab.robots.types import Scenario
+
+    say = progress or (lambda message: None)
+    started = time.monotonic()
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+
+    say("unpacking the stick biped (a 70 cm two-legged sample robot)")
+    folder = _unpack()
+    register_pack(folder)
+    add_checkpoint(
+        KEY, folder / "leaning.onnx", key="leaning", title="Leaning checkpoint", replace=True
+    )
+
+    say(f"shoving it with {SHOVE_N:g} N while it holds its pose")
+    scenario = Scenario(
+        robot=KEY,
+        policy="stand",
+        seconds=6.0,
+        push_n=SHOVE_N,
+        push_at_s=2.0,
+        title=f"{SHOVE_N:g} N shove",
+    )
+    reference = run_scenario(scenario, save_to=out / "reference_run")
+
+    say("saving that as a regression test")
+    test, path = save_test(out / "reference_run", out / "shove.test.json", rule="stays_up")
+    del reference
+
+    say("rerunning the test on a second checkpoint")
+    result = run_test(test, "leaning", against="stand", out_dir=out / "rerun")
+    write_result(result, out / "rerun")
+    return SampleResult(
+        folder=out,
+        test_file=path,
+        reference_run=out / "reference_run",
+        status=result.status,
+        summary=result.summary(),
+        seconds=time.monotonic() - started,
+    )
+
+
+def forget_sample() -> None:
+    """Remove the unpacked sample (the checkpoint and the robot's registration stay harmless)."""
+    shutil.rmtree(sample_folder().parent, ignore_errors=True)

@@ -1,0 +1,55 @@
+# Rerun a saved regression test on every pull request that changes a policy.
+#
+# Copy this file to .github/workflows/ in your policy repository, commit a test saved with
+# `creature-lab robots save-test` (and the policy files), and edit the three values under `env`.
+# It runs on the CPU, needs no secrets, and only reads your repository: the result is a job
+# summary, a README badge and a downloadable result.
+#
+# Pull requests from forks run with no access to secrets and a read-only token. Do not use
+# pull_request_target here: it would run a fork's policy with your repository's permissions.
+name: Robot regression test
+
+on:
+  pull_request:
+    paths:
+      - "policies/**"
+      - "tests/robot/**"
+
+permissions:
+  contents: read
+
+jobs:
+  crash-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ROBOT: unitree-g1-29dof # a robot from `creature-lab robots list`, or one you added
+      TEST: tests/robot/shove_400N.test.json # saved with `creature-lab robots save-test`
+      CANDIDATE: policies/new.onnx # the checkpoint this pull request changes
+      REFERENCE: standard # the policy to compare with: a name from `robots list`
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - name: Install Creature Lab
+        run: uv tool install "creature-lab[robots]"
+      - name: Add the candidate checkpoint
+        run: creature-lab robots checkpoint add "$ROBOT" "$CANDIDATE" --key candidate
+      - name: Rerun the test
+        # --yes accepts the robot's license: only keep it where you have read it.
+        run: |
+          creature-lab robots test "$TEST" --policy candidate --against "$REFERENCE" \
+            --out result --markdown result/summary.md --badge result/badge.svg --yes
+      - name: Job summary
+        if: always()
+        run: |
+          if [ -f result/summary.md ]; then cat result/summary.md >> "$GITHUB_STEP_SUMMARY"; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: robot-regression-result
+          path: result
+          if-no-files-found: ignore
+# Exit codes: 0 pass, 1 the candidate fails or regressed, 3 inconclusive (the robot model or the
+# setup differs from the test's), 2 the test could not run. All but 0 fail the job.

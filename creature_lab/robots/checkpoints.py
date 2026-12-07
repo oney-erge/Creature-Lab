@@ -1,0 +1,156 @@
+"""Checkpoints you bring: a policy file added to a robot, so a saved test can run it.
+
+A robot pack names the policies it ships with. A new training checkpoint is a file somewhere on
+your disk; ``add_checkpoint`` remembers it under a name (beside the download cache, nothing is
+copied) and every command and the app then list it as one of the robot's policies. A bundled
+robot's own files are never edited. The file's hash is recorded, so a run says which checkpoint
+it was.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from pathlib import Path
+
+from creature_lab.io_utils import atomic_write_text
+from creature_lab.robots.fetch import cache_root
+
+_KEY = re.compile(r"^[a-z][a-z0-9_]{0,47}$")
+_SUFFIXES = (".onnx", ".npz")
+
+
+class CheckpointError(ValueError):
+    """The file or the name cannot be added; the message says what to change."""
+
+
+def registry_path() -> Path:
+    return cache_root() / "checkpoints.json"
+
+
+def stamp() -> float:
+    """When the added checkpoints last changed (0 for none): a cached robot list is stale after."""
+    try:
+        return registry_path().stat().st_mtime
+    except OSError:
+        return 0.0
+
+
+def _read() -> dict[str, dict[str, dict]]:
+    try:
+        data = json.loads(registry_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    robots = data.get("checkpoints") if isinstance(data, dict) else None
+    return robots if isinstance(robots, dict) else {}
+
+
+def _write(robots: dict[str, dict[str, dict]]) -> None:
+    atomic_write_text(registry_path(), json.dumps({"checkpoints": robots}, indent=2) + "\n")
+
+
+def sha256_of(path: Path) -> str:
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def default_key(file: Path) -> str:
+    """A policy key from a file name: ``model_1500.onnx`` -> ``model_1500``."""
+    key = re.sub(r"[^a-z0-9_]+", "_", Path(file).stem.lower()).strip("_")
+    if not key or not key[0].isalpha():
+        key = f"checkpoint_{key}".rstrip("_")
+    return key[:48]
+
+
+def checkpoints(robot: str) -> dict[str, dict]:
+    """The checkpoints added to ``robot``: policy key -> its file, title and hash."""
+    return dict(_read().get(robot, {}))
+
+
+def add_checkpoint(
+    robot: str,
+    file: Path,
+    *,
+    key: str | None = None,
+    title: str | None = None,
+    like: str | None = None,
+    replace: bool = False,
+) -> dict:
+    """Add ``file`` as a policy of ``robot``. ``like`` names a policy of the robot whose own
+    observation list this checkpoint also uses (when it differs from the pack's)."""
+    from creature_lab.robots.catalog import robot_info
+
+    path = Path(file).expanduser()
+    if not path.is_file():
+        raise CheckpointError(f"{path} is not a file")
+    if path.suffix.lower() not in _SUFFIXES:
+        raise CheckpointError(f"{path.name}: a checkpoint is an .onnx or .npz file")
+    info = robot_info(robot)
+    if not info.pack:
+        raise CheckpointError(
+            f"{info.title} has no robot pack to add a policy to: checkpoints are for robots "
+            "whose policy is a file (the G1 packs and the robots you add)"
+        )
+    name = key or default_key(path)
+    if not _KEY.match(name):
+        raise CheckpointError(
+            f"{name!r} is not a usable name: lowercase letters, digits and underscores"
+        )
+    registry = _read()
+    own = {p.key for p in info.policies} - set(registry.get(robot, {}))
+    if name in own:
+        raise CheckpointError(f"{info.title} already has a policy named {name}: pick another name")
+    if name in registry.get(robot, {}) and not replace:
+        raise CheckpointError(f"checkpoint {name} is already added: use --replace to change it")
+    if like is not None and like not in {p.key for p in info.policies}:
+        raise CheckpointError(f"no policy named {like} to copy the observation list from")
+    entry = {
+        "file": str(path.resolve()),
+        "title": title or f"Checkpoint {name}",
+        "sha256": sha256_of(path),
+        "like": like,
+    }
+    registry.setdefault(robot, {})[name] = entry
+    _write(registry)
+    return {"key": name, **entry}
+
+
+def remove_checkpoint(robot: str, key: str) -> None:
+    registry = _read()
+    if key not in registry.get(robot, {}):
+        raise CheckpointError(f"{robot} has no added checkpoint named {key}")
+    del registry[robot][key]
+    if not registry[robot]:
+        del registry[robot]
+    _write(registry)
+
+
+def with_checkpoints(spec):
+    """``spec`` (a PackSpec) with the robot's added checkpoints as extra policies. A name the pack
+    already uses stays the pack's."""
+    from creature_lab.robots.pack import PolicySpec
+
+    added = checkpoints(spec.key)
+    if not added:
+        return spec
+    taken = {policy.key for policy in spec.policies}
+    extra = []
+    for key, entry in added.items():
+        if key in taken:
+            continue
+        like = next((p for p in spec.policies if p.key == entry.get("like")), None)
+        extra.append(
+            PolicySpec(
+                key=key,
+                title=entry["title"],
+                summary="A checkpoint you added.",
+                file=entry["file"],
+                observation=like.observation if like is not None else None,
+                gets_up=like.gets_up if like is not None else False,
+            )
+        )
+    return spec.model_copy(update={"policies": [*spec.policies, *extra]})
