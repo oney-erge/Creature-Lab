@@ -310,6 +310,8 @@ export interface TestCard {
   created: string;
   referencePolicy: string | null;
   referencePassed: boolean | null;
+  /** Where anyone can watch the case (a link into a public demo), when the test has one. */
+  view?: string | null;
 }
 
 export type TestStatus = "pass" | "fixed" | "fail" | "regression" | "still_failing" | "inconclusive";

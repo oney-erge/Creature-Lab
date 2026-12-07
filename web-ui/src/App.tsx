@@ -10,7 +10,7 @@ import { LivePlay } from "./components/LivePlay";
 import { Library } from "./components/Library";
 import { Stage, robotSource } from "./components/Stage";
 import { Timeline } from "./components/Timeline";
-import { featuredRun, pairName, quickestStart, roughDuration } from "./format";
+import { featuredRun, pairName, quickestStart, roughDuration, runForShove } from "./format";
 import { Playback } from "./playback";
 import { prefersReducedMotion } from "./prefs";
 import { hashFor, parseHash } from "./url";
@@ -214,6 +214,8 @@ export default function App() {
   const [sampling, setSampling] = useState(false);
   const [sampleResult, setSampleResult] = useState<{ file: string; result: TestResult } | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
+  /** A shove a case link named, waiting for the robot's runs to arrive. */
+  const [wantedShove, setWantedShove] = useState<{ policy: string; newtons: number } | null>(null);
   const [buildNote, setBuildNote] = useState<string | null>(null);
   // The change being run for a "what if", and the run to open side by side once it has loaded.
   const [asking, setAsking] = useState<string | null>(null);
@@ -300,6 +302,7 @@ export default function App() {
         if (first) {
           await openRobot(first.key, list, opening && wanted ? opening.run : wanted ? asked.run : null);
           setCompare(opening && wanted ? true : !!wanted && asked.compare);
+          if (wanted && asked.shove) setWantedShove(asked.shove);
         }
       } catch (e) {
         setBanner(`Could not reach the Creature Lab server (${errorText(e)}). Is it still running?`);
@@ -338,11 +341,22 @@ export default function App() {
       } else if (place.run) {
         setRunId(place.run);
       }
+      if (place.shove) setWantedShove(place.shove);
       setCompare(place.compare);
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, [openRobot]);
+
+  // A case link names a shove, not a run id (ids change when a demo is rebuilt): open the run
+  // that matches once the robot's runs are in.
+  useEffect(() => {
+    if (!wantedShove || runs.length === 0) return;
+    const match = runForShove(runs, wantedShove);
+    setWantedShove(null);
+    if (match) setRunId(match.id);
+    else setBanner(`This recording has no ${wantedShove.newtons} N shove for ${wantedShove.policy}.`);
+  }, [wantedShove, runs]);
 
   // The selected run's story.
   useEffect(() => {

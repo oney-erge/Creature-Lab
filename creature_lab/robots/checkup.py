@@ -106,6 +106,14 @@ class CheckupInputs(StrictModel):
     #: Shoves per strength, and the strengths: a different ladder is a different test.
     shove_phases: int = SHOVE_PHASES
     seed_scheme: str = "case/1"
+    #: The control rate and the physics step: the same policy at another timing is another test.
+    control_hz: float | None = None
+    physics_dt_s: float | None = None
+    #: A hash of the robot's starting pose and speeds (``rollout.initial_state_hash``).
+    initial_state_sha256: str | None = None
+    #: The version of the rules that judge a run (a fall, a stall, a pass). None: saved before
+    #: it was recorded.
+    rule_version: int | None = None
 
 
 def robot_fingerprint(robot: str) -> str | None:
@@ -130,6 +138,22 @@ def robot_fingerprint(robot: str) -> str | None:
 
 #: Model files that are text, whose line endings depend on how they were checked out.
 _TEXT_MODELS = {".xml", ".mjcf", ".urdf", ".xacro", ".sdf"}
+
+
+#: The rules that judge a run: what counts as a fall, a stall and a pass. Raise it when they change,
+#: so a comparison or a saved test across the change says it is not like for like.
+RULE_VERSION = 1
+
+
+def timing_and_start(run) -> dict:
+    """The control rate, physics step and starting-state hash a run recorded (None when it was
+    made before they were recorded)."""
+    meta = getattr(run, "provenance", None) or {}
+    return {
+        "control_hz": meta.get("control_hz"),
+        "physics_dt_s": meta.get("physics_dt_s"),
+        "initial_state_sha256": meta.get("initial_state_sha256"),
+    }
 
 
 def simulator_version() -> str | None:
@@ -351,6 +375,8 @@ def run_checkup(
             robot_sha256=robot_fingerprint(robot),
             mujoco=simulator_version(),
             weak_joint=hardest,
+            **timing_and_start(baseline_run),
+            rule_version=RULE_VERSION,
         ),
         **sandbox,
     )

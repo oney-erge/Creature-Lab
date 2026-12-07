@@ -534,16 +534,18 @@ class Tools:
         within_s: float = 2.0,
         name: str | None = None,
         note: str = "",
+        view: str | None = None,
     ) -> dict:
         """Save a run (a folder with robot_run.json, from run_test or a check-up) as a regression
         test: the exact case, a pass rule ("stays_up", "walks", or "recovers_speed": the forward
         speed back within within_s seconds of the shove ending) and what the run did. Rerun it
-        on any policy with run_regression_test."""
+        on any policy with run_regression_test. view: an https link where anyone can watch the
+        case, such as the case in a public demo."""
         from creature_lab.robots.recipe import save_test
 
         out = self.runs_dir / f"test-{_stamp()}.test.json"
         test, path = save_test(
-            Path(run_folder), out, rule=rule, within_s=within_s, name=name, note=note
+            Path(run_folder), out, rule=rule, within_s=within_s, name=name, note=note, view=view
         )
         return {"saved": str(path), "test": test.model_dump(mode="json")}
 

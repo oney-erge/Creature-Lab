@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import math
 from abc import ABC, abstractmethod
 from collections import deque
@@ -181,6 +182,14 @@ def _ground_contacts(robot: MujocoRobot) -> tuple[np.ndarray, float, float, floa
     return outline, slide, (lowest if points else math.nan), edge
 
 
+def initial_state_hash(qpos: np.ndarray, qvel: np.ndarray) -> str:
+    """A hash of where the robot starts (joint positions and speeds, to a millimetre and a
+    milliradian): a test from another starting pose is another test. Rounded, and -0.0 made 0.0,
+    so that machines agree; any real change of a default pose is far larger."""
+    state = np.round(np.concatenate([np.ravel(qpos), np.ravel(qvel)]), 3) + 0.0
+    return hashlib.sha256(state.astype("<f8").tobytes()).hexdigest()
+
+
 def run_robot(robot: MujocoRobot) -> RobotRun:
     """Roll the scenario out at 50 Hz and return the recorded run."""
     from creature_lab.robots import plugins
@@ -188,6 +197,7 @@ def run_robot(robot: MujocoRobot) -> RobotRun:
     scenario, model, data = robot.scenario, robot.model, robot.data
     # Techniques wrap the policy and disturbances get their one-time setup, before the first step.
     sandbox = plugins.start(robot)
+    start = initial_state_hash(data.qpos, data.qvel)
     steps = int(round(scenario.seconds * CONTROL_HZ))
     columns: dict[str, list] = {
         name: [] for name in ("qpos", "qvel", "load", "upright", "trunk_pos", "com", "com_vel")
@@ -248,6 +258,9 @@ def run_robot(robot: MujocoRobot) -> RobotRun:
             "creature_lab": VERSION,
             "mujoco": mujoco.__version__,
             "scenario_hash": scenario.digest(),
+            "control_hz": CONTROL_HZ,
+            "physics_dt_s": float(model.opt.timestep),
+            "initial_state_sha256": start,
             "mass_kg": round(float(sum(model.body_mass)), 3),
             **robot.provenance(),
             **({"plugins": sandbox.records} if sandbox.records else {}),

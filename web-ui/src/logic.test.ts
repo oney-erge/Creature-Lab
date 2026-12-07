@@ -20,6 +20,7 @@ import {
   limitText,
   outcomeLabel,
   outcomeTone,
+  runForShove,
   changeLine,
   firstDifference,
   limitLine,
@@ -271,6 +272,29 @@ const card = (over: Partial<RunCard>): RunCard => ({
   whatIf: null,
   whatIfShort: null,
   ...over,
+});
+
+describe("case links", () => {
+  it("names a shove by policy and strength, so the link survives a rebuilt demo", () => {
+    expect(parseHash("#/robots/unitree_g1_29dof/case/standard/400/compare")).toMatchObject({
+      robot: "unitree_g1_29dof",
+      run: null,
+      compare: true,
+      shove: { policy: "standard", newtons: 400 },
+    });
+    expect(parseHash("#/robots/g1/case/standard/abc").shove).toBeNull();
+    expect(parseHash("#/robots/g1/case/../400").shove).toBeNull();
+  });
+
+  it("opens the shove whose twin ended differently, else the first of that strength", () => {
+    const a = card({ id: "a", kind: "shove", policy: "standard", pushN: 400, outcome: "walked", pair: "b" });
+    const b = card({ id: "b", kind: "shove", policy: "shoved", pushN: 400, outcome: "walked", pair: "a" });
+    const c = card({ id: "c", kind: "shove", policy: "standard", pushN: 400, outcome: "fell", pair: "d" });
+    const d = card({ id: "d", kind: "shove", policy: "shoved", pushN: 400, outcome: "walked", pair: "c" });
+    expect(runForShove([a, b, c, d], { policy: "standard", newtons: 400 })?.id).toBe("c");
+    expect(runForShove([a, b], { policy: "standard", newtons: 400 })?.id).toBe("a");
+    expect(runForShove([a, b], { policy: "standard", newtons: 300 })).toBeNull();
+  });
 });
 
 describe("plain-word outcome labels", () => {

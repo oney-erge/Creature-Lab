@@ -104,6 +104,15 @@ class RegressionTest(StrictModel):
     reference: Reference | None = None
     created: str = ""
     note: str = ""
+    #: The control rate, physics step and starting state the case ran with (``None``: saved
+    #: before they were recorded). A rerun with other ones is not the same test.
+    control_hz: float | None = None
+    physics_dt_s: float | None = None
+    initial_state_sha256: str | None = None
+    #: The version of the rules that judge a run (``checkup.RULE_VERSION``).
+    rule_version: int | None = None
+    #: Where anyone can watch the case: a link into a public demo (optional).
+    view: str | None = Field(default=None, max_length=500, pattern=r"^https://")
 
     @model_validator(mode="after")
     def _case_is_a_scenario(self) -> RegressionTest:
@@ -185,6 +194,7 @@ def save_test(
     name: str | None = None,
     note: str = "",
     within_s: float = 2.0,
+    view: str | None = None,
 ) -> tuple[RegressionTest, Path | None]:
     """Make a test from a saved run (a folder with ``robot_run.json``) and write it to ``out``.
 
@@ -192,7 +202,7 @@ def save_test(
     policy becomes the reference: what it did under the case, so a rerun can say whether it is
     the same.
     """
-    from creature_lab.robots.checkup import simulator_version
+    from creature_lab.robots.checkup import RULE_VERSION, simulator_version, timing_and_start
 
     folder = Path(run_folder)
     if not (folder / "robot_run.json").is_file():
@@ -230,6 +240,9 @@ def save_test(
         ),
         created=datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         note=note,
+        **timing_and_start(run),
+        rule_version=RULE_VERSION,
+        view=view or None,
     )
     path = None
     if out is not None:
@@ -288,6 +301,8 @@ class Attempt:
     why: str
     run_folder: Path | None = None
     analysis: RunAnalysis | None = field(default=None, repr=False)
+    #: The run's control timing and starting state (``checkup.timing_and_start``).
+    setup: dict = field(default_factory=dict, repr=False)
 
 
 Status = Literal["pass", "fail", "regression", "fixed", "still_failing", "inconclusive"]
@@ -327,6 +342,8 @@ class CaseResult:
             how = "rerun" if self.reference_rerun else "recorded"
             lines.append(f"  {self.reference.policy} ({how}): {self.reference.why}")
         lines += [f"  {reason}" for reason in self.reasons]
+        if t.view:
+            lines.append(f"  Watch the case: {t.view}")
         return "\n".join(lines)
 
     def to_dict(self) -> dict:
@@ -353,6 +370,7 @@ class CaseResult:
             "reference": attempt(self.reference),
             "reference_rerun": self.reference_rerun,
             "reasons": self.reasons,
+            "view": self.test.view,
         }
 
     def to_markdown(self) -> str:
@@ -378,6 +396,8 @@ class CaseResult:
                 mark = "pass" if item.passed else "**fail**"
                 lines.append(f"| `{item.policy}`{label} | {mark} | {item.why} |")
         lines += ["", *[f"- {reason}" for reason in self.reasons]]
+        if self.test.view:
+            lines += ["", f"[Watch the case]({self.test.view})"]
         lines.append("\n_Simulation, not hardware._")
         return "\n".join(lines) + "\n"
 
@@ -419,7 +439,9 @@ def _attempt(
         raise RecipeError(f"the test needs something that is not loaded: {error}") from error
     analysis = analyze(run)
     passed, measured, why = judge(test.rule, run, analysis)
-    return Attempt(policy, passed, measured, why, folder, analysis)
+    from creature_lab.robots.checkup import timing_and_start
+
+    return Attempt(policy, passed, measured, why, folder, analysis, timing_and_start(run))
 
 
 def _recorded(test: RegressionTest) -> Attempt | None:
@@ -462,6 +484,9 @@ def run_test(
             "about the original failure."
         )
     candidate = _attempt(test, policy, out_dir)
+    for words in _setup_differences(test, candidate.setup):
+        unsure = True
+        reasons.append(words)
 
     reference: Attempt | None = None
     rerun = False
@@ -495,6 +520,39 @@ def run_test(
     else:
         status = "still_failing"
     return CaseResult(test, candidate, reference, rerun, status, reasons)
+
+
+def _setup_differences(test: RegressionTest, setup: dict) -> list[str]:
+    """Why a rerun is not the saved case: another control timing, starting state or rule set.
+    Nothing is said about what the test did not record."""
+    from creature_lab.robots.checkup import RULE_VERSION
+
+    found = []
+    if (
+        test.control_hz
+        and setup.get("control_hz")
+        and (
+            (test.control_hz, test.physics_dt_s) != (setup["control_hz"], setup.get("physics_dt_s"))
+        )
+    ):
+        found.append(
+            f"The control timing differs from the saved case ({test.control_hz:g} Hz with "
+            f"{(test.physics_dt_s or 0) * 1000:g} ms steps, here {setup['control_hz']:g} Hz with "
+            f"{(setup.get('physics_dt_s') or 0) * 1000:g} ms)."
+        )
+    start = setup.get("initial_state_sha256")
+    if test.initial_state_sha256 and start and test.initial_state_sha256 != start:
+        found.append(
+            "The robot starts from another pose than in the saved case (the test's "
+            f"{test.initial_state_sha256[:12]}, here {start[:12]}): check the pack's default "
+            "joint angles."
+        )
+    if test.rule_version and test.rule_version != RULE_VERSION:
+        found.append(
+            f"The test was judged by version {test.rule_version} of the rules, this Creature Lab "
+            f"uses version {RULE_VERSION}: save it again from a new run."
+        )
+    return found
 
 
 def write_result(result: CaseResult, out_dir: Path) -> Path:

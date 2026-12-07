@@ -52,7 +52,7 @@ Under a replay, **Regression tests** has everything above without a terminal:
 | `regression` | the reference passes and the policy does not | 1 |
 | `fail` | the policy fails; nothing to compare with | 1 |
 | `still_failing` | both fail | 1 |
-| `inconclusive` | the robot's model is not the one the test was made with, or the reference no longer does what it did (`--rerun-reference`) | 3 |
+| `inconclusive` | the robot's model, its starting pose, the control timing or the version of the rules is not what the test was made with, or the reference no longer does what it did (`--rerun-reference`) | 3 |
 
 A test that could not run (an unknown policy, a robot not downloaded, a plug-in that is not
 loaded) exits 2 and says what to change. Without `--against` the comparison is the reference
@@ -70,9 +70,26 @@ recorded in the test; `--rerun-reference` runs it again to check the setup still
   "robot_sha256": "…",
   "case": {"push_n": 400.0, "push_at_s": 4.25, "command": 0.6},
   "rule": {"kind": "stays_up"},
-  "reference": {"policy": "standard", "passed": false, "measured": {"outcome": "fell", …}}
+  "reference": {"policy": "standard", "passed": false, "measured": {"outcome": "fell", …}},
+  "control_hz": 50,
+  "physics_dt_s": 0.005,
+  "initial_state_sha256": "…",
+  "rule_version": 1,
+  "view": "https://oneyerge.com/Creature-Lab/#/robots/unitree_g1_29dof/case/standard/400/compare"
 }
 ```
+
+Besides the case it records what makes a rerun the same test: the model file's hash, the control
+rate and physics step, a hash of the starting pose and speeds, and the version of the rules that
+judge a run. A rerun that differs in any of them is `inconclusive` and says which. Tests saved
+before these were recorded are checked on what they have.
+
+`view` is optional: a link where anyone can watch the case (`robots save-test --view URL`). For a
+case in a public demo, link it by robot, policy and shove strength,
+`#/robots/ROBOT/case/POLICY/NEWTONS` (add `/compare` to show both policies), rather than by run id:
+the demo opens that shove, preferring the one the other policy ended differently, and the link
+keeps working when the demo is rebuilt. The result, its Markdown block and the app's saved-test
+card show the link.
 
 It names no policy, technique or seed: a policy is what is tested, and random disturbances are
 seeded from the case so every policy meets the same ones. It carries no code. A sandbox

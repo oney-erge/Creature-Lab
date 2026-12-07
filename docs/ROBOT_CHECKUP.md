@@ -169,6 +169,8 @@ getting anywhere) or **fell**, and gets worse when the ending does.
 A comparison says so when it is not. It is **inconclusive**, with the reason, when:
 
 - the commanded speed differs, or the robot's model file does (a check-up records both);
+- the control rate or physics step differs, the robot starts from another pose, or the two were
+  judged by different versions of the rules (check-ups from this version record all three);
 - the check-up was saved before this was recorded (rerun it, or compare it as it is with
   `--allow-legacy`);
 - a case was run by only one side;
