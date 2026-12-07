@@ -9,7 +9,7 @@
 <p align="center">
   <a href="https://github.com/oney-erge/Creature-Lab/actions/workflows/ci.yml"><img src="https://github.com/oney-erge/Creature-Lab/actions/workflows/ci.yml/badge.svg" alt="CI status" /></a>
   <a href="https://pypi.org/project/creature-lab/"><img src="https://img.shields.io/pypi/v/creature-lab" alt="PyPI version" /></a>
-  <img src="https://img.shields.io/badge/python-3.11%2B-blue" alt="Python 3.11+" />
+  <img src="https://img.shields.io/badge/python-3.11%20to%203.14-blue" alt="Python 3.11 to 3.14" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache-2.0 license" /></a>
   <a href="https://colab.research.google.com/github/oney-erge/Creature-Lab/blob/main/examples/sandbox.ipynb"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open the sandbox notebook in Colab" /></a>
 </p>
@@ -66,8 +66,12 @@ the hardware.
 ## Try it
 
 ```bash
-uvx --from "creature-lab[app]" creature-lab      # or: pip install "creature-lab[app]", then creature-lab
+uvx --python 3.12 --from "creature-lab[app]" creature-lab
 ```
+
+Or `pip install "creature-lab[app]"`, then `creature-lab`, on Python 3.11 to 3.14 (the robots run
+their policies with onnxruntime, which has no packages for Python 3.15 yet; `--python 3.12` keeps
+uv off it).
 
 Or from a clone, which also gives you the classic editor and the tests:
 

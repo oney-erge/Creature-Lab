@@ -256,7 +256,10 @@ def _blockers_and_notes(
     a, b = before.inputs, after.inputs
     if a is not None and b is not None:
         if a.robot_sha256 and b.robot_sha256 and a.robot_sha256 != b.robot_sha256:
-            blockers.append("the robot's model file differs between the two check-ups")
+            blockers.append(
+                "the robot's model file differs between the two check-ups "
+                f"({a.robot_sha256[:12]} and {b.robot_sha256[:12]})"
+            )
         if a.mujoco != b.mujoco:
             notes.append(f"Simulator versions differ ({a.mujoco} and {b.mujoco}).")
         if a.seed_scheme != b.seed_scheme:

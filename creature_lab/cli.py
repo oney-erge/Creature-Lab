@@ -520,7 +520,7 @@ def mcp_command(
         # stdout is the MCP channel, so this goes to stderr.
         typer.echo(
             f'Missing {", ".join(missing)}. Install: pip install "creature-lab[robots,mcp]" '
-            '(or run: uvx --from "creature-lab[robots,mcp]" creature-lab mcp)',
+            '(or run: uvx --python 3.12 --from "creature-lab[robots,mcp]" creature-lab mcp)',
             err=True,
         )
         raise typer.Exit(code=2)

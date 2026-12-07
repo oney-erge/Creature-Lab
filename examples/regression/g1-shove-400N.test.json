@@ -2,7 +2,7 @@
   "schema_id": "creature-lab.regression-test/1",
   "name": "Unitree G1 (29 joints): 400 N side shove, robot stays up",
   "robot": "unitree_g1_29dof",
-  "robot_sha256": "c18f825cf01b7b9350a1c25f6ce31cc3ca1f647da20ae4f33a25725f76d742ef",
+  "robot_sha256": "38a0035e891717b4d51ec50bd9f56cd7c87c9c9a9d4f9684853ff0c6dce74e7e",
   "case": {
     "command": 0.6,
     "push_n": 400.0

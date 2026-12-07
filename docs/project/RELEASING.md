@@ -72,8 +72,8 @@ For each release:
 4. Test the public install from a clean folder:
 
 ```bash
-uvx --from "creature-lab[app]" creature-lab --help
-uvx --from "creature-lab[app]" creature-lab doctor
+uvx --python 3.12 --from "creature-lab[app]" creature-lab --help
+uvx --python 3.12 --from "creature-lab[app]" creature-lab doctor
 ```
 
 Do not commit generated runs, packs, media exports, environments, or provider credentials.

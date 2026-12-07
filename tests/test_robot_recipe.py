@@ -263,6 +263,10 @@ def test_the_robot_fingerprint_follows_the_model_not_the_packs_settings(lab):
     assert robot_fingerprint("stick_biped") == before  # a settings file edit is not a new robot
 
     xml = pack / "stick_biped.xml"
+    text = xml.read_bytes().replace(b"\r\n", b"\n")
+    xml.write_bytes(text.replace(b"\n", b"\r\n"))
+    assert robot_fingerprint("stick_biped") == before  # a Windows checkout is the same robot
+
     xml.write_text(xml.read_text(encoding="utf-8") + "\n<!-- another model -->\n", encoding="utf-8")
     assert robot_fingerprint("stick_biped") != before
 

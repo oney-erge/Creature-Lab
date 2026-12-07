@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **A saved test holds across systems.** The robot's fingerprint ignores line endings in a text
+  model file, so a test saved from a Windows checkout (CRLF) matches the same robot installed from
+  the package (LF); before, it was inconclusive with "not the one this test was made with". That
+  message, and the comparison's, now show both hashes. `examples/regression/g1-shove-400N.test.json`
+  carries the package's hash (it had a Windows checkout's).
+- **Install on Python 3.12 with uvx.** Every `uvx` command in the docs, the app and the CI example
+  asks for `--python 3.12`: uv otherwise picks the newest Python, 3.15, for which onnxruntime has
+  no packages yet, and the install fails. With pip, use Python 3.11 to 3.14.
+
 ## 0.7.0 (2026-12-06)
 
 - **Changed, and it can break a CI job.** `robots compare --fail-on-regression` now exits **3**
