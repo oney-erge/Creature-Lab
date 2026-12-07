@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.8.0 (2026-12-07)
+
+- **A real training run, followed.** mjlab's G1 recipe, the one the bundled `standard` policy came
+  from, trained again with the same mjlab and seed on another GPU, and every 50th iteration tested
+  by `robots watch`: none of the 31 checkpoints matches `standard`, and the last is worse than
+  iteration 1400 (a motor at 30% of its strength passes, fails, passes and fails again as training
+  goes on). The run is in [`examples/watch/mjlab-g1-retrain`](examples/watch/mjlab-g1-retrain/README.md)
+  and in the online demo under *Checkpoints over training*: an exported demo now carries each
+  robot's followed runs and charts. The chart shows the baseline first, labels checkpoints by their
+  step, outlines the one to keep and says so in words; it stays readable at 31 checkpoints.
+- **Ask at import what you have.** *Add your own robot* first asks whether you have a model with no
+  policy yet (a standing check, or a holding check for an arm), a model and a trained policy (a
+  robot pack, shoved while it walks), or a new policy for a robot already in the list (a
+  checkpoint), and says which check fits.
+- **What makes a rerun the same test.** Every run records its control rate, physics step and a hash
+  of its starting pose; check-ups and saved tests keep them with the version of the rules that
+  judge a run. A comparison or a test rerun that differs in any of them is *inconclusive* and says
+  which (a changed default pose in `robot.toml`, for example). Files saved before are checked on
+  what they have. Tests saved by this version have fields 0.7 cannot read.
+- **A link to watch the case.** `robots save-test --view URL` (and the assistant tool) keeps where
+  anyone can watch the case; the result, its Markdown block and the app's saved-test card show it.
+  A demo link can name a case by robot, policy and shove strength,
+  `#/robots/ROBOT/case/POLICY/NEWTONS/compare`, so it opens the right run after the demo is
+  rebuilt. The checked-in G1 test links to its case in the online demo.
+
 ## 0.7.1 (2026-12-07)
 
 - **Why it fell, in plain words.** Each run is labelled *Foot slid, stayed down*, *Pushed over, back

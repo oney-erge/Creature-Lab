@@ -55,6 +55,19 @@ That is the first four of six rows for the G1's two bundled policies run as if t
 checkpoints (the other two cases, a weakened motor and a slippery floor, both pass): the stronger-shove one
 fixes two shove timings and breaks a third, which is the kind of trade-off a reward curve hides.
 
+## A real run
+
+The G1's `standard` recipe trained again (same mjlab, same seed, another GPU), every 50th
+iteration followed. In the chart the first column is `standard`, the outlined one the checkpoint to
+keep:
+
+![31 checkpoints of a G1 training run against the published policy](../examples/watch/mjlab-g1-retrain/history.svg)
+
+The retrain walks from iteration 1250 but never matches the published policy, and its last
+checkpoint is worse than iteration 1400: tolerance of a motor at 30% of its strength comes and goes
+during training. [The run's folder](../examples/watch/mjlab-g1-retrain/README.md) has the numbers,
+and the online demo shows it under *Checkpoints over training*.
+
 ## Limits
 
 - It reads `.onnx` files only (a `.pt` checkpoint needs exporting by your training framework).

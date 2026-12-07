@@ -12,7 +12,7 @@ from creature_lab.schema import (  # noqa: E402
     TaskSpec,
 )
 
-VERSION = "0.7.1"
+VERSION = "0.8.0"
 
 __all__ = [
     "VERSION",

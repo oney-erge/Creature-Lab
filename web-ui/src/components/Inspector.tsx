@@ -369,7 +369,7 @@ export function Inspector({
           </ul>
         </section>
       )}
-      {sandbox && <FollowedRuns robot={robot.key} />}
+      <FollowedRuns robot={robot.key} />
       {sandbox && (
         <RegressionPanel
           robot={robot}

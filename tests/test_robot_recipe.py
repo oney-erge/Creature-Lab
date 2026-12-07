@@ -71,6 +71,47 @@ def test_a_run_becomes_a_test_that_keeps_the_case_and_not_the_policy(lab):
     assert not {"policy", "techniques", "seed", "title"} & set(json.loads(path.read_text())["case"])
 
 
+def test_a_test_records_its_timing_start_and_rules_and_a_rerun_from_another_pose_is_inconclusive(
+    lab,
+):
+    from creature_lab.robots.checkup import RULE_VERSION
+    from creature_lab.robots.pack import load_pack
+
+    test, _ = save_test(_run(lab, push_n=5.0))
+    assert test.control_hz == CONTROL_HZ and test.physics_dt_s == 0.005
+    assert len(test.initial_state_sha256) == 64 and test.rule_version == RULE_VERSION
+    assert run_test(test, "lean").status == "regression"  # the same robot, another policy
+
+    # The pack's default pose changes: the model file is the same, the start is not.
+    toml = lab / "pack" / "robot.toml"
+    text = toml.read_text(encoding="utf-8")
+    toml.write_text(
+        text.replace("left_knee       = { default = 0.0", "left_knee       = { default = 0.2"),
+        encoding="utf-8",
+    )
+    assert load_pack(lab / "pack").spec.joints["left_knee"].default == 0.2
+    moved = run_test(test, "stand")
+    assert moved.status == "inconclusive"
+    assert any("starts from another pose" in reason for reason in moved.reasons)
+
+    later = test.model_copy(update={"rule_version": RULE_VERSION + 1})
+    assert any("version" in r for r in run_test(later, "stand").reasons)
+
+
+def test_a_view_link_travels_with_the_test_into_every_result(lab):
+    test, _ = save_test(
+        _run(lab, push_n=5.0), view="https://example.org/demo/#/robots/stick_biped/case/stand/5"
+    )
+
+    result = run_test(test, "lean")
+
+    assert result.to_dict()["view"] == test.view
+    assert "[Watch the case](https://example.org/demo/" in result.to_markdown()
+    assert "Watch the case: https://example.org" in result.summary()
+    with pytest.raises(ValueError):
+        save_test(_run(lab, push_n=5.0), view="javascript:alert(1)")
+
+
 def test_a_checkpoint_that_falls_where_the_reference_stands_is_a_regression(lab):
     test, _ = save_test(_run(lab, push_n=5.0))
 

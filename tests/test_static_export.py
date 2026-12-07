@@ -95,6 +95,42 @@ def test_the_export_holds_the_page_and_every_file_it_will_ask_for(results, tmp_p
     assert "Redistributions in binary form must reproduce" in licenses
 
 
+def test_a_followed_training_run_goes_into_the_demo_without_local_paths(results, tmp_path):
+    folder = results.parent / "watch" / "g1-run"  # where `robots watch` writes by default
+    folder.mkdir(parents=True)
+    rows = [
+        {
+            "label": f"step_{step:05d}",
+            "file": str(tmp_path / "exports" / f"step_{step:05d}.onnx"),
+            "key": f"ckpt_{step}",
+            "sha256": "0" * 64,
+            "mtime": float(step),
+            "results": {"nominal walk": {"passed": step > 0, "outcome": "walked"}},
+            "seconds": 1.0,
+        }
+        for step in (0, 50)
+    ]
+    history = {
+        "schema_id": "creature-lab.watch-history/1",
+        "creature_lab": "test",
+        "robot": "unitree_g1",
+        "checkpoints": rows,
+        "baseline": {"policy": "motion", "results": {"nominal walk": {"passed": True}}},
+        "suite": {},
+        "cases": ["nominal walk"],
+    }
+    (folder / "history.json").write_text(json.dumps(history), encoding="utf-8")
+    (folder / "history.svg").write_text("<svg>chart</svg>", encoding="utf-8")
+    out = tmp_path / "demo"
+
+    export_static(results, out)
+
+    summary = (out / "data" / "robots" / "unitree_g1" / "watch.json").read_text(encoding="utf-8")
+    assert json.loads(summary)["runs"][0]["recommended"] == "step_00050"
+    assert str(tmp_path) not in summary and "exports" not in summary
+    assert (out / "data" / "watch" / "g1-run" / "history.svg").read_text() == "<svg>chart</svg>"
+
+
 def _assets(page: str) -> list[str]:
     import re
 

@@ -81,6 +81,7 @@ def card(name: str, test: RegressionTest) -> dict:
         "created": test.created,
         "referencePolicy": reference.policy if reference else None,
         "referencePassed": reference.passed if reference else None,
+        "view": test.view,
     }
 
 

@@ -426,33 +426,57 @@ def _cell(passed: bool | None) -> str:
 
 
 def history_svg(history: dict) -> str:
-    """Each case across checkpoints as squares: green passed, red failed. Labels carry the words,
-    so the colours are never the only signal."""
+    """Each case across checkpoints as squares: green passed, red failed, with the baseline policy
+    in the first column and the checkpoint to keep outlined. Every square says ok or x, so colour
+    is never the only signal; the footer says which checkpoint to keep, in words."""
     rows = history["checkpoints"]
     cases = history.get("cases", [])
-    left, top, cell, gap = 230, 36, 22, 4
-    width = left + len(rows) * (cell + gap) + 16
-    height = top + len(cases) * (cell + gap) + 30
+    baseline = history.get("baseline") or {}
+    first = [{"label": baseline.get("policy", "baseline"), **baseline}] if baseline else []
+    columns = first + rows
+    keep = analyse(history)
+    keep_label = keep["recommended"] or keep["best_label"]
+    left, top, cell, gap, split = 270, 86, 22, 4, 14 if baseline else 0
+    width = left + len(columns) * (cell + gap) + split + 24
+    height = top + len(cases) * (cell + gap) + 44
+
+    def x_of(column: int) -> float:
+        return left + column * (cell + gap) + (split if baseline and column > 0 else 0)
+
     parts = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
         'role="img" aria-label="Which checkpoints pass which cases" '
         'font-family="Verdana,DejaVu Sans,sans-serif" font-size="11">',
         f'<rect width="{width}" height="{height}" fill="#101624"/>',
     ]
-    for column, row in enumerate(rows):
-        x = left + column * (cell + gap) + cell / 2
-        label = re.sub(r"[^A-Za-z0-9_.-]", "", row["label"])[-8:]
+    if any(re.fullmatch(r"step_\d+", str(row["label"])) for row in rows):
+        parts.append(f'<text x="8" y="{top - 10}" fill="#8a96a8">Checkpoint: training step</text>')
+    for column, row in enumerate(columns):
+        x = x_of(column) + cell / 2
+        name = str(row["label"])
         parts.append(
-            f'<text x="{x}" y="{top - 8}" fill="#cfd8e6" text-anchor="middle">{label}</text>'
+            f'<text x="{x}" y="{top - 8}" fill="#cfd8e6" text-anchor="start" '
+            f'transform="rotate(-55 {x} {top - 8})"><title>{_escape(name)}</title>'
+            f"{_escape(_short(name))}</text>"
         )
+        if name == keep_label and column >= (1 if baseline else 0):
+            parts.append(
+                f'<rect x="{x_of(column) - 2}" y="{top - 3}" width="{cell + 4}" '
+                f'height="{len(cases) * (cell + gap) + 2}" rx="4" fill="none" stroke="#f0b428" '
+                'stroke-width="2"/>'
+            )
     for line, case in enumerate(cases):
         y = top + line * (cell + gap)
-        parts.append(f'<text x="8" y="{y + 15}" fill="#cfd8e6">{_escape(case[:34])}</text>')
-        for column, row in enumerate(rows):
+        shown = case if len(case) <= 42 else case[:41] + "…"
+        parts.append(
+            f'<text x="8" y="{y + 15}" fill="#cfd8e6"><title>{_escape(case)}</title>'
+            f"{_escape(shown)}</text>"
+        )
+        for column, row in enumerate(columns):
             passed = _passes(row, case)
             colour = "#2e7d32" if passed else ("#c62828" if passed is False else "#555")
             mark = "ok" if passed else ("x" if passed is False else "")
-            x = left + column * (cell + gap)
+            x = x_of(column)
             parts.append(
                 f'<rect x="{x}" y="{y}" width="{cell}" height="{cell}" rx="3" fill="{colour}"/>'
             )
@@ -460,8 +484,26 @@ def history_svg(history: dict) -> str:
                 f'<text x="{x + cell / 2}" y="{y + 15}" fill="#fff" '
                 f'text-anchor="middle">{mark}</text>'
             )
+    if keep["recommended"]:
+        footer = f"Keep {keep_label} (outlined)."
+    elif keep_label:
+        against = baseline.get("policy", "the baseline")
+        footer = f"None passes everything {against} passes; closest: {keep_label} (outlined)."
+    else:
+        footer = ""
+    if baseline:
+        footer = f"First column: {baseline.get('policy')}, the policy to match. {footer}"
+    parts.append(f'<text x="8" y="{height - 14}" fill="#cfd8e6">{_escape(footer)}</text>')
     parts.append("</svg>")
     return "\n".join(parts) + "\n"
+
+
+def _short(label: str) -> str:
+    """A checkpoint's column label: the step number of ``step_00150``, else its last 10 letters."""
+    match = re.fullmatch(r"step_0*(\d+)", label)
+    if match:
+        return match.group(1)
+    return re.sub(r"[^A-Za-z0-9_.-]", "", label)[-10:]
 
 
 def _escape(text: str) -> str:

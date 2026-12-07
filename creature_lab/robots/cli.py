@@ -1002,6 +1002,14 @@ def save_test_command(
     ] = 2.0,
     name: Annotated[str | None, typer.Option("--name", help="A name for the test.")] = None,
     note: Annotated[str, typer.Option("--note", help="A line for whoever reruns it.")] = "",
+    view: Annotated[
+        str | None,
+        typer.Option(
+            "--view",
+            help="A link where anyone can watch the case (https://...), such as the case in a "
+            "public demo: #/robots/ROBOT/case/POLICY/NEWTONS/compare.",
+        ),
+    ] = None,
     out: Annotated[
         Path | None, typer.Option("--out", help="Where to write it (default: NAME.test.json).")
     ] = None,
@@ -1014,7 +1022,9 @@ def save_test_command(
 
     target = out or Path(f"{run_folder.name or 'case'}.test.json")
     try:
-        test, path = save_test(run_folder, target, rule=rule, within_s=within, name=name, note=note)
+        test, path = save_test(
+            run_folder, target, rule=rule, within_s=within, name=name, note=note, view=view
+        )
     except (RecipeError, FileNotFoundError, KeyError, ValueError) as error:
         console.print(f"[red]error:[/red] {error}")
         raise typer.Exit(code=2) from error

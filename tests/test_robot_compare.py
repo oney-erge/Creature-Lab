@@ -211,6 +211,33 @@ def test_a_changed_model_or_simulator(good):
     assert simulator.status == "pass" and "Simulator versions differ" in simulator.notes[0]
 
 
+def test_another_timing_start_or_rule_version_is_not_the_same_test(good):
+    checkup, _ = good
+    base = checkup.inputs.model_copy(
+        update={
+            "control_hz": 50.0,
+            "physics_dt_s": 0.005,
+            "initial_state_sha256": "a" * 64,
+            "rule_version": 1,
+        }
+    )
+    before = checkup.model_copy(update={"inputs": base})
+
+    def after(**change):
+        return checkup.model_copy(update={"inputs": base.model_copy(update=change)})
+
+    timing = compare_checkups(before, after(physics_dt_s=0.002))
+    start = compare_checkups(before, after(initial_state_sha256="b" * 64))
+    rules = compare_checkups(before, after(rule_version=2))
+    unrecorded = compare_checkups(before, after(control_hz=None, initial_state_sha256=None))
+
+    assert timing.status == "inconclusive"
+    assert "50 Hz control, 5 ms physics steps" in timing.blockers[0]
+    assert start.status == "inconclusive" and "starts from a different pose" in start.blockers[0]
+    assert rules.status == "inconclusive" and "version 1 and 2" in rules.blockers[0]
+    assert unrecorded.status == "pass"  # nothing is said about what one side did not record
+
+
 def test_a_stall_is_neither_a_walk_nor_a_fall(good):
     checkup, _ = good
     stalled_baseline = checkup.baseline.model_copy(update={"stalled": True, "distance_m": 0.4})

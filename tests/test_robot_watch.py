@@ -153,8 +153,13 @@ def test_the_chart_labels_every_square_in_words_not_only_colour(lab):
 
     svg = history_svg(history)
 
-    assert svg.startswith("<svg") and 'role="img"' in svg and "step_300"[-8:] in svg
+    assert svg.startswith("<svg") and 'role="img"' in svg and "<title>step_300</title>" in svg
     assert ">ok<" in svg or ">x<" in svg
+    # Many checkpoints stay readable: the step number alone, slanted, the baseline first, and the
+    # checkpoint to keep named in words.
+    assert "</title>300</text>" in svg and 'transform="rotate(-55' in svg
+    assert "<title>stand</title>" in svg and "First column: stand, the policy to match." in svg
+    assert "Keep step_" in svg or "closest: step_" in svg
 
 
 def test_the_command_tests_the_run_and_writes_the_report(lab):

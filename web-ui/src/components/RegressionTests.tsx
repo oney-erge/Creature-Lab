@@ -59,6 +59,14 @@ function SavedTest({
         The robot {card.rule}.
         {card.referencePolicy &&
           ` Made from ${card.referencePolicy}, which ${card.referencePassed ? "passes" : "fails"} it.`}
+        {card.view?.startsWith("https://") && (
+          <>
+            {" "}
+            <a href={card.view} target="_blank" rel="noopener noreferrer">
+              Watch the case
+            </a>
+          </>
+        )}
       </p>
       <div className="prove-row">
         <label className="small">

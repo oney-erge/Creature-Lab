@@ -40,7 +40,7 @@ export const STATIC = typeof window !== "undefined" && window.CREATURE_LAB_STATI
  * the page (so the copy works from any folder). Paths the export does not hold map to themselves.
  */
 export function staticUrl(path: string): string {
-  const robots = path.match(/^\/api\/robots\/([a-z0-9_]+)\/(runs|scene|thumbnail)$/);
+  const robots = path.match(/^\/api\/robots\/([a-z0-9_]+)\/(runs|scene|thumbnail|watch)$/);
   if (robots) return `data/robots/${robots[1]}/${robots[2] === "thumbnail" ? "thumbnail.jpg" : `${robots[2]}.json`}`;
   const mesh = path.match(/^\/api\/robots\/([a-z0-9_]+)\/mesh\/(\d+)$/);
   if (mesh) return `data/robots/${mesh[1]}/mesh/${mesh[2]}.bin`;
@@ -52,6 +52,8 @@ export function staticUrl(path: string): string {
   }
   if (path === "/api/robots") return "data/robots.json";
   if (path === "/api/featured") return "data/featured.json";
+  const chart = path.match(/^\/api\/watch\/([A-Za-z0-9._-]+)\/history\.svg$/);
+  if (chart) return `data/watch/${chart[1]}/history.svg`;
   return path;
 }
 
@@ -154,7 +156,7 @@ export const api = {
   sample: () => postJSON<TestResult & { robot: string; file: string }>("/api/sample"),
   followedRuns: async (robot: string) =>
     (await getJSON<{ runs: FollowedRun[] }>(`/api/robots/${robot}/watch`)).runs,
-  followedChartUrl: (name: string) => `/api/watch/${encodeURIComponent(name)}/history.svg`,
+  followedChartUrl: (name: string) => at(`/api/watch/${encodeURIComponent(name)}/history.svg`),
   deleteTest: (file: string) => deleteJSON<{ removed: string }>(`/api/tests/${encodeURIComponent(file)}`),
   runTest: (file: string, policy: string, against: string | null) =>
     postJSON<TestResult>(`/api/tests/${encodeURIComponent(file)}/run`, { policy, against }),

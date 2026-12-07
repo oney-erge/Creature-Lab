@@ -260,6 +260,26 @@ def _blockers_and_notes(
                 "the robot's model file differs between the two check-ups "
                 f"({a.robot_sha256[:12]} and {b.robot_sha256[:12]})"
             )
+        if (
+            a.control_hz
+            and b.control_hz
+            and (a.control_hz, a.physics_dt_s)
+            != (
+                b.control_hz,
+                b.physics_dt_s,
+            )
+        ):
+            blockers.append(f"the control timing differs ({_timing(a)} and {_timing(b)})")
+        start_a, start_b = a.initial_state_sha256, b.initial_state_sha256
+        if start_a and start_b and start_a != start_b:
+            blockers.append(
+                f"the robot starts from a different pose ({start_a[:12]} and {start_b[:12]})"
+            )
+        if a.rule_version and b.rule_version and a.rule_version != b.rule_version:
+            blockers.append(
+                f"the rules that judge a run differ (version {a.rule_version} and "
+                f"{b.rule_version}): rerun the older check-up with this version"
+            )
         if a.mujoco != b.mujoco:
             notes.append(f"Simulator versions differ ({a.mujoco} and {b.mujoco}).")
         if a.seed_scheme != b.seed_scheme:
@@ -402,3 +422,8 @@ def write_json(comparison: Comparison, destination: Path) -> Path:
     payload["summary"] = comparison.summary()
     destination.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     return destination
+
+
+def _timing(inputs) -> str:
+    step = f", {inputs.physics_dt_s * 1000:g} ms physics steps" if inputs.physics_dt_s else ""
+    return f"{inputs.control_hz:g} Hz control{step}"

@@ -44,7 +44,7 @@ uv run creature-lab mcp
 - `robots sample` runs the whole workflow on a sample robot that ships in the package (shove it,
   save the run as a test, rerun the test on a second checkpoint): no download, about a second.
 - `robots save-test <run>` saves a run as a regression test (`--rule stays_up|walks|recovers_speed`,
-  `--within`, `--name`, `--out`); `robots test <file> --policy X [--against Y]` reruns it on a
+  `--within`, `--name`, `--view URL` where anyone can watch the case, `--out`); `robots test <file> --policy X [--against Y]` reruns it on a
   policy or checkpoint (`--out`, `--json`, `--markdown`, `--badge`, `--rerun-reference`; exit 0
   pass, 1 fail or regression, 3 inconclusive, 2 could not run); `robots checkpoint add|list|remove`
   brings a policy file of your own. `robots try --angle DEG` shoves from any direction. See

@@ -31,7 +31,10 @@ build editor.
   of its shove. **Download and check up** shows the license first; nothing is downloaded until you
   tick that you have read it. After the download the check-up starts by itself, and the results
   open when it ends.
-- **Add your own robot.** *Add your own robot* under the cards takes a robot's URDF or MuJoCo model
+- **Add your own robot.** *Add your own robot* under the cards first asks what you have: a model
+  with no policy yet (its check-up is a standing check, or a holding check for an arm), a model
+  and a trained policy (a robot pack, shoved while it walks), or a new policy for a robot already
+  in the list (added as a checkpoint on that robot's page). It takes a robot's URDF or MuJoCo model
   (or its folder), [imported](IMPORT.md) with no trained policy so that it holds its pose, and
   lists what it had to assume. It also takes the folder of a
   [robot pack](ROBOT_PACKS.md) (a MuJoCo model, a trained policy and a `robot.toml`). It checks it,

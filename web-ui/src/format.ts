@@ -129,6 +129,20 @@ export function groupRuns(runs: RunCard[]): { kind: string; label: string; runs:
   return groups;
 }
 
+/** The run a case link names (`#/robots/g1/case/standard/400`): that policy's shove of that
+ * strength, preferring the one its twin ended differently (the case worth watching). */
+export function runForShove(runs: RunCard[], shove: { policy: string; newtons: number }): RunCard | null {
+  const byId = new Map(runs.map((r) => [r.id, r]));
+  const matches = runs.filter(
+    (r) => r.policy === shove.policy && r.kind === "shove" && Math.abs(r.pushN - shove.newtons) < 0.01,
+  );
+  const disputed = matches.find((r) => {
+    const twin = r.pair ? byId.get(r.pair) : undefined;
+    return !!twin && twin.outcome !== r.outcome;
+  });
+  return disputed ?? matches[0] ?? null;
+}
+
 /** What happened in a few plain words: "Foot slid, stayed down", or the outcome alone. */
 export function outcomeLabel(run: { outcomeText: string; causeWords?: string | null }): string {
   if (!run.causeWords) return run.outcomeText;
