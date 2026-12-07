@@ -12,7 +12,7 @@ uv sync --inexact --extra robots --extra import   # import: reads Collada (.dae)
 uv run creature-lab robots import path/to/robot.urdf --title "My robot" --maker "My lab"
 ```
 
-The `app` extra includes `import`, so `uvx --from "creature-lab[app]" creature-lab robots import
+The `app` extra includes `import`, so `uvx --python 3.12 --from "creature-lab[app]" creature-lab robots import
 robot.urdf` works with nothing installed first.
 
 The command prints every joint with its range, default angle and torque limit, says where each

@@ -457,8 +457,9 @@ def run_test(
     if test.robot_sha256 and installed and test.robot_sha256 != installed:
         unsure = True
         reasons.append(
-            "The robot's model file is not the one this test was made with, so a result "
-            "here says nothing about the original failure."
+            "The robot's model file is not the one this test was made with (the test's "
+            f"{test.robot_sha256[:12]}, here {installed[:12]}), so a result here says nothing "
+            "about the original failure."
         )
     candidate = _attempt(test, policy, out_dir)
 

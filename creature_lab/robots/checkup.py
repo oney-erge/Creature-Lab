@@ -113,11 +113,23 @@ def robot_fingerprint(robot: str) -> str | None:
 
     The model only, not the pack's ``robot.toml``: a release that tidies a bundled pack's file
     must not make every saved test inconclusive. (A real change of what a policy is told shows up
-    as a different result, and ``robots validate --trace`` finds it.)"""
+    as a different result, and ``robots validate --trace`` finds it.)
+
+    Line endings do not count: the same model checked out on Windows (CRLF) and installed from
+    the package (LF) is the same robot, and a test saved on one must hold on the other."""
     from creature_lab.robots.fetch import robot_dir
 
     path = robot_dir(robot) / robot_info(robot).staging.model_file
-    return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
+    if not path.is_file():
+        return None
+    data = path.read_bytes()
+    if path.suffix.lower() in _TEXT_MODELS:
+        data = data.replace(b"\r\n", b"\n")
+    return hashlib.sha256(data).hexdigest()
+
+
+#: Model files that are text, whose line endings depend on how they were checked out.
+_TEXT_MODELS = {".xml", ".mjcf", ".urdf", ".xacro", ".sdf"}
 
 
 def simulator_version() -> str | None:

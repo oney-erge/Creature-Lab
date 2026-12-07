@@ -34,11 +34,11 @@ jobs:
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - name: Add the candidate checkpoint
         # uvx installs Creature Lab once into its cache and runs it: no PATH set-up needed.
-        run: uvx --from "creature-lab[robots]" creature-lab robots checkpoint add "$ROBOT" "$CANDIDATE" --key candidate
+        run: uvx --python 3.12 --from "creature-lab[robots]" creature-lab robots checkpoint add "$ROBOT" "$CANDIDATE" --key candidate
       - name: Rerun the test
         # --yes accepts the robot's license: only keep it where you have read it.
         run: |
-          uvx --from "creature-lab[robots]" creature-lab robots test "$TEST" --policy candidate --against "$REFERENCE" \
+          uvx --python 3.12 --from "creature-lab[robots]" creature-lab robots test "$TEST" --policy candidate --against "$REFERENCE" \
             --out result --markdown result/summary.md --badge result/badge.svg --yes
       - name: Job summary
         if: always()

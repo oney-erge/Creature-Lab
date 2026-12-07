@@ -61,12 +61,12 @@ jobs:
       - name: The sample (nothing to download), timed with the install
         run: |
           start=$SECONDS
-          uvx --refresh --from "$PACKAGE" creature-lab robots sample --out sample
+          uvx --python 3.12 --refresh --from "$PACKAGE" creature-lab robots sample --out sample
           echo $((SECONDS - start)) > install_and_sample_seconds.txt
           test -f sample/rerun/result.json
       - name: The checked-in G1 test, on the published package
         run: |
-          uvx --from "$PACKAGE" creature-lab robots test examples/regression/g1-shove-400N.test.json \
+          uvx --python 3.12 --from "$PACKAGE" creature-lab robots test examples/regression/g1-shove-400N.test.json \
             --policy shoved --against standard --out g1 --json g1.json --yes
       - name: Write this system's verdict
         run: |

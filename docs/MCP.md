@@ -26,7 +26,7 @@ installed first:
 **Claude Code**
 
 ```bash
-claude mcp add creature-lab -- uvx --from "creature-lab[robots,mcp]" creature-lab mcp
+claude mcp add creature-lab -- uvx --python 3.12 --from "creature-lab[robots,mcp]" creature-lab mcp
 ```
 
 **Claude Desktop, Cursor, VS Code and others** (their MCP settings file; the key is `mcpServers` in

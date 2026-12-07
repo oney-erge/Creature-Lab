@@ -699,7 +699,7 @@ export default function App() {
         <div className="static-note" role="note" data-testid="static-note">
           <span>
             A recorded demo: every shove here was run on a laptop and saved. To shove a robot yourself,
-            run <code>uvx --from "creature-lab[app]" creature-lab</code>.
+            run <code>uvx --python 3.12 --from "creature-lab[app]" creature-lab</code>.
           </span>
           <span className="static-links">
             <a href="https://github.com/oney-erge/Creature-Lab" target="_blank" rel="noopener noreferrer">
