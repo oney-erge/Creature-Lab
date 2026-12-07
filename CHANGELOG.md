@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- **A comparison you can trust** (Phase 8.1). `robots compare` now says when it is not fair.
+  - **Inputs recorded.** `checkup.json` is schema 2: it keeps the commanded speed, a hash of the
+    model, the simulator version and the motor the weak-motor tests weakened. A comparison of
+    different speeds or models is `inconclusive` and says why; before it read "No change".
+    A schema 1 file compares only with `--allow-legacy`.
+  - **Three endings.** A test ends walked, stalled or fell. A stalled robot used to read as
+    "walked" (the baseline) or "fell" (a floor test).
+  - **Same disturbances for every policy.** Random plug-ins are seeded from the case (a new
+    `Scenario.seed`), not from the policy or the title; saved scenarios without one behave as
+    before. A check-up of several policies weakens the same motor in each (`--weak-joint` picks it).
+  - **Honest where it cannot decide.** A test that ended worse but went farther is
+    `inconclusive`, with both distances. Shove rows carry an exact test (p-value).
+  - **CI.** `--fail-on-regression` exits 0 (pass), 1 (regression), 3 (inconclusive); 2 stays an error.
+  - **Shoves from any direction.** A scenario has a shove angle (`push_angle_deg`; 0 is the way the
+    robot walks). The check-up adds front and back shoves at every second strength, drawn in the
+    app and the films. `shove` rows keep the median time for the speed to come back.
+
 - **Your robot from its URDF or MuJoCo model, with no trained policy.**
   `creature-lab robots import robot.urdf` (or a xacro file, or a MuJoCo model) writes a robot pack
   and adds it.

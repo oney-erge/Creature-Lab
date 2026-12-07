@@ -7,6 +7,7 @@ import {
   decodeMesh,
   headingAt,
   pushForceAt,
+  pushForceXAt,
   supportAt,
   trunkAt,
 } from "./decode";
@@ -429,7 +430,9 @@ export class RobotView {
     this.plumbLine.scale.set(0.0035 * unit, height, 0.0035 * unit);
     this.plumbLine.position.z = height / 2;
 
-    const force = pushForceAt(overlay, frame);
+    const forceY = pushForceAt(overlay, frame);
+    const forceX = pushForceXAt(overlay, frame);
+    const force = Math.hypot(forceX, forceY);
     this.arrow.visible = force !== 0;
     if (force !== 0) {
       const length = arrowLength(force, this.loaded?.shoveReferenceN ?? shoveReferenceFor(unit), unit);
@@ -444,8 +447,8 @@ export class RobotView {
       shaft.position.set(0, -(gap + length) + shaftLength / 2, 0);
       head.scale.set(radius, headLength / 0.42, radius);
       head.position.set(0, -gap - headLength / 2, 0);
-      // A shove toward -Y comes from the +Y side: turn the whole arrow half a turn.
-      this.arrow.rotation.z = force > 0 ? 0 : Math.PI;
+      // The arrow is built along +Y; turn it to point the way the shove pushes (0 is +Y).
+      this.arrow.rotation.z = Math.atan2(forceY, forceX) - Math.PI / 2;
       const trunk = trunkAt(overlay, frame);
       this.arrow.position.set(trunk[0], trunk[1], trunk[2]);
     }

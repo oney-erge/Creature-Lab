@@ -593,6 +593,8 @@ class _Disturbance:
 
 
 def _seed(scenario: Scenario, index: int) -> np.random.Generator:
+    if scenario.seed is not None:  # set from the case, so every policy meets the same disturbance
+        return np.random.default_rng([scenario.seed, index])
     digest = scenario.digest().rpartition(":")[2]  # "sha256:6a8f..." -> "6a8f..."
     return np.random.default_rng([int(digest[:15], 16), index])
 

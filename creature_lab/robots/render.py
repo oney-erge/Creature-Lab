@@ -179,11 +179,12 @@ class Studio:
             _disc(scene, np.array([target[0], target[1], 0.0015 * unit]), 0.011 * unit, _BALANCE)
 
         # The shove: a slim arrow pointing at the trunk while it lasts.
-        force = float(run.push_force[index])
+        force_y, force_x = float(run.push_force[index]), float(run.push_force_x[index])
+        force = math.hypot(force_x, force_y)
         if force != 0.0:
             trunk = run.trunk_pos[index]
-            direction = np.array([0.0, math.copysign(1.0, force), 0.0])
-            strength = min(abs(force) / staging.shove_reference_n, 2.0)
+            direction = np.array([force_x / force, force_y / force, 0.0])
+            strength = min(force / staging.shove_reference_n, 2.0)
             length = (0.07 + 0.07 * strength) * unit
             head = trunk - direction * 0.05 * unit
             _connector(scene, head - direction * length, head, 0.0042 * unit, _SHOVE, arrow=True)

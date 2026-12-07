@@ -3,7 +3,7 @@
 export const SUPPORT_VERTICES = 8;
 export const POSE_STRIDE = 7;
 /** support outline (8 x/y pairs), extrapolated centre of mass (2), shove force (1), trunk (3) */
-export const OVERLAY_STRIDE = SUPPORT_VERTICES * 2 + 2 + 1 + 3;
+export const OVERLAY_STRIDE = SUPPORT_VERTICES * 2 + 2 + 1 + 3 + 1;
 
 export interface MeshData {
   positions: Float32Array;
@@ -62,6 +62,12 @@ export function headingAt(overlay: Overlay, frame: number): [number, number] {
 
 export function pushForceAt(overlay: Overlay, frame: number): number {
   return overlay.data[frame * OVERLAY_STRIDE + SUPPORT_VERTICES * 2 + 2] ?? 0;
+}
+
+/** The forward part of the shove (the sideways part is `pushForceAt`). */
+export function pushForceXAt(overlay: Overlay, frame: number): number {
+  const value = overlay.data[frame * OVERLAY_STRIDE + SUPPORT_VERTICES * 2 + 6] ?? 0;
+  return Number.isFinite(value) ? value : 0;
 }
 
 export function trunkAt(overlay: Overlay, frame: number): [number, number, number] {

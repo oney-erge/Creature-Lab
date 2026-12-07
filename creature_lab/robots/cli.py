@@ -574,6 +574,15 @@ def checkup(
     yes: Annotated[bool, typer.Option("--yes", help="Accept the license notice.")] = False,
     disturb: DisturbOption = None,
     technique: TechniqueOption = None,
+    weak_joint: Annotated[
+        str | None,
+        typer.Option(
+            "--weak-joint",
+            help="The motor the weak-motor tests weaken (a joint name). Without it the first "
+            "policy's hardest-working motor is used for every policy, so they are compared "
+            "on the same one.",
+        ),
+    ] = None,
 ) -> None:
     """Run the full check-up and write an HTML report (and optionally a film).
 
@@ -609,8 +618,11 @@ def checkup(
             progress=lambda m: console.print(f"  {m}"),
             disturbances=disturbances,
             techniques=techniques,
+            weak_joint_name=weak_joint,
         )
         results.append(PolicyResult(result, folder))
+        if weak_joint is None and result.inputs is not None:
+            weak_joint = result.inputs.weak_joint  # every later policy weakens the same motor
     if len(results) > 1:  # so every shove can be watched under both policies, side by side
         add_twins(
             {item.checkup.policy: item.folder for item in results},
@@ -709,7 +721,17 @@ def compare_command(
     fail_on_regression: Annotated[
         bool,
         typer.Option(
-            "--fail-on-regression", help="Exit with status 1 if any test got worse (for CI)."
+            "--fail-on-regression",
+            help="For CI: exit 1 if a fair comparison found a test that got worse, and 3 if the "
+            "comparison is inconclusive (different inputs, or cases that could not be compared). "
+            "0 is a pass; 2 is an error.",
+        ),
+    ] = False,
+    allow_legacy: Annotated[
+        bool,
+        typer.Option(
+            "--allow-legacy",
+            help="Compare a check-up saved before the inputs were recorded as it is.",
         ),
     ] = False,
     tolerance: Annotated[
@@ -735,7 +757,9 @@ def compare_command(
     from creature_lab.robots.compare import CompareError, compare_folders, write_json
 
     try:
-        comparison = compare_folders(before, after, policy=policy, tolerance=tolerance)
+        comparison = compare_folders(
+            before, after, policy=policy, tolerance=tolerance, allow_legacy=allow_legacy
+        )
     except (CompareError, FileNotFoundError) as exc:
         console.print(f"[red]error:[/red] {exc}")
         raise typer.Exit(code=2) from exc
@@ -747,12 +771,20 @@ def compare_command(
     )
     for column in ("Test", "Before", "After", ""):
         table.add_column(column)
-    style = {"better": "[green]better[/green]", "worse": "[red]worse[/red]", "same": ""}
+    style = {
+        "better": "[green]better[/green]",
+        "worse": "[red]worse[/red]",
+        "same": "",
+        "inconclusive": "[yellow]inconclusive[/yellow]",
+    }
     for change in comparison.changes:
-        table.add_row(change.label, change.before, change.after, style[change.verdict])
+        verdict = f"{style[change.verdict]} {change.note}".strip()
+        table.add_row(change.label, change.before, change.after, verdict)
     console.print(table)
     if comparison.skipped:
         console.print(f"Not compared (only one side ran them): {', '.join(comparison.skipped)}")
+    for note in comparison.notes:
+        console.print(f"[dim]{note}[/dim]")
     console.print(comparison.summary())
     if json_out is not None:
         console.print(f"JSON: {write_json(comparison, json_out)}")
@@ -760,8 +792,10 @@ def compare_command(
         markdown_out.parent.mkdir(parents=True, exist_ok=True)
         markdown_out.write_text(comparison.to_markdown(), encoding="utf-8")
         console.print(f"Markdown: {markdown_out}")
-    if fail_on_regression and comparison.regressed:
+    if fail_on_regression and comparison.status == "regression":
         raise typer.Exit(code=1)
+    if fail_on_regression and comparison.status == "inconclusive":
+        raise typer.Exit(code=3)
 
 
 @robots_app.command("card")

@@ -94,7 +94,14 @@ run `creature-lab robots fetch ...` in a terminal, which shows the license first
 2. **Shoves.** A sideways force on the trunk for 0.2 s, at several strengths. Each strength is
    tried **eight times, at eight points of the stride, alternating sides**, because whether a
    shove topples a walking robot depends on which foot is down when it lands. One lucky or
-   unlucky timing would otherwise decide the result.
+   unlucky timing would otherwise decide the result. Every second strength is also tried from
+   the front (pushing the robot the way it walks) and from behind, at four points of the stride;
+   these are kept apart from the side ladder (`direction_shoves` in `checkup.json`), so "never
+   falls up to" and the report stay about the side shoves, and `robots compare` lists them by
+   direction. For a shove it stays up through, `checkup.json` keeps the median time until its
+   forward speed was back to 80% of its pre-shove pace and held for a second, and how many never
+   got it back. A shove from any angle is `Scenario.push_angle_deg` (0 is the way it walks, 90 its
+   left).
 3. **Uneven ground.** Four short courses laid ahead of the robot, each at a few heights: stairs
    (four steps up, a landing, four down), a ramp up and over, rough ground of randomly raised
    tiles, and stepping stones over a pit. Every course is sized from the robot's height: for the
@@ -152,10 +159,31 @@ uv run creature-lab robots compare old new --fail-on-regression --json compare.j
 Each argument is a folder holding `checkup.json`, or a results folder with policy folders inside
 (choose one with `--policy`). A shove strength gets worse when more of its shoves end on the floor
 (a shove that leaves the robot down counts 2, one it recovers from counts 1; `--tolerance N`
-forgives small changes). A floor, battery or payload test gets worse when it passed and now falls.
-`--fail-on-regression` makes the command exit with status 1, so a training pipeline can stop when
-a new policy is less robust than the last one. The Markdown file is a table for a pull-request
-comment. A sketch for a GitHub Actions step, after the new policy is trained:
+forgives small changes), and the table gives an exact test for the counts: 7 of 8 against 3 of 8
+can be chance (p = 0.12), 12 of 24 against 3 of 24 is not (p = 0.01). A floor, battery, payload or
+terrain test ends one of three ways, **walked**, **stalled** (still on its feet but no longer
+getting anywhere) or **fell**, and gets worse when the ending does.
+
+### Is the comparison fair?
+
+A comparison says so when it is not. It is **inconclusive**, with the reason, when:
+
+- the commanded speed differs, or the robot's model file does (a check-up records both);
+- the check-up was saved before this was recorded (rerun it, or compare it as it is with
+  `--allow-legacy`);
+- a case was run by only one side;
+- a test ended worse but went farther than the other run's: a stalled robot that went 2.5 m and
+  one that crawled 1 m are both hurt, so both measurements are shown and the verdict is left open;
+- the weak-motor tests weakened a different motor on each side. A check-up of several policies
+  weakens the first policy's hardest-working motor for all of them; `--weak-joint NAME` picks one.
+
+Every random disturbance is seeded from the case itself (not the policy, the techniques or the
+title), so each policy meets the same ones.
+
+`--fail-on-regression` is for a training pipeline: it exits **0** for a pass, **1** when a fair
+comparison found a test that got worse, **3** when the comparison is inconclusive, and **2** when
+the results could not be read. The Markdown file is a table for a pull-request comment. A sketch
+for a GitHub Actions step, after the new policy is trained:
 
 ```yaml
 - run: uv run creature-lab robots checkup unitree-g1 --yes --out new

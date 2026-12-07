@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 from typing import Literal
 
 import numpy as np
@@ -154,6 +155,55 @@ def stopped_making_headway(run: RobotRun) -> bool:
     return best > 0 and last < STALL_SHARE * best
 
 
+@dataclass(frozen=True)
+class SpeedRecovery:
+    """How a walk took a shove: the pace before it, and when the pace came back."""
+
+    pre_push_mps: float
+    #: Seconds from the end of the shove until the forward speed was back to ``share`` of its
+    #: pre-shove value and stayed there, or None if it never was.
+    recovery_s: float | None
+
+
+#: A walk has its speed back when it holds this share of the pre-shove pace for a second.
+RECOVERY_SHARE = 0.8
+_RECOVERY_HOLD_S = 1.0
+_RECOVERY_LEAD_S = 1.5
+_RECOVERY_SMOOTH_S = 0.5
+#: Below this pace the robot was not walking, and "back to speed" means nothing.
+_MIN_PACE_MPS = 0.1
+
+
+def speed_recovery(run: RobotRun, *, share: float = RECOVERY_SHARE) -> SpeedRecovery | None:
+    """When the forward speed came back after the shove, or None if the run had no walk to resume.
+
+    The pre-shove pace is the mean forward speed over the 1.5 s before the shove. The speed is
+    smoothed over half a second (a stride bobs the trunk), and it is "back" once it holds
+    ``share`` of that pace for a second. A run that fell has not recovered; the caller decides
+    what that means.
+    """
+    scenario = run.scenario
+    if scenario.push_n <= 0 or scenario.push_at_s >= scenario.seconds or len(run.time) < 4:
+        return None
+    step = float(run.time[1] - run.time[0])
+    window = max(1, int(round(_RECOVERY_SMOOTH_S / step)))
+    x = run.trunk_pos[:, 0]
+    # Forward speed over each window, assigned to the window's end.
+    speed = np.full(len(x), np.nan)
+    speed[window:] = (x[window:] - x[:-window]) / (window * step)
+    before = (run.time >= scenario.push_at_s - _RECOVERY_LEAD_S) & (run.time < scenario.push_at_s)
+    pace = np.nanmean(speed[before]) if np.any(~np.isnan(speed[before])) else float("nan")
+    if not np.isfinite(pace) or pace < _MIN_PACE_MPS:
+        return None
+    after = float(scenario.push_at_s + scenario.push_for_s)
+    hold = max(1, int(round(_RECOVERY_HOLD_S / step)))
+    fast = (speed >= share * pace) & (run.time >= after)
+    for index in np.flatnonzero(fast):
+        if index + hold <= len(fast) and fast[index : index + hold].all():
+            return SpeedRecovery(float(pace), float(run.time[index] - after))
+    return SpeedRecovery(float(pace), None)
+
+
 def _where_it_stopped(terrain: Terrain, distance: float, height_m: float) -> str:
     """Where on a course a robot stopped, inside a sentence: "at the foot of the 24° ramp"."""
     at_start = distance < terrain.start_m + 0.3 * height_m
@@ -213,6 +263,7 @@ def _analyze_builtin(run: RobotRun) -> RunAnalysis:
     fallen = np.flatnonzero(upright < FALL_UPRIGHT)
     # A shove timed after the run ended never happened.
     pushed = scenario.push_n > 0 and scenario.push_at_s < scenario.seconds
+    shove = f"{scenario.push_n:g} N {scenario.push_word} shove"
     push_window = (scenario.push_at_s, scenario.push_at_s + scenario.push_for_s)
 
     if len(fallen) == 0:
@@ -249,8 +300,7 @@ def _analyze_builtin(run: RobotRun) -> RunAnalysis:
             peak = float(tilt_deg[time >= push_window[0]].max())
             went_on = f"kept walking ({distance:.1f} m)" if policy.walks else "stayed on its feet"
             verdict = (
-                f"Took a {scenario.push_n:g} N side shove at {scenario.push_at_s:.1f} s, leaned "
-                f"{peak:.0f}° and {went_on}."
+                f"Took a {shove} at {scenario.push_at_s:.1f} s, leaned {peak:.0f}° and {went_on}."
             )
             evidence.append(
                 Evidence(
@@ -399,8 +449,8 @@ def _analyze_builtin(run: RobotRun) -> RunAnalysis:
             else ""
         )
         cause_text = (
-            f"A {scenario.push_n:g} N side shove at {scenario.push_at_s:.1f} s moved the balance "
-            f"point {where} the feet, and no step caught it in time.{slid}"
+            f"A {shove} at {scenario.push_at_s:.1f} s moved the balance point {where} the feet, "
+            f"and no step caught it in time.{slid}"
         )
     elif saturated >= 0.3:
         cause = "servos_saturated"

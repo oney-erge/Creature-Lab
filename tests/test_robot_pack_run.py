@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import shutil
 from pathlib import Path
 
@@ -100,9 +101,13 @@ def test_a_check_up_runs_on_a_pack_and_saves_its_results(cache, pack_copy, tmp_p
         handle.write("\n[levels]\nshoves_n = [10, 500]\ngrips = [0.4]\npayloads_kg = [2]\n")
     register_pack(pack_copy)
     result = run_checkup("stick_biped", "stand", tmp_path / "out")
-    assert [row.force_n for row in result.shoves] == [10, 500]
+    assert [row.force_n for row in result.shoves] == [10, 500]  # the side ladder only
     assert result.shoves[0].stayed_up == result.shoves[0].total
     assert result.shoves[1].stayed_up < result.shoves[1].total
+    # From the front and from behind at every second strength, over fewer moments of the stride.
+    ahead = {row.direction: row for row in result.direction_shoves}
+    assert set(ahead) == {"forward", "backward"} and ahead["forward"].force_n == 500
+    assert ahead["forward"].total == 4
     from creature_lab.robots.catalog import robot_info
     from creature_lab.robots.terrain import course, key
 
@@ -110,6 +115,33 @@ def test_a_check_up_runs_on_a_pack_and_saves_its_results(cache, pack_copy, tmp_p
     damage = {"damage_weak_60", "damage_weak_30"} | {f"damage_delay_{d}ms" for d in (20, 40, 60)}
     assert {c.key for c in result.conditions} == {"grip_0.4", "payload_2kg", *terrain, *damage}
     assert (tmp_path / "out" / "checkup.json").is_file()
+
+
+def test_a_check_up_records_what_makes_it_comparable_and_pins_the_weak_motor(
+    cache, pack_copy, tmp_path
+):
+    with (pack_copy / "robot.toml").open("a", encoding="utf-8") as handle:
+        handle.write("\n[levels]\nshoves_n = [10]\ngrips = [0.4]\npayloads_kg = []\n")
+    register_pack(pack_copy)
+
+    own = run_checkup("stick_biped", "stand", tmp_path / "own")
+    pinned = run_checkup("stick_biped", "stand", tmp_path / "pinned", weak_joint_name="left_knee")
+
+    assert pinned.schema_id.endswith("/2") and pinned.inputs.weak_joint == "left_knee"
+    assert own.inputs.weak_joint != "left_knee"  # a policy's own hardest-working motor
+    assert len(pinned.inputs.robot_sha256) == 64 and pinned.inputs.mujoco
+    weak = next(c for c in pinned.conditions if c.key == "damage_weak_30")
+    assert weak.label.startswith("Left knee motor")
+    saved = json.loads(
+        (tmp_path / "pinned" / "runs" / "damage_weak_30" / "robot_run.json").read_text()
+    )
+    assert saved["scenario"]["weak_joint"] == "left_knee" and saved["scenario"]["seed"] is not None
+    # The same check-up compares with itself; two weakened motors are not the same test.
+    from creature_lab.robots.compare import compare_checkups
+
+    assert compare_checkups(pinned, pinned).status == "pass"
+    unlike = compare_checkups(own, pinned)
+    assert all(c.verdict == "inconclusive" for c in unlike.changes if "motor" in c.label)
 
 
 @pytest.mark.parametrize(
@@ -367,3 +399,21 @@ def test_the_g1_as_a_pack_matches_the_built_in_adapter_exactly(tmp_path, changes
     for name in built_in.ARRAYS:
         same = np.array_equal(getattr(built_in, name), getattr(described, name), equal_nan=True)
         assert same, name
+
+
+def test_a_shove_pushes_the_way_it_is_aimed(cache, pack_copy):
+    register_pack(pack_copy)
+
+    def shoved(**aim):
+        scenario = Scenario(
+            robot="stick_biped", policy="stand", seconds=1.5, push_n=30.0, push_at_s=0.5, **aim
+        )
+        return run_scenario(scenario)
+
+    side, forward, backward = shoved(), shoved(push_angle_deg=0.0), shoved(push_angle_deg=180.0)
+
+    assert side.push_force.max() == 30.0 and not side.push_force_x.any()
+    assert forward.push_force_x.max() == pytest.approx(30.0) and not forward.push_force.any()
+    assert backward.push_force_x.min() == pytest.approx(-30.0)
+    # The trunk moves the way it is pushed.
+    assert forward.trunk_pos[-1, 0] > side.trunk_pos[-1, 0] > backward.trunk_pos[-1, 0]

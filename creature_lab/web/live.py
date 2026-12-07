@@ -213,6 +213,7 @@ class LiveSession:
             trunk = data.xpos[body.trunk].copy()
             push = self._push
             push_force = 0.0 if push is None else float(push.force[1])
+            push_force_x = 0.0 if push is None else float(push.force[0])
             push_vector = None if push is None else [round(float(v), 2) for v in push.force]
             push_body = None if push is None else int(push.body)
             elapsed = self.time_s
@@ -227,7 +228,8 @@ class LiveSession:
         omega = math.sqrt(_GRAVITY * max(self._gravity, 1e-3) / max(com[2], 0.05))
         overlay[SUPPORT_VERTICES * 2 : SUPPORT_VERTICES * 2 + 2] = com[:2] + com_vel[:2] / omega
         overlay[SUPPORT_VERTICES * 2 + 2] = push_force
-        overlay[SUPPORT_VERTICES * 2 + 3 :] = trunk
+        overlay[SUPPORT_VERTICES * 2 + 3 : SUPPORT_VERTICES * 2 + 6] = trunk
+        overlay[SUPPORT_VERTICES * 2 + 6] = push_force_x
         return {
             "t": round(elapsed, 3),
             "poses": _floats(poses),

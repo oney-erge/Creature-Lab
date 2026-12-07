@@ -27,7 +27,7 @@ from creature_lab.web import shoves
 #: Floats per frame in the pose stream (position, then quaternion w, x, y, z) and in the
 #: overlay stream. Both match the real-robot streams, so one 3D view plays either.
 POSE_STRIDE = 7
-OVERLAY_STRIDE = 22
+OVERLAY_STRIDE = 23
 _KEEP = 12
 _PALETTE = (
     (0.95, 0.55, 0.25),
@@ -167,6 +167,7 @@ def _overlay_array(poses: np.ndarray, root: int) -> np.ndarray:
     overlay = np.full((len(poses), OVERLAY_STRIDE), np.nan, dtype=np.float32)
     overlay[:, 18] = 0.0  # no shove
     overlay[:, 19:22] = poses[:, root, :3]
+    overlay[:, 22] = 0.0
     return overlay
 
 

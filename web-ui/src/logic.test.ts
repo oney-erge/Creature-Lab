@@ -8,6 +8,7 @@ import {
   decodePoses,
   headingAt,
   pushForceAt,
+  pushForceXAt,
   supportAt,
   trunkAt,
 } from "./decode";
@@ -76,7 +77,7 @@ describe("decoding the server's binary payloads", () => {
   });
 
   it("reads the overlay fields at their documented offsets", () => {
-    expect(OVERLAY_STRIDE).toBe(22);
+    expect(OVERLAY_STRIDE).toBe(23);
     const data = new Float32Array(2 * OVERLAY_STRIDE).fill(NaN);
     const base = OVERLAY_STRIDE; // frame 1
     [0, 0, 1, 0, 1, 1, 0, 1].forEach((v, i) => (data[base + i] = v)); // a square outline
@@ -95,6 +96,9 @@ describe("decoding the server's binary payloads", () => {
     expect(supportAt(overlay, 0)).toEqual([]); // all NaN: no foot on the floor
     expect(headingAt(overlay, 1)).toEqual([0.5, 0.25]);
     expect(pushForceAt(overlay, 1)).toBe(-3);
+    expect(pushForceXAt(overlay, 0)).toBe(0); // nothing recorded reads as no shove
+    data[base + SUPPORT_VERTICES * 2 + 6] = 2; // a forward shove
+    expect(pushForceXAt(decodeOverlay(data.buffer), 1)).toBe(2);
     expect(trunkAt(overlay, 1)[1]).toBe(2);
   });
 });

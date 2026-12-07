@@ -262,6 +262,8 @@ export interface SandboxCheckup {
     summary: string;
     better: string[];
     worse: string[];
+    inconclusive: string[];
+    status: "pass" | "regression" | "inconclusive";
     neverFallsUpToBefore: number | null;
   } | null;
 }
