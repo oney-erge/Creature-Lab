@@ -65,7 +65,7 @@ build editor.
     the Moon's gravity, noisy sensors, smoothed actions, your own) are in the same menu. The ⚙
     button beside one shows its settings; change them and *Run with these settings*.
 - **Try the sample test.** At the foot of the robot list: one click adds the Stick biped that ships
-  in the package, saves a 5 N shove as a test, reruns it on a leaning checkpoint and opens the
+  in the package, saves a 12 N shove as a test, reruns it on a leaning checkpoint and opens the
   failing replay with the test's result ("Regression") beside it. A few seconds, about fifteen the
   first time (it also gives the robot a check-up). Nothing to download.
 - **Checkpoints over training.** A training run followed with `creature-lab robots watch` shows

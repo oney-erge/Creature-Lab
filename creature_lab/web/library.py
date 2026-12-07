@@ -300,6 +300,15 @@ class Library:
         scenario = meta["scenario"]
         entry = self._entry(Path(folder), scenario["robot"], scenario["policy"])
         entry.is_test = True
+        # The test's other run (the reference beside the candidate) is its twin, so the replay
+        # offers both side by side with the moment they part pinned.
+        siblings = sorted(
+            p.parent
+            for p in Path(folder).parent.glob("*/robot_run.json")
+            if p.parent.resolve() != Path(folder).resolve()
+        )
+        entry.pairs = [_run_id(s) for s in siblings]
+        entry.pair = entry.pairs[0] if entry.pairs else None
         return entry
 
     def _test_run_folders(self) -> list[Path]:

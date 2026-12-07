@@ -1,10 +1,11 @@
 """The sample test: a first result in seconds, with nothing to download and no policy of your own.
 
 A small two-legged robot ships with Creature Lab (the same one as ``examples/robot-pack``). The
-sample holds it still under a 5 N shove, saves that as a regression test, and reruns the test on
-a second checkpoint that leans over by itself: the test says *regression*, and the failure can be
-opened in the app. It is the whole workflow (replay, save a test, rerun it on a checkpoint) on a
-robot whose files are all in the package. It simulates a stand-still robot, not walking.
+sample holds it still under a 12 N shove, saves that as a regression test, and reruns the test on
+a second checkpoint that leans to one side: it stands on its own, but the same shove now knocks
+it over, so the test says *regression*, and the failure can be opened in the app. It is the whole
+workflow (replay, save a test, rerun it on a checkpoint) on a robot whose files are all in the
+package. It simulates a stand-still robot, not walking.
 """
 
 from __future__ import annotations
@@ -17,8 +18,12 @@ from pathlib import Path
 from creature_lab.robots.fetch import cache_root
 
 KEY = "stick_biped"
-#: The shove, in newtons, that the stand-still policy takes and the leaning checkpoint does not.
-SHOVE_N = 5.0
+#: The shove, in newtons, that the stand-still policy takes and the leaning checkpoint does not:
+#: the leaning one falls from 10 N, the stand-still one holds up to 16 N.
+SHOVE_N = 12.0
+#: ``leaning.onnx`` is ``make_policy.policy_bytes`` with zero weights and this bias: both hips
+#: rolled 0.3 rad, so the robot stands leaning toward the side the shove comes from.
+LEANING_BIAS = (-0.3, 0.0, 0.0, -0.3, 0.0, 0.0)
 _FILES = ("robot.toml", "stick_biped.xml", "policy.onnx", "leaning.onnx")
 
 

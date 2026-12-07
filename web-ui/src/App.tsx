@@ -373,12 +373,28 @@ export default function App() {
   // comes first.
   const [twinPick, setTwinPick] = useState<string | null>(null);
   useEffect(() => setTwinPick(null), [runId]);
-  const twins = (detail?.pairs ?? []).map((id) => runs.find((r) => r.id === id)).filter(
-    (r): r is RunCard => r !== undefined,
-  );
-  const twin =
-    runs.find((r) => r.id === (twinPick && detail?.pairs?.includes(twinPick) ? twinPick : detail?.pair)) ??
-    null;
+  // A saved test's runs are kept out of the robot's list: the test's other run is fetched by id.
+  const [outsideTwin, setOutsideTwin] = useState<RunCard | null>(null);
+  const pairId = detail?.pair ?? null;
+  const pairListed = !!pairId && runs.some((r) => r.id === pairId);
+  useEffect(() => {
+    if (!pairId || pairListed) {
+      setOutsideTwin(null);
+      return;
+    }
+    let cancelled = false;
+    api
+      .run(pairId)
+      .then((d) => !cancelled && setOutsideTwin(d))
+      .catch(() => !cancelled && setOutsideTwin(null));
+    return () => {
+      cancelled = true;
+    };
+  }, [pairId, pairListed]);
+  const known = (id: string | null | undefined): RunCard | undefined =>
+    runs.find((r) => r.id === id) ?? (outsideTwin && outsideTwin.id === id ? outsideTwin : undefined);
+  const twins = (detail?.pairs ?? []).map(known).filter((r): r is RunCard => r !== undefined);
+  const twin = known(twinPick && detail?.pairs?.includes(twinPick) ? twinPick : detail?.pair) ?? null;
   useEffect(() => {
     if (!compare) {
       setOther(null);
@@ -702,6 +718,13 @@ export default function App() {
             run <code>uvx --python 3.12 --from "creature-lab[app]" creature-lab</code>.
           </span>
           <span className="static-links">
+            <a
+              href="https://github.com/oney-erge/Creature-Lab/blob/main/docs/WALKTHROUGH.md"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Walkthrough
+            </a>
             <a href="https://github.com/oney-erge/Creature-Lab" target="_blank" rel="noopener noreferrer">
               Creature Lab on GitHub
             </a>
