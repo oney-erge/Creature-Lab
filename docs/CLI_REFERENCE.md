@@ -34,6 +34,14 @@ uv run creature-lab mcp
   report that explains each fall (`robots list`, `robots fetch`, `robots film` and
   `robots loop` are its companions; `robots compare` and `robots card` read saved results to flag
   regressions in CI and to write a README robustness card). See [Robot check-up](ROBOT_CHECKUP.md).
+- `robots sample` runs the whole workflow on a sample robot that ships in the package (shove it,
+  save the run as a test, rerun the test on a second checkpoint): no download, about a second.
+- `robots save-test <run>` saves a run as a regression test (`--rule stays_up|walks|recovers_speed`,
+  `--within`, `--name`, `--out`); `robots test <file> --policy X [--against Y]` reruns it on a
+  policy or checkpoint (`--out`, `--json`, `--markdown`, `--badge`, `--rerun-reference`; exit 0
+  pass, 1 fail or regression, 3 inconclusive, 2 could not run); `robots checkpoint add|list|remove`
+  brings a policy file of your own. `robots try --angle DEG` shoves from any direction. See
+  [Save a failure as a test](REGRESSION_TESTS.md).
 - `robots import <file>` brings in a robot from its URDF, xacro or MuJoCo model with no trained
   policy (it holds its pose), and adds it: `--title`, `--maker`, `--key`, `--base free|fixed|auto`,
   `--out <folder>`, `--replace`, `--no-check` ([Import](IMPORT.md)). `robots checkup` then runs

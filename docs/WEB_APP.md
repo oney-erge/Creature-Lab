@@ -64,6 +64,9 @@ build editor.
   - **Sandbox plug-ins**: the [disturbances and techniques](SANDBOX.md) you have loaded (a gust,
     the Moon's gravity, noisy sensors, smoothed actions, your own) are in the same menu. The ⚙
     button beside one shows its settings; change them and *Run with these settings*.
+- **Regression tests.** *Save as regression test* keeps the replay you are watching as a file
+  (the exact case, a pass rule, what the run did); saved tests rerun on any policy, or a
+  checkpoint you add, and say pass, fixed, regression or inconclusive ([guide](REGRESSION_TESTS.md)).
 - **Prove a fix.** At the end of the panel, pick a technique and *Run the check-up with it*: the
   whole check-up runs again with the technique wrapped around the policy (as long as a check-up
   takes), and the panel says which tests got better or worse than the plain check-up. The main

@@ -499,6 +499,69 @@ class Tools:
             **comparison.model_dump(mode="json"),
         }
 
+    def save_regression_test(
+        self,
+        run_folder: str,
+        rule: str = "stays_up",
+        within_s: float = 2.0,
+        name: str | None = None,
+        note: str = "",
+    ) -> dict:
+        """Save a run (a folder with robot_run.json, from run_test or a check-up) as a regression
+        test: the exact case, a pass rule ("stays_up", "walks", or "recovers_speed": the forward
+        speed back within within_s seconds of the shove ending) and what the run did. Rerun it
+        on any policy with run_regression_test."""
+        from creature_lab.robots.recipe import save_test
+
+        out = self.runs_dir / f"test-{_stamp()}.test.json"
+        test, path = save_test(
+            Path(run_folder), out, rule=rule, within_s=within_s, name=name, note=note
+        )
+        return {"saved": str(path), "test": test.model_dump(mode="json")}
+
+    def run_regression_test(
+        self,
+        test_file: str,
+        policy: str | None = None,
+        against: str | None = None,
+        rerun_reference: bool = False,
+    ) -> dict:
+        """Rerun a saved regression test on a policy or checkpoint (see add_checkpoint). The
+        answer's status is pass, fixed, fail, regression (the reference passes where this policy
+        does not), still_failing or inconclusive (the robot's model or the setup differs), with
+        the reasons. Give against to run a second policy for comparison."""
+        from creature_lab.robots.catalog import robot_info
+        from creature_lab.robots.recipe import read_test, run_test, write_result
+        from creature_lab.sandbox import LicenseNotAccepted, _require_installed
+
+        test = read_test(Path(test_file))
+        try:
+            _require_installed(test.robot)
+        except LicenseNotAccepted as error:
+            return {
+                "ran": False,
+                "needs_license_acceptance": True,
+                "license_notice": error.notice,
+            }
+        chosen = policy or (test.reference.policy if test.reference else None)
+        chosen = chosen or robot_info(test.robot).default_policy
+        out = self.runs_dir / f"test-run-{_stamp()}"
+        result = run_test(
+            test, chosen, against=against, rerun_reference=rerun_reference, out_dir=out
+        )
+        write_result(result, out)
+        return {"ran": True, **result.to_dict(), "result_folder": str(out)}
+
+    def add_checkpoint(
+        self, robot: str, file: str, key: str | None = None, title: str | None = None
+    ) -> dict:
+        """Add a policy file (.onnx or .npz) of your own to a robot so tests can run it under the
+        name key. Nothing is copied; the file's hash is recorded."""
+        from creature_lab.robots.checkpoints import add_checkpoint
+        from creature_lab.sandbox import robot_key
+
+        return add_checkpoint(robot_key(robot), Path(file), key=key, title=title)
+
 
 #: Tools that only read: a client may call them without asking each time.
 READ_ONLY = (
@@ -528,6 +591,9 @@ TOOL_NAMES = (
     "draft_robot",
     "check_robot",
     "show_robot",
+    "save_regression_test",
+    "run_regression_test",
+    "add_checkpoint",
 )
 
 #: draft_template's example: a small desk arm, as an assistant would write it from a datasheet.

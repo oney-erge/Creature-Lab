@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import shutil
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +18,7 @@ from creature_lab.robots.fetch import is_installed, missing_extra
 from creature_lab.robots.pack import PackError, register_pack, unregister_pack
 from creature_lab.robots.packcheck import PackReport, validate_pack
 from creature_lab.robots.terrain import description as terrain_description
+from creature_lab.web import regression
 from creature_lab.web.builder import Builder, BuilderError
 from creature_lab.web.creatures import (
     CreatureError,
@@ -59,6 +61,8 @@ _REPORT_FILES = {
 _GUARD_HEADER = "x-creature-lab"
 _BINARY = "application/octet-stream"
 _NO_STORE = {"Cache-Control": "no-store"}
+#: One saved test runs at a time (they are short and use the CPU, like a what-if).
+_tests_lock = threading.Lock()
 
 
 class DownloadRequest(BaseModel):
@@ -70,6 +74,31 @@ class PackRequest(BaseModel):
     MuJoCo model (or a folder holding one) to import."""
 
     path: str
+
+
+class SaveTestRequest(BaseModel):
+    rule: str = "stays_up"
+    within_s: float = Field(default=2.0, gt=0, le=30)
+    name: str | None = Field(default=None, max_length=120)
+
+
+class OpenTestRequest(BaseModel):
+    """A saved test's text, as the browser read it from a file."""
+
+    text: str = Field(max_length=regression.MAX_BYTES)
+
+
+class RunTestRequest(BaseModel):
+    policy: str | None = None
+    against: str | None = None
+
+
+class CheckpointRequest(BaseModel):
+    """A policy file on this computer to add to a robot."""
+
+    path: str
+    key: str | None = None
+    title: str | None = None
 
 
 class InterruptionReview(BaseModel):
@@ -509,7 +538,9 @@ def create_app(
 
     def _what_ifs(entry: Any) -> list[dict]:
         """The one-click changes offered for a run (none for a what-if run or a missing robot)."""
-        if entry.what_if is not None or not is_installed(entry.robot) or missing_extra():
+        if entry.what_if is not None or entry.is_test or not is_installed(entry.robot):
+            return []
+        if missing_extra():
             return []
         return [
             {"key": o.key, "label": o.label}
@@ -526,7 +557,9 @@ def create_app(
 
     def _shove_range(entry: Any) -> dict | None:
         """Limits for "your own shove" on this run (none for a what-if or a missing robot)."""
-        if entry.what_if is not None or not is_installed(entry.robot) or missing_extra():
+        if entry.what_if is not None or entry.is_test or not is_installed(entry.robot):
+            return None
+        if missing_extra():
             return None
         return shove_limits(entry.scenario, entry.robot)
 
@@ -635,6 +668,108 @@ def create_app(
             "failed": [{"file": file, "error": error} for file, error in failed.items()],
             "folders": [str(folder) for folder in plugin_folders()],
         }
+
+    # ---- regression tests ---------------------------------------------------------------
+    def _recipe_error(error: Exception) -> HTTPException:
+        return HTTPException(422, str(error))
+
+    @app.post("/api/runs/{run_id}/save-test")
+    def save_test_from_run(run_id: str, body: SaveTestRequest) -> dict:
+        """Save this replay as a regression test. The test is kept in the app's tests folder and
+        returned, so the browser can offer it as a file to keep in a repository."""
+        from creature_lab.robots.recipe import RecipeError, save_test
+
+        try:
+            entry = library.run(run_id)
+        except KeyError:
+            raise HTTPException(404, "no such run") from None
+        if missing_extra():
+            raise HTTPException(409, f"missing packages: {', '.join(missing_extra())}")
+        try:
+            test, _ = save_test(
+                entry.folder, None, rule=body.rule, within_s=body.within_s, name=body.name
+            )
+            name = regression.store(test)
+        except (RecipeError, KeyError) as error:
+            raise _recipe_error(error) from error
+        return {"test": regression.card(name, test), "content": test.model_dump(mode="json")}
+
+    @app.get("/api/tests")
+    def saved_tests(robot: str | None = None) -> dict:
+        return {"tests": regression.listing(robot)}
+
+    @app.get("/api/tests/{name}")
+    def saved_test_file(name: str) -> Response:
+        from creature_lab.robots.recipe import RecipeError
+
+        try:
+            path = regression.path_of(name)
+        except RecipeError as error:
+            raise HTTPException(404, str(error)) from error
+        return Response(
+            path.read_bytes(),
+            media_type="application/json",
+            headers={"Content-Disposition": f'attachment; filename="{name}"'},
+        )
+
+    @app.post("/api/tests/open")
+    def open_test(body: OpenTestRequest) -> dict:
+        """Keep a test the browser read from a file (checked, never run as code)."""
+        from creature_lab.robots.recipe import RecipeError
+
+        try:
+            name, test = regression.store_text(body.text)
+        except RecipeError as error:
+            raise _recipe_error(error) from error
+        return {"test": regression.card(name, test)}
+
+    @app.post("/api/tests/{name}/run")
+    def run_saved_test(name: str, body: RunTestRequest) -> dict:
+        """Rerun a saved test on a policy (a checkpoint you added counts), and keep the runs so the
+        app can replay them. A test takes a few seconds."""
+        from creature_lab.robots.plugins import PluginError
+        from creature_lab.robots.recipe import RecipeError, run_test
+
+        try:
+            test = regression.read(name)
+            _require_installed(test.robot)
+            if missing_extra():
+                raise HTTPException(409, f"missing packages: {', '.join(missing_extra())}")
+            chosen = body.policy or (test.reference.policy if test.reference else None)
+            chosen = chosen or robot_info(test.robot).default_policy
+            folder = library.tests_root / test.robot / name.removesuffix(".test.json")
+            with _tests_lock:
+                result = run_test(test, chosen, against=body.against, out_dir=folder)
+        except (RecipeError, PluginError) as error:
+            raise _recipe_error(error) from error
+        except KeyError as error:
+            raise HTTPException(404, str(error.args[0]) if error.args else "not found") from error
+        runs: dict[str, str] = {}
+        for attempt in (result.candidate, result.reference):
+            if attempt is not None and attempt.run_folder is not None:
+                runs[attempt.policy] = library.register_test_run(attempt.run_folder).id
+        if result.candidate and result.reference and result.reference.run_folder:
+            first, second = runs[result.candidate.policy], runs[result.reference.policy]
+            library.run(first).pair, library.run(second).pair = second, first
+        answer = result.to_dict()
+        answer["runs"] = runs
+        answer["markdown"] = result.to_markdown()
+        return answer
+
+    @app.post("/api/robots/{key}/checkpoints")
+    def add_robot_checkpoint(key: str, body: CheckpointRequest) -> dict:
+        """Add a policy file of the person's to a robot, so tests can run it."""
+        from creature_lab.robots.checkpoints import CheckpointError, add_checkpoint
+
+        _require_robot(key)
+        try:
+            entry = add_checkpoint(
+                key, _pack_folder(body.path), key=body.key, title=body.title or None
+            )
+        except CheckpointError as error:
+            raise HTTPException(422, str(error)) from error
+        load_scene.cache_clear()
+        return {"policy": entry["key"], "title": entry["title"]}
 
     @app.get("/api/plugins")
     def plugin_list() -> dict:

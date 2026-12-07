@@ -268,6 +268,55 @@ export interface SandboxCheckup {
   } | null;
 }
 
+/** The case an exported demo opens on: two recorded runs of the same shove, and what they show. */
+export interface Featured {
+  robot: string;
+  robotTitle: string;
+  /** The run that fell, and the same shove under the policy that walked on. */
+  run: string;
+  pair: string;
+  force: number;
+  headline: string;
+  evidence: string[];
+  fellPolicy: string;
+  walkedPolicy: string;
+}
+
+/** A saved regression test, as the app lists it. */
+export interface TestCard {
+  file: string;
+  name: string;
+  robot: string;
+  rule: string;
+  ruleKind: "stays_up" | "walks" | "recovers_speed";
+  created: string;
+  referencePolicy: string | null;
+  referencePassed: boolean | null;
+}
+
+export type TestStatus = "pass" | "fixed" | "fail" | "regression" | "still_failing" | "inconclusive";
+
+export interface TestAttempt {
+  policy: string;
+  passed: boolean;
+  why: string;
+}
+
+/** What rerunning a saved test on a policy found. */
+export interface TestResult {
+  status: TestStatus;
+  exit_code: number;
+  test: string;
+  rule: string;
+  candidate: TestAttempt | null;
+  reference: TestAttempt | null;
+  reference_rerun: boolean;
+  reasons: string[];
+  /** Run ids by policy, to replay them. */
+  runs: Record<string, string>;
+  markdown: string;
+}
+
 export interface ShareCard {
   claim: string;
   markdown: string;

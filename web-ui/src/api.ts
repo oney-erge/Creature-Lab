@@ -16,7 +16,10 @@ import type {
   RunDetail,
   SandboxCheckup,
   SceneDescription,
+  Featured,
   ShareCard,
+  TestCard,
+  TestResult,
   ShoveResult,
   TorqueReport,
 } from "./types";
@@ -47,6 +50,7 @@ export function staticUrl(path: string): string {
     return `data/runs/${run[1]}/${part === "thumbnail" ? "thumbnail.jpg" : `${part}.bin`}`;
   }
   if (path === "/api/robots") return "data/robots.json";
+  if (path === "/api/featured") return "data/featured.json";
   return path;
 }
 
@@ -102,6 +106,15 @@ async function getBuffer(path: string): Promise<ArrayBuffer> {
 
 export const api = {
   robots: () => getJSON<RobotsResponse>("/api/robots"),
+  /** The recorded case an exported demo opens on; null for the live app or an export without one. */
+  featured: async (): Promise<Featured | null> => {
+    if (!STATIC) return null;
+    try {
+      return await getJSON<Featured>("/api/featured");
+    } catch {
+      return null;
+    }
+  },
   runs: async (robot: string) => (await getJSON<{ runs: RunCard[] }>(`/api/robots/${robot}/runs`)).runs,
   run: (id: string) => getJSON<RunDetail>(`/api/runs/${id}`),
   checkRobotFolder: (path: string) => postJSON<PackReport>("/api/robots/validate", { path }),
@@ -129,6 +142,17 @@ export const api = {
   /** "What if": a menu change, your own shove, or a plug-in with other settings. */
   whatIf: async (runId: string, change: string, extra: { shove?: OwnShove; params?: Record<string, PluginValue> } = {}) =>
     (await postJSON<{ run: RunCard }>(`/api/runs/${runId}/whatif`, { change, ...extra })).run,
+  /** Save the replay as a regression test; `content` is the file to keep in a repository. */
+  saveTest: (runId: string, rule: string, withinS: number) =>
+    postJSON<{ test: TestCard; content: unknown }>(`/api/runs/${runId}/save-test`, { rule, within_s: withinS }),
+  tests: async (robot: string) =>
+    (await getJSON<{ tests: TestCard[] }>(`/api/tests?robot=${encodeURIComponent(robot)}`)).tests,
+  openTest: async (text: string) => (await postJSON<{ test: TestCard }>("/api/tests/open", { text })).test,
+  testFileUrl: (file: string) => `/api/tests/${encodeURIComponent(file)}`,
+  runTest: (file: string, policy: string, against: string | null) =>
+    postJSON<TestResult>(`/api/tests/${encodeURIComponent(file)}/run`, { policy, against }),
+  addCheckpoint: (robot: string, path: string, key: string) =>
+    postJSON<{ policy: string; title: string }>(`/api/robots/${robot}/checkpoints`, { path, key: key || null }),
   job: (id: string) => getJSON<Job>(`/api/jobs/${id}`),
   cancelJob: (id: string) => postJSON<Job>(`/api/jobs/${id}/cancel`),
   acknowledgeInterruption: (id: string) =>

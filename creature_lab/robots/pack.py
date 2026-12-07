@@ -470,7 +470,10 @@ def load_pack(path: Path) -> Pack:
     file = pack_file(path)
     if not file.is_file():
         raise PackError([f"no {PACK_FILE} in {Path(path).expanduser()}"])
-    return Pack(parse_pack(file.read_text(encoding="utf-8")), file.parent.resolve())
+    from creature_lab.robots.checkpoints import with_checkpoints
+
+    spec = with_checkpoints(parse_pack(file.read_text(encoding="utf-8")))
+    return Pack(spec, file.parent.resolve())
 
 
 def missing_files(pack: Pack) -> list[str]:
@@ -569,7 +572,9 @@ def _bundled_spec(key: str) -> PackSpec:
 
 def bundled_pack(key: str) -> Pack:
     """A bundled pack, read from the package and located in the download cache."""
-    return Pack(_bundled_spec(key), cache_root() / key)
+    from creature_lab.robots.checkpoints import with_checkpoints
+
+    return Pack(with_checkpoints(_bundled_spec(key)), cache_root() / key)
 
 
 def pack_for(key: str) -> Pack:
@@ -667,7 +672,7 @@ def unregister_pack(key: str) -> Path:
     return folder
 
 
-_cache: dict[Path, tuple[float, RobotInfo]] = {}
+_cache: dict[Path, tuple[tuple[float, float], RobotInfo]] = {}
 
 
 def registry_status() -> dict[str, tuple[Path, RobotInfo | None, str]]:
@@ -676,7 +681,9 @@ def registry_status() -> dict[str, tuple[Path, RobotInfo | None, str]]:
     for key, folder in _read_registry().items():
         file = pack_file(Path(folder))
         try:
-            stamp = file.stat().st_mtime
+            from creature_lab.robots.checkpoints import stamp as checkpoints_stamp
+
+            stamp = (file.stat().st_mtime, checkpoints_stamp())  # the pack, and checkpoints added
             cached = _cache.get(file)
             if cached and cached[0] == stamp:
                 info = cached[1]

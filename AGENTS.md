@@ -107,6 +107,13 @@ uv run creature-lab validate examples/tripod.json --task examples/crawl_forward.
   number) into a URDF and imports it; `robotcheck.py` checks any robot and draws it. Creature
   Lab ships no language model: the assistant writes the draft, these give it the format and the
   checks.
+- `creature_lab/robots/recipe.py` is the regression test: a saved case, a pass rule and the
+  reference's result (`save_test`, `run_test`; pure data, never code), `checkpoints.py` adds a
+  policy file of the person's to a robot (merged into the pack's policies at load, never written
+  into a bundled pack), and `web/regression.py` keeps the app's tests in one folder per user. The
+  browser never names a path for a test: it sends a test's text or a plain file name inside that
+  folder. A checkpoint's file is typed by the person, like an added robot's folder, behind the
+  same guard header and checks.
 - `creature_lab/mcp_server.py` serves the robots and plug-ins to AI assistants (optional `mcp`
   extra, stdio). stdout is the protocol, so it never prints; its tools are plain functions on
   `Tools` (tested without MCP). It never accepts a robot's license for a person:

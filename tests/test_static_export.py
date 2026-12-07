@@ -183,3 +183,85 @@ def test_the_command_says_when_there_is_nothing_to_export(tmp_path):
         cli, ["app", "--checkups", str(tmp_path / "empty"), "--export-static", str(tmp_path / "o")]
     )
     assert result.exit_code == 1 and "no robot to export" in result.output
+
+
+# ---- the case the demo opens on (Phase 8.3) ------------------------------------------------------
+
+
+def _card(run_id, policy, title, force, outcome, pair):
+    return {
+        "id": run_id,
+        "kind": "shove",
+        "policy": policy,
+        "policyTitle": title,
+        "pushN": force,
+        "outcome": outcome,
+        "pair": pair,
+        "pairs": [pair],
+    }
+
+
+def _robot(rows):
+    """A robot whose check-up has ``rows``: policy -> {force: (up, total)}."""
+    policies = [
+        {
+            "policy": policy,
+            "shoves": [
+                {"force": force, "stayedUp": up, "total": total}
+                for force, (up, total) in ladder.items()
+            ],
+        }
+        for policy, ladder in rows.items()
+    ]
+    return {"key": "unitree_g1_29dof", "title": "Unitree G1", "checkup": {"policies": policies}}
+
+
+def test_the_demo_opens_on_the_weakest_shove_one_policy_falls_to_and_another_walks_through():
+    from creature_lab.web.static_export import featured_case
+
+    runs = [
+        _card("a1", "standard", "Small-shove policy", 300, "walked", "b1"),
+        _card("b1", "shoved", "Strong-shove policy", 300, "walked", "a1"),
+        _card("a2", "standard", "Small-shove policy", 400, "fell", "b2"),
+        _card("b2", "shoved", "Strong-shove policy", 400, "walked", "a2"),
+        _card("a3", "standard", "Small-shove policy", 550, "fell", "b3"),
+        _card("b3", "shoved", "Strong-shove policy", 550, "walked", "a3"),
+    ]
+    ladders = {
+        "standard": {300: (8, 8), 400: (3, 8), 550: (0, 8)},
+        "shoved": {300: (8, 8), 400: (7, 8), 550: (3, 8)},
+    }
+
+    featured = featured_case([_robot(ladders)], {"unitree_g1_29dof": runs})
+
+    assert featured["run"] == "a2" and featured["pair"] == "b2" and featured["force"] == 400
+    assert featured["headline"] == (
+        "The same 400 N shove: the small-shove policy falls, the strong-shove policy keeps walking."
+    )
+    assert (
+        featured["evidence"][0]
+        == "At 400 N, 7 of 8 shoves leave the strong-shove policy on its feet."
+    )
+    assert featured["evidence"][1].startswith("At 400 N, 3 of 8 shoves leave the small-shove")
+    assert (
+        "From 400 N up: 10 of 16 shoves stayed up with the strong-shove policy, 3 of 16"
+        in (featured["evidence"][2])
+    )
+
+
+def test_the_demo_opens_as_before_when_no_shove_is_disputed():
+    from creature_lab.web.static_export import featured_case
+
+    both_walk = [
+        _card("a", "standard", "Small", 300, "walked", "b"),
+        _card("b", "shoved", "Strong", 300, "walked", "a"),
+    ]
+    both_fall = [
+        _card("a", "standard", "Small", 300, "fell", "b"),
+        _card("b", "shoved", "Strong", 300, "fell", "a"),
+    ]
+    robot = {"key": "x", "title": "X", "checkup": {"policies": []}}
+
+    assert featured_case([robot], {"x": both_walk}) is None
+    assert featured_case([robot], {"x": both_fall}) is None
+    assert featured_case([robot], {"x": []}) is None

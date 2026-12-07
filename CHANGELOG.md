@@ -15,6 +15,15 @@
   - **Honest where it cannot decide.** A test that ended worse but went farther is
     `inconclusive`, with both distances. Shove rows carry an exact test (p-value).
   - **CI.** `--fail-on-regression` exits 0 (pass), 1 (regression), 3 (inconclusive); 2 stays an error.
+  - **Save a failure as a test** (Phase 8.2). `robots save-test RUN` keeps the exact case, a pass rule
+    (`stays_up`, `walks`, `recovers_speed`) and what the run did in a small JSON file;
+    `robots test FILE --policy X [--against Y]` reruns it on any policy, and `robots checkpoint add`
+    brings a policy file of yours. Results: pass, fixed, fail, regression, still failing, or
+    inconclusive when the robot's model differs. Exit 0/1/3, a job summary, a README badge, a CI
+    example (`examples/ci/robot-regression.yml`) and three assistant tools. See docs/REGRESSION_TESTS.md.
+  - **A sample you can run now.** `creature-lab robots sample` shoves the Stick biped that ships in
+    the package, saves the run as a test and reruns it on a leaning checkpoint (a regression), with
+    nothing to download; about a second.
   - **Shoves from any direction.** A scenario has a shove angle (`push_angle_deg`; 0 is the way the
     robot walks). The check-up adds front and back shoves at every second strength, drawn in the
     app and the films. `shove` rows keep the median time for the speed to come back.

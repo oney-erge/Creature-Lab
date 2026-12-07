@@ -148,6 +148,7 @@ def _export(
     data = out / "data"
     if data.exists():
         shutil.rmtree(data)  # only ever the exporter's own folder inside ``out``
+    all_runs: dict[str, list[dict]] = {}
     for robot in chosen:
         key = robot["key"]
         say(f"{key}: meshes and runs")
@@ -159,6 +160,7 @@ def _export(
                 fetch(f"/api/robots/{key}/mesh/{mesh['id']}"),
             )
         runs = json.loads(fetch(f"/api/robots/{key}/runs"))
+        all_runs[key] = runs["runs"]
         _write(data / "robots" / key / "runs.json", json.dumps(runs))
         for run in runs["runs"]:
             run_id = run["id"]
@@ -181,6 +183,9 @@ def _export(
         if robot.get("checkup"):
             robot["checkup"]["folder"] = ""
     _write(data / "robots.json", json.dumps({"robots": chosen, "missingPackages": []}))
+    featured = featured_case(chosen, all_runs)
+    if featured is not None:
+        _write(data / "featured.json", json.dumps(featured))
     _write(out / "LICENSES.txt", _licenses(chosen))
 
     say("the app")
@@ -192,6 +197,75 @@ def _export(
         "files": len(files),
         "bytes": sum(p.stat().st_size for p in files),
     }
+
+
+def _count_text(up: int, total: int) -> str:
+    return f"{up} of {total}"
+
+
+def featured_case(robots: list[dict], runs_by_robot: dict[str, list[dict]]) -> dict | None:
+    """The case the exported demo opens on: the weakest shove that one policy falls to and another
+    walks through, as a pair of recorded runs, with the numbers in plain words.
+
+    None when no robot has such a pair (the page then opens as it always did).
+    """
+    for robot in sorted(robots, key=lambda r: (r["key"] != "unitree_g1_29dof", r["key"])):
+        cards = {c["id"]: c for c in runs_by_robot.get(robot["key"], [])}
+        disputed = []
+        for card in cards.values():
+            if card["kind"] != "shove" or card["outcome"] == "walked" or not card["pushN"]:
+                continue
+            ok = next(
+                (
+                    cards[i]
+                    for i in card.get("pairs") or ([card["pair"]] if card.get("pair") else [])
+                    if i in cards and cards[i]["outcome"] == "walked"
+                ),
+                None,
+            )
+            if ok is not None:
+                disputed.append((card["pushN"], card["id"], card, ok))
+        if not disputed:
+            continue
+        force, _, fell, walked = min(disputed, key=lambda d: (d[0], d[1]))
+        policies = {p["policy"]: p for p in (robot.get("checkup") or {}).get("policies", [])}
+        rows = {key: {r["force"]: r for r in policy["shoves"]} for key, policy in policies.items()}
+        evidence = []
+        for card in (walked, fell):
+            row = rows.get(card["policy"], {}).get(force)
+            if row:
+                evidence.append(
+                    f"At {force:g} N, {_count_text(row['stayedUp'], row['total'])} shoves leave "
+                    f"the {card['policyTitle'].lower()} on its feet."
+                )
+        # From this strength up, every tested shove: how many each policy stayed up through.
+        totals = {}
+        for key, ladder in rows.items():
+            strong = [r for f, r in ladder.items() if f >= force]
+            if len(strong) >= 2:
+                totals[key] = (sum(r["stayedUp"] for r in strong), sum(r["total"] for r in strong))
+        if fell["policy"] in totals and walked["policy"] in totals:
+            a, b = totals[walked["policy"]], totals[fell["policy"]]
+            evidence.append(
+                f"From {force:g} N up: {_count_text(*a)} shoves stayed up with the "
+                f"{walked['policyTitle'].lower()}, {_count_text(*b)} with the "
+                f"{fell['policyTitle'].lower()}."
+            )
+        return {
+            "robot": robot["key"],
+            "robotTitle": robot["title"],
+            "run": fell["id"],
+            "pair": walked["id"],
+            "force": force,
+            "headline": (
+                f"The same {force:g} N shove: the {fell['policyTitle'].lower()} falls, "
+                f"the {walked['policyTitle'].lower()} keeps walking."
+            ),
+            "evidence": evidence,
+            "fellPolicy": fell["policyTitle"],
+            "walkedPolicy": walked["policyTitle"],
+        }
+    return None
 
 
 #: License texts of built-in robots whose files have no ``LICENSE.txt`` beside them.
