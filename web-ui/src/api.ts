@@ -17,6 +17,7 @@ import type {
   SandboxCheckup,
   SceneDescription,
   Featured,
+  FollowedRun,
   ShareCard,
   TestCard,
   TestResult,
@@ -149,6 +150,11 @@ export const api = {
     (await getJSON<{ tests: TestCard[] }>(`/api/tests?robot=${encodeURIComponent(robot)}`)).tests,
   openTest: async (text: string) => (await postJSON<{ test: TestCard }>("/api/tests/open", { text })).test,
   testFileUrl: (file: string) => `/api/tests/${encodeURIComponent(file)}`,
+  /** The sample workflow on the robot that ships in the package; about fifteen seconds once. */
+  sample: () => postJSON<TestResult & { robot: string; file: string }>("/api/sample"),
+  followedRuns: async (robot: string) =>
+    (await getJSON<{ runs: FollowedRun[] }>(`/api/robots/${robot}/watch`)).runs,
+  followedChartUrl: (name: string) => `/api/watch/${encodeURIComponent(name)}/history.svg`,
   deleteTest: (file: string) => deleteJSON<{ removed: string }>(`/api/tests/${encodeURIComponent(file)}`),
   runTest: (file: string, policy: string, against: string | null) =>
     postJSON<TestResult>(`/api/tests/${encodeURIComponent(file)}/run`, { policy, against }),

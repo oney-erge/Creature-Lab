@@ -180,3 +180,59 @@ def test_a_saved_test_can_be_removed_with_its_runs_and_robots_say_if_they_take_c
         for k, r in robots.items()
         if k in ("microduck", "unitree_g1")
     )
+
+
+def test_the_sample_runs_from_the_app_and_gives_a_first_visit_something_to_replay(
+    tmp_path, monkeypatch
+):
+    """A fresh install: no robots with results. One call adds the sample robot, saves and reruns a
+    test, gives the robot a check-up, and returns runs the replay can open."""
+    monkeypatch.setenv("CREATURE_LAB_ROBOTS_DIR", str(tmp_path / "cache"))
+    scene_module.load_scene.cache_clear()
+    app = create_app(tmp_path / "checkups", static_dir=tmp_path / "no-ui")
+    client = TestClient(app, base_url="http://localhost:8080", headers=HEADERS)
+
+    answer = client.post("/api/sample")
+
+    assert answer.status_code == 200, answer.text
+    data = answer.json()
+    assert data["robot"] == "stick_biped" and data["status"] == "regression"
+    assert set(data["runs"]) == {"leaning", "stand"}
+    robots = {r["key"]: r for r in client.get("/api/robots").json()["robots"]}
+    assert robots["stick_biped"]["hasResults"] and robots["stick_biped"]["acceptsCheckpoints"]
+    detail = client.get(f"/api/runs/{data['runs']['leaning']}").json()
+    assert detail["outcome"] != "walked"
+    assert [t["file"] for t in client.get("/api/tests").json()["tests"]] == [data["file"]]
+    again = client.post("/api/sample")  # nothing breaks the second time, and no second check-up
+    assert again.status_code == 200 and again.json()["status"] == "regression"
+    assert len(list((tmp_path / "checkups").glob("stick_biped-sample"))) == 1
+    scene_module.load_scene.cache_clear()
+
+
+def test_a_followed_training_run_shows_its_recommendation_and_chart(client, results):
+    from creature_lab.robots.watch import watch
+
+    module = make_policy_module()
+    run = results / "logs" / "run-7"
+    for name, bias in (("step_100", [0.0] * 6), ("step_200", [3, 0, 0, 3, 0, 0])):
+        (run / "exported").mkdir(parents=True, exist_ok=True)
+        (run / "exported" / f"{name}.onnx").write_bytes(
+            module.policy_bytes(np.zeros((27, 6)), np.array(bias, dtype=float))
+        )
+    shutil.rmtree(results / "watch", ignore_errors=True)
+    watch(run, "stick_biped", results / "watch" / "run-7", against="stand", once=True)
+
+    found = client.get("/api/robots/stick_biped/watch").json()["runs"]
+
+    assert [r["name"] for r in found] == ["run-7"]
+    only = found[0]
+    assert only["checkpoints"] == ["step_100", "step_200"] and only["baseline"] == "stand"
+    assert only["recommendation"].startswith(("Keep step_", "No checkpoint"))
+    assert only["firstWorse"] and all(v == "step_200" for v in only["firstWorse"].values())
+    chart = client.get("/api/watch/run-7/history.svg")
+    assert chart.status_code == 200 and chart.headers["content-type"] == "image/svg+xml"
+    assert "default-src 'none'" in chart.headers["content-security-policy"]
+    assert chart.content.startswith(b"<svg")
+    assert client.get("/api/robots/microduck/watch").json() == {"runs": []}
+    for name in ("..", "a b", "x/../y", "missing"):
+        assert client.get(f"/api/watch/{name}/history.svg").status_code in (404, 405)

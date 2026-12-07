@@ -20,7 +20,7 @@ function placeFromHash(hash: string) {
   const place = parseHash(hash);
   return STATIC && place.view === "build" ? { ...place, view: "robots" as const } : place;
 }
-import type { Featured, Job, PluginsResponse, RobotInfo, RunCard, RunDetail, SandboxCheckup } from "./types";
+import type { Featured, Job, TestResult, PluginsResponse, RobotInfo, RunCard, RunDetail, SandboxCheckup } from "./types";
 
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -210,6 +210,9 @@ export default function App() {
   const [job, setJob] = useState<Job | null>(null);
   const [licenseFor, setLicenseFor] = useState<RobotInfo | null>(null);
   const [adding, setAdding] = useState(false);
+  /** The sample workflow is running, or has just finished with this result for its saved test. */
+  const [sampling, setSampling] = useState(false);
+  const [sampleResult, setSampleResult] = useState<{ file: string; result: TestResult } | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
   const [buildNote, setBuildNote] = useState<string | null>(null);
   // The change being run for a "what if", and the run to open side by side once it has loaded.
@@ -442,6 +445,24 @@ export default function App() {
   };
 
   // A robot the person added is only forgotten; its folder is never touched.
+  /** Run the sample on the robot that ships in the package, then open its failing replay. */
+  const trySample = async () => {
+    setSampling(true);
+    setBanner(null);
+    try {
+      const done = await api.sample();
+      const list = await refresh();
+      await openRobot(done.robot, list, null);
+      setSampleResult({ file: done.file, result: done });
+      const leaning = done.runs["leaning"];
+      if (leaning) watch(leaning);
+    } catch (e) {
+      setBanner(`The sample did not run: ${errorText(e)}`);
+    } finally {
+      setSampling(false);
+    }
+  };
+
   const removeRobot = (target: RobotInfo) => {
     if (!window.confirm(`Remove ${target.title} from the list? Its files stay where they are.`)) return;
     void (async () => {
@@ -763,6 +784,8 @@ export default function App() {
           onBuild={openEditor}
           buildNote={buildNote}
           onAddRobot={() => setAdding(true)}
+          onSample={STATIC ? undefined : () => void trySample()}
+          sampling={sampling}
         />
 
         {livePlay && robot && (
@@ -849,6 +872,7 @@ export default function App() {
                     onCheckupWith: checkupWith,
                     onReload: reloadPlugins,
                     onRobotsChanged: () => void refresh(),
+                    sampleResult,
                   }
             }
           />

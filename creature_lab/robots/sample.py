@@ -49,29 +49,27 @@ def _unpack() -> Path:
     return target
 
 
-def run_sample(out: Path, progress=None) -> SampleResult:
-    """Run the whole workflow into ``out`` (a folder); returns where everything is."""
-    import time
-
-    from creature_lab.robots.api import run_scenario
+def prepare_sample() -> Path:
+    """Unpack the sample robot, add it to the robot list, and add its leaning checkpoint."""
     from creature_lab.robots.checkpoints import add_checkpoint
     from creature_lab.robots.pack import register_pack
-    from creature_lab.robots.recipe import run_test, save_test, write_result
-    from creature_lab.robots.types import Scenario
 
-    say = progress or (lambda message: None)
-    started = time.monotonic()
-    out = Path(out)
-    out.mkdir(parents=True, exist_ok=True)
-
-    say("unpacking the stick biped (a 70 cm two-legged sample robot)")
     folder = _unpack()
     register_pack(folder)
     add_checkpoint(
         KEY, folder / "leaning.onnx", key="leaning", title="Leaning checkpoint", replace=True
     )
+    return folder
 
-    say(f"shoving it with {SHOVE_N:g} N while it holds its pose")
+
+def make_reference_test(out: Path):
+    """Shove the stand-still policy with ``SHOVE_N`` newtons and save the run as a test. Returns
+    the test and the file it was written to (``out/shove.test.json``)."""
+    from creature_lab.robots.api import run_scenario
+    from creature_lab.robots.recipe import save_test
+    from creature_lab.robots.types import Scenario
+
+    out = Path(out)
     scenario = Scenario(
         robot=KEY,
         policy="stand",
@@ -80,11 +78,27 @@ def run_sample(out: Path, progress=None) -> SampleResult:
         push_at_s=2.0,
         title=f"{SHOVE_N:g} N shove",
     )
-    reference = run_scenario(scenario, save_to=out / "reference_run")
+    run_scenario(scenario, save_to=out / "reference_run")
+    return save_test(out / "reference_run", out / "shove.test.json", rule="stays_up")
 
+
+def run_sample(out: Path, progress=None) -> SampleResult:
+    """Run the whole workflow into ``out`` (a folder); returns where everything is."""
+    import time
+
+    from creature_lab.robots.recipe import run_test, write_result
+
+    say = progress or (lambda message: None)
+    started = time.monotonic()
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+
+    say("unpacking the stick biped (a 70 cm two-legged sample robot)")
+    prepare_sample()
+
+    say(f"shoving it with {SHOVE_N:g} N while it holds its pose")
     say("saving that as a regression test")
-    test, path = save_test(out / "reference_run", out / "shove.test.json", rule="stays_up")
-    del reference
+    test, path = make_reference_test(out)
 
     say("rerunning the test on a second checkpoint")
     result = run_test(test, "leaning", against="stand", out_dir=out / "rerun")

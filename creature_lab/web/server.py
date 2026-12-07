@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import shutil
 import threading
 from pathlib import Path
@@ -747,22 +748,27 @@ def create_app(
         """Rerun a saved test on a policy (a checkpoint you added counts), and keep the runs so the
         app can replay them. A test takes a few seconds."""
         from creature_lab.robots.plugins import PluginError
-        from creature_lab.robots.recipe import RecipeError, run_test
+        from creature_lab.robots.recipe import RecipeError
 
         try:
-            test = regression.read(name)
-            _require_installed(test.robot)
-            if missing_extra():
-                raise HTTPException(409, f"missing packages: {', '.join(missing_extra())}")
-            chosen = body.policy or (test.reference.policy if test.reference else None)
-            chosen = chosen or robot_info(test.robot).default_policy
-            folder = library.tests_root / test.robot / name.removesuffix(".test.json")
-            with _tests_lock:
-                result = run_test(test, chosen, against=body.against, out_dir=folder)
+            return _run_and_register(name, body.policy, body.against)
         except (RecipeError, PluginError) as error:
             raise _recipe_error(error) from error
         except KeyError as error:
             raise HTTPException(404, str(error.args[0]) if error.args else "not found") from error
+
+    def _run_and_register(name: str, policy: str | None, against: str | None) -> dict:
+        from creature_lab.robots.recipe import run_test
+
+        test = regression.read(name)
+        _require_installed(test.robot)
+        if missing_extra():
+            raise HTTPException(409, f"missing packages: {', '.join(missing_extra())}")
+        chosen = policy or (test.reference.policy if test.reference else None)
+        chosen = chosen or robot_info(test.robot).default_policy
+        folder = library.tests_root / test.robot / name.removesuffix(".test.json")
+        with _tests_lock:
+            result = run_test(test, chosen, against=against, out_dir=folder)
         runs: dict[str, str] = {}
         for attempt in (result.candidate, result.reference):
             if attempt is not None and attempt.run_folder is not None:
@@ -774,6 +780,81 @@ def create_app(
         answer["runs"] = runs
         answer["markdown"] = result.to_markdown()
         return answer
+
+    # ---- training runs followed by `robots watch` -------------------------------------------
+    watch_name = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$")
+
+    def _watch_root() -> Path:
+        """`robots watch` writes beside the check-ups by default: outputs/watch/<run name>."""
+        return library.root.parent / "watch"
+
+    @app.get("/api/robots/{key}/watch")
+    def followed_runs(key: str) -> dict:
+        """Training runs followed for this robot: how many checkpoints, the recommendation, and
+        where each case first got worse."""
+        from creature_lab.robots.watch import analyse, read_history, recommendation_text
+
+        _require_robot(key)
+        found = []
+        root = _watch_root()
+        for folder in sorted(root.glob("*/history.json")) if root.is_dir() else []:
+            history = read_history(folder.parent)
+            if history.get("robot") != key or not history["checkpoints"]:
+                continue
+            info = analyse(history)
+            found.append(
+                {
+                    "name": folder.parent.name,
+                    "checkpoints": [row["label"] for row in history["checkpoints"]],
+                    "cases": len(history.get("cases", [])),
+                    "baseline": (history.get("baseline") or {}).get("policy"),
+                    "recommendation": recommendation_text(history),
+                    "recommended": info["recommended"],
+                    "firstWorse": info["first_worse"],
+                    "updated": folder.stat().st_mtime,
+                }
+            )
+        found.sort(key=lambda item: -item["updated"])
+        return {"runs": found}
+
+    @app.get("/api/watch/{name}/history.svg")
+    def followed_run_chart(name: str) -> Response:
+        if not watch_name.match(name):
+            raise HTTPException(404, "no such followed run")
+        file = _watch_root() / name / "history.svg"
+        if not file.is_file():
+            raise HTTPException(404, "no such followed run")
+        return Response(
+            file.read_bytes(),
+            media_type="image/svg+xml",
+            headers={"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'"},
+        )
+
+    @app.post("/api/sample")
+    def run_the_sample() -> dict:
+        """The whole workflow on the sample robot that ships in the package, so a first visit has
+        something to look at: the robot is added, a 5 N shove is saved as a test, the test is rerun
+        on a leaning checkpoint, and the robot gets a check-up so its page has runs. A few seconds
+        for the test, about fifteen for the check-up (once)."""
+        from creature_lab.robots.checkup import run_checkup
+        from creature_lab.robots.plugins import PluginError
+        from creature_lab.robots.recipe import RecipeError
+        from creature_lab.robots.sample import KEY, make_reference_test, prepare_sample
+
+        if missing_extra():
+            raise HTTPException(409, f"missing packages: {', '.join(missing_extra())}")
+        try:
+            with _tests_lock:
+                prepare_sample()
+                load_scene.cache_clear()
+                test, _ = make_reference_test(library.tests_root / KEY / "sample-source")
+                name = regression.store(test)
+                if library.newest_folder(KEY) is None:
+                    run_checkup(KEY, "stand", library.root / f"{KEY}-sample" / "stand")
+            answer = _run_and_register(name, "leaning", "stand")
+        except (RecipeError, PluginError) as error:
+            raise _recipe_error(error) from error
+        return {**answer, "robot": KEY, "file": name}
 
     @app.post("/api/robots/{key}/checkpoints")
     def add_robot_checkpoint(key: str, body: CheckpointRequest) -> dict:

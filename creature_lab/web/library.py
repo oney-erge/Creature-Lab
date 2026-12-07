@@ -304,7 +304,11 @@ class Library:
     def _test_run_folders(self) -> list[Path]:
         if not self.tests_root.is_dir():
             return []
-        return sorted(p.parent for p in self.tests_root.glob("*/*/*/robot_run.json"))
+        found = [
+            *self.tests_root.glob("*/*/*/robot_run.json"),
+            *self.tests_root.glob("*/*/*/*/robot_run.json"),
+        ]
+        return sorted(p.parent for p in found)
 
     def run(self, run_id: str) -> RunEntry:
         """A run by id (the listing is rebuilt once if the id is new)."""

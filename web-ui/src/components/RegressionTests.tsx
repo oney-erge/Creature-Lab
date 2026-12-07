@@ -24,16 +24,18 @@ function SavedTest({
   robot,
   onWatch,
   onRemoved,
+  preset,
 }: {
   card: TestCard;
   robot: RobotInfo;
   onWatch: (runId: string) => void;
   onRemoved: () => void;
+  preset: TestResult | null;
 }) {
   const [policy, setPolicy] = useState(card.referencePolicy ?? robot.policies[0]?.key ?? "");
   const [against, setAgainst] = useState("");
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<TestResult | null>(null);
+  const [result, setResult] = useState<TestResult | null>(preset);
   const [error, setError] = useState<string | null>(null);
   const run = async () => {
     setBusy(true);
@@ -147,11 +149,14 @@ export function RegressionPanel({
   run,
   onWatch,
   onRobotsChanged,
+  preset = null,
 }: {
   robot: RobotInfo;
   run: RunDetail | null;
   onWatch: (runId: string) => void;
   onRobotsChanged: () => void;
+  /** A result already in hand for one saved test (the sample's), shown without running again. */
+  preset?: { file: string; result: TestResult } | null;
 }) {
   const [tests, setTests] = useState<TestCard[]>([]);
   const [rule, setRule] = useState<Rule>("stays_up");
@@ -266,7 +271,13 @@ export function RegressionPanel({
           <h3 className="eyebrow sub">Saved tests</h3>
           <ul className="saved-tests">
             {tests.map((card) => (
-              <SavedTest key={card.file} card={card} robot={robot} onWatch={onWatch} onRemoved={() => void reload()} />
+              <SavedTest
+                key={card.file}
+                card={card}
+                robot={robot}
+                onWatch={onWatch} onRemoved={() => void reload()}
+                preset={preset && preset.file === card.file ? preset.result : null}
+              />
             ))}
           </ul>
         </>

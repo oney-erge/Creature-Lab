@@ -1811,3 +1811,13 @@ table.sizing th {
   color: var(--muted, #9aa7bd);
   line-height: 1.4;
 }
+
+/* The first difference between two runs, pinned on the shared timeline */
+.diff-mark {
+  stroke: #f0b428;
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+.swatch.diff {
+  background: #f0b428;
+}

@@ -284,6 +284,19 @@ export interface Featured {
   walkedPolicy: string;
 }
 
+/** A training run followed by `robots watch`: its checkpoints and which to keep. */
+export interface FollowedRun {
+  name: string;
+  checkpoints: string[];
+  cases: number;
+  baseline: string | null;
+  recommendation: string;
+  recommended: string | null;
+  /** For each case that got worse, the first checkpoint where it did. */
+  firstWorse: Record<string, string>;
+  updated: number;
+}
+
 /** A saved regression test, as the app lists it. */
 export interface TestCard {
   file: string;

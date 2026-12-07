@@ -20,6 +20,7 @@ import {
   limitText,
   outcomeTone,
   changeLine,
+  firstDifference,
   limitLine,
   pairName,
   plainNumber,
@@ -525,5 +526,18 @@ describe("ground height under a course", () => {
     expect(groundHeight(faces, 0, 0.9, 0)).toBeCloseTo(0.2, 6);
     expect(groundHeight(faces, 0, 0.9, 2)).toBe(0); // off to the side
     expect(groundHeight(faces, -0.5, 3, 0)).toBe(-0.5); // past the end, down in a pit
+  });
+});
+
+describe("firstDifference", () => {
+  it("finds when two lean-angle series first part after the shove", () => {
+    const a = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    const b = [0, 0, 0, 2, 3, 20, 40, 60, 70, 70, 70];
+    // 11 frames over 10 s: index 5 is 5 s, the first gap over 8 degrees.
+    expect(firstDifference(a, b, 10, 0)).toBe(5);
+    expect(firstDifference(a, b, 10, 6)).toBe(6); // only differences after the shove count
+    expect(firstDifference(a, a, 10, 0)).toBeNull();
+    expect(firstDifference([1], [2], 10, 0)).toBeNull();
+    expect(firstDifference(a, b, 0, 0)).toBeNull();
   });
 });
