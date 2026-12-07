@@ -10,6 +10,8 @@ on:
   workflow_dispatch:
     inputs:
       version:
+        # To rerun an older release, run this on its tag (gh workflow run release-smoke.yml
+        # --ref vX.Y.Z -f version=X.Y.Z): main's checked-in test may have fields it cannot read.
         description: "Version to install (empty: the latest on PyPI)"
         required: false
         default: ""
@@ -40,15 +42,19 @@ jobs:
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - name: Say which package this is, and wait until PyPI has it
         # A release is published first and uploaded to PyPI by the release workflow minutes later:
-        # without waiting, this would test the previous version. Wait on the package index uv
-        # reads (the simple index), not the JSON page: the two are cached apart, and on 0.7.0 the
-        # JSON page had the version a minute before the index did.
+        # without waiting, this would test the previous version. Wait on exactly what uv reads:
+        # the simple index in its JSON form. PyPI's CDN caches each form apart: on 0.7.0 the
+        # project's JSON page listed the version before the index did, and on 0.7.1 the index's
+        # HTML form listed it before the JSON form uv asks for.
         run: |
           version="$WANTED_VERSION"
           if [ -z "$version" ] && [ -n "$RELEASE_TAG" ]; then version="${RELEASE_TAG#v}"; fi
           spec="creature-lab[robots]"
           if [ -n "$version" ]; then
-            listed() { curl -sf "https://pypi.org/simple/creature-lab/" | grep -q "creature_lab-$version-"; }
+            listed() {
+              curl -sf -H "Accept: application/vnd.pypi.simple.v1+json" \
+                "https://pypi.org/simple/creature-lab/" | grep -q "creature_lab-$version-"
+            }
             for attempt in $(seq 1 60); do
               if listed; then break; fi
               echo "creature-lab $version is not in PyPI's index yet (look $attempt of 60)"
