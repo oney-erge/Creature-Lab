@@ -3,6 +3,16 @@ import { api } from "../api";
 import type { PackReport } from "../types";
 
 const GUIDE = "https://github.com/oney-erge/Creature-Lab/blob/main/docs/ROBOT_PACKS.md";
+const IMPORT_GUIDE = "https://github.com/oney-erge/Creature-Lab/blob/main/docs/IMPORT.md";
+
+/** What the person has, which decides the check that fits. */
+type Have = "model" | "policy" | "checkpoint";
+
+const HAVE: { key: Have; label: string }[] = [
+  { key: "model", label: "A model, no policy yet" },
+  { key: "policy", label: "A model and a trained policy" },
+  { key: "checkpoint", label: "A new policy for a robot in the list" },
+];
 
 interface Props {
   /** Called with the new robot's key once it is in the list. */
@@ -13,6 +23,7 @@ interface Props {
 /** Asks for a robot's URDF or MuJoCo model (or a robot pack's folder), shows what is wrong with it in plain
  * words and what had to be assumed, and adds it. */
 export function AddRobotDialog({ onAdded, onCancel }: Props) {
+  const [have, setHave] = useState<Have>("model");
   const [path, setPath] = useState("");
   const [busy, setBusy] = useState<"check" | "add" | null>(null);
   const [report, setReport] = useState<PackReport | null>(null);
@@ -63,31 +74,74 @@ export function AddRobotDialog({ onAdded, onCancel }: Props) {
     <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onCancel()}>
       <form className="dialog" role="dialog" aria-modal="true" aria-labelledby="add-robot-title" onSubmit={submit}>
         <h2 id="add-robot-title">Add your own robot</h2>
-        <p className="lede">
-          Point Creature Lab at your robot&apos;s URDF or MuJoCo model (or the folder that holds it). No trained policy
-          is needed: it holds its pose, and Creature Lab shoves it the way it shoves the built-in ones. It says what it
-          had to assume, such as a torque limit the file does not give. A folder with a trained policy and a{" "}
-          <code>robot.toml</code> works too.{" "}
-          <a href={GUIDE} target="_blank" rel="noopener noreferrer">
-            How to set one up
-          </a>
-        </p>
-        <label className="field">
-          <span>File or folder on this computer</span>
-          <input
-            ref={input}
-            type="text"
-            value={path}
-            onChange={(e) => edit(e.target.value)}
-            placeholder="C:\robots\my-robot\robot.urdf"
-            spellCheck={false}
-            autoComplete="off"
-            aria-describedby="add-robot-note"
-          />
-        </label>
-        <p id="add-robot-note" className="muted small">
-          Only add files you trust: Creature Lab opens the model, its meshes and any policy files.
-        </p>
+        <fieldset className="have">
+          <legend>What do you have?</legend>
+          <div className="seg" role="group" aria-label="What do you have?">
+            {HAVE.map((option) => (
+              <button
+                key={option.key}
+                type="button"
+                aria-pressed={have === option.key}
+                onClick={() => {
+                  setHave(option.key);
+                  edit("");
+                }}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        {have === "model" && (
+          <p className="lede" data-testid="have-model">
+            Point Creature Lab at your robot&apos;s URDF, xacro or MuJoCo model. With no policy it holds its pose, so
+            its check-up is a <strong>standing check</strong>: shoves, loads and weak motors while it stands (an arm
+            gets a <strong>holding check</strong> with loads at its tip). It says what it had to assume, such as a
+            torque limit the file does not give.{" "}
+            <a href={IMPORT_GUIDE} target="_blank" rel="noopener noreferrer">
+              What import assumes
+            </a>
+          </p>
+        )}
+        {have === "policy" && (
+          <p className="lede" data-testid="have-policy">
+            Point Creature Lab at a <strong>robot pack</strong>: a folder with the model, the ONNX policy and a{" "}
+            <code>robot.toml</code> that gives the joint order and what the policy is told. From an mjlab run,{" "}
+            <code>creature-lab robots init my_pack --run RUN_FOLDER</code> writes one. Its check-up shoves it{" "}
+            <strong>while it walks</strong>; if it will not walk, <code>creature-lab robots doctor</code> finds the
+            setting that stops it.{" "}
+            <a href={GUIDE} target="_blank" rel="noopener noreferrer">
+              How to set one up
+            </a>
+          </p>
+        )}
+        {have === "checkpoint" && (
+          <p className="lede" data-testid="have-checkpoint">
+            Open that robot in the list, then <strong>Add a checkpoint of your own</strong> under{" "}
+            <em>Regression tests</em>: your saved tests run on it beside the robot&apos;s own policy. A training run
+            that is still going can be followed with <code>creature-lab robots watch</code>.
+          </p>
+        )}
+        {have !== "checkpoint" && (
+          <>
+            <label className="field">
+              <span>{have === "model" ? "Model file on this computer" : "Pack folder on this computer"}</span>
+              <input
+                ref={input}
+                type="text"
+                value={path}
+                onChange={(e) => edit(e.target.value)}
+                placeholder={have === "model" ? "C:\\robots\\my-robot\\robot.urdf" : "C:\\robots\\my_pack"}
+                spellCheck={false}
+                autoComplete="off"
+                aria-describedby="add-robot-note"
+              />
+            </label>
+            <p id="add-robot-note" className="muted small">
+              Only add files you trust: Creature Lab opens the model, its meshes and any policy files.
+            </p>
+          </>
+        )}
 
         {busy && (
           <p className="muted" role="status">
@@ -143,7 +197,7 @@ export function AddRobotDialog({ onAdded, onCancel }: Props) {
           <button type="button" className="ghost" onClick={onCancel}>
             Cancel
           </button>
-          {ready ? (
+          {have === "checkpoint" ? null : ready ? (
             <button type="submit" className="primary" disabled={busy !== null}>
               {report?.title ? `Add ${report.title}` : "Add this robot"}
             </button>

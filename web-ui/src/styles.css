@@ -1833,3 +1833,17 @@ table.sizing th {
   height: 10px;
   width: 3px;
 }
+
+/* Add your own robot: what the person has decides the check that fits */
+.have {
+  border: 0;
+  margin: 0 0 12px;
+  padding: 0;
+}
+.have legend {
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.have .seg {
+  flex-wrap: wrap;
+}
