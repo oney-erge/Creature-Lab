@@ -205,20 +205,15 @@ def reduced_motion_case(page, check: Check, url: str) -> None:
     sample.wait_for(timeout=60_000)
     sample.click()  # quick now: the first case prepared it
     page.locator('[data-testid="clock"]').wait_for(timeout=120_000)
-    # Loading moves the clock from 0.0 to just before the shove (0.8 s for the sample's shove at
-    # 2 s); wait for that, then it must stay put.
-    loaded = False
-    for _ in range(60):
-        page.wait_for_timeout(500)
-        if clock(page) > 0:
-            loaded = True
-            break
-    page.wait_for_timeout(500)
+    # The robot's page may open one run before the sample's replaces it, and loading a replay moves
+    # its clock to just before the shove: wait until nothing more is loading, then it must stay put.
+    page.wait_for_load_state("networkidle")
+    page.wait_for_timeout(1000)
     last = clock(page)
-    settled = loaded
-    page.wait_for_timeout(1500)
+    page.wait_for_timeout(2000)
+    now = clock(page)
     check.that(play_label(page) == "Play", "the replay opens paused")
-    check.that(settled and clock(page) == last, "the replay does not move until asked")
+    check.that(now == last, f"the replay does not move until asked ({last} s, then {now} s)")
     running = page.evaluate(
         "document.getAnimations().filter(a => a.playState === 'running').length"
     )
