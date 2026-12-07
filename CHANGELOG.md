@@ -1,5 +1,43 @@
 # Changelog
 
+## Unreleased
+
+- **Your robot from its URDF or MuJoCo model, with no trained policy.**
+  `creature-lab robots import robot.urdf` (or a xacro file, or a MuJoCo model) writes a robot pack
+  and adds it.
+  - **What it reads:** torque limits and joint ranges from the file, meshes from wherever the ROS
+    package keeps them (ASCII STL converted; Collada with the new `import` extra, which the `app`
+    extra includes).
+  - **What it decides:** whether the robot stands on the floor or is bolted down (an arm), and an
+    arm's tip.
+  - **What it holds:** a position servo on every joint, holding the default pose through a new
+    built-in `hold` policy.
+  - **What it assumes, out loud:** every value the file does not give (a torque limit, the servo
+    gains, a URDF's default pose) is printed and listed in `robot.toml`'s new `[imported]` table.
+  - **Tested on:** the Unitree Go2 (URDF and MuJoCo), G1 and H1, the Franka Panda, the UR5e and the
+    Unitree Z1. See docs/IMPORT.md.
+- **A check-up for a robot that holds still**: shoves while standing, a weakened motor and loads.
+  Terrain, late commands and slippery floors need a walk, so they are left out. Its verdicts say
+  "Stood still on its feet", not "kept walking".
+- **The holding check for an arm** (`robots checkup` on a robot with `base = "fixed"`): its pose
+  held with loads at its tip from 10% to 100% of its own mass, then a weakened motor. It says what
+  gives first: a motor out of torque, or servos too soft for the load.
+- **Motor sizing for any robot**: `robots torques ROBOT [--load KG]`. For an arm it is exact
+  statics: the torque each joint needs in its default pose and in the worst of 500 poses, and the
+  heaviest load each joint can hold. For a robot on legs, what each motor pushes while it stands.
+  MuJoCo Menagerie's Franka Panda holds 10.6 kg at its hand in its home pose; with its rated 3 kg,
+  the worst pose asks 95% of joint 2's torque.
+- **The app's *Add your own robot*** takes a URDF or MuJoCo model as well as a robot pack, and shows
+  what was assumed. Arms are added but listed in the app with live play (Phase 7.2).
+- **The assistant (MCP)** gets `import_robot` and `robot_torques`; `run_checkup` runs an arm's
+  holding check.
+- **Robot packs:** a policy can be `builtin = "hold"` instead of a file, `base = "fixed"` with a
+  `tip` for an arm, and a scenario's load goes up to 2000 kg (it was 50).
+- **Fixed:** a weakened motor on a robot with position servos (the 29-joint G1) reported more than
+  100% of its torque. The torque now read is what reaches the joint after its limit.
+- Roadmap: Phase 7 (your robot, today: import, live play, documents to robot, training) in
+  docs/project/GRAND_PLAN.md.
+
 ## 0.5.0 (2026-12-06)
 
 - **The sandbox: your own disturbances, techniques and fall rules.** A few lines of Python in an

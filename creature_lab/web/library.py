@@ -60,7 +60,7 @@ class RunEntry:
             "kind": self.kind,
             "outcome": a.outcome,
             "stalled": a.stalled,
-            "outcomeText": _outcome_text(a),
+            "outcomeText": _outcome_text(a, info.policy(self.policy).walks),
             "verdict": a.verdict,
             "fallAt": a.fall_time_s,
             "recoveredAt": a.recovered_time_s,
@@ -101,8 +101,10 @@ def _condition_row(condition, entry, run: str | None) -> dict:
     }
 
 
-def _outcome_text(analysis: RunAnalysis) -> str:
+def _outcome_text(analysis: RunAnalysis, walks: bool = True) -> str:
     if analysis.outcome == "walked":
+        if not walks:  # it only holds its pose: standing is the whole job
+            return "Stayed up"
         # A shove can leave it standing but going nowhere or backwards: "Walked -0.2 m" misleads.
         if analysis.distance_m < 0.25:
             return "Stayed up, barely moved"

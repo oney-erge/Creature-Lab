@@ -3,6 +3,10 @@
 A **robot pack** is a folder that lets Creature Lab shove *your* MuJoCo robot with *your* trained
 policy, then explain each fall, exactly as it does for the built-in Microduck and Unitree G1.
 
+No trained policy yet? `creature-lab robots import robot.urdf` writes a pack from a URDF or MuJoCo
+model by itself, with a built-in policy that holds the robot's pose: see
+[Your robot from its URDF or MuJoCo model](IMPORT.md).
+
 ```text
 my-robot/
   robot.toml      how the policy talks to the robot (this page)

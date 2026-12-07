@@ -117,6 +117,7 @@ def with_settings(scenario: dict, robot: str, key: str, params: dict[str, Any]) 
 
 def options(scenario: dict, robot: str) -> list[WhatIf]:
     """The changes that make sense for a run with this ``scenario`` (a saved ``scenario`` dict)."""
+    from creature_lab.robots.catalog import robot_info
     from creature_lab.robots.checkup import tested_levels
 
     levels = tested_levels(robot)
@@ -157,12 +158,15 @@ def options(scenario: dict, robot: str) -> list[WhatIf]:
             )
         )
     command = scenario["command"]
-    if command > 0.1:
+    # Speed changes are for a policy that walks; one that holds still (built in) has no speed.
+    policy = scenario.get("policy")
+    walks = policy is None or robot_info(robot).policy(policy).walks
+    if walks and command > 0.1:
         slower = max(0.1, round(command * 0.5, 2))
         found.append(
             WhatIf("slower", "Walking at half speed", "walking at half speed", {"command": slower})
         )
-    if command < 1.0:
+    if walks and command < 1.0:
         faster = min(1.0, round(command * 1.6, 2))
         found.append(WhatIf("faster", "Walking faster", "walking faster", {"command": faster}))
     if levels.payloads_kg and scenario["payload_kg"] == 0:

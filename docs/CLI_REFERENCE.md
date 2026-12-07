@@ -34,6 +34,13 @@ uv run creature-lab mcp
   report that explains each fall (`robots list`, `robots fetch`, `robots film` and
   `robots loop` are its companions; `robots compare` and `robots card` read saved results to flag
   regressions in CI and to write a README robustness card). See [Robot check-up](ROBOT_CHECKUP.md).
+- `robots import <file>` brings in a robot from its URDF, xacro or MuJoCo model with no trained
+  policy (it holds its pose), and adds it: `--title`, `--maker`, `--key`, `--base free|fixed|auto`,
+  `--out <folder>`, `--replace`, `--no-check` ([Import](IMPORT.md)). `robots checkup` then runs
+  the stand-still check-up on a robot on legs, or the holding check on an arm.
+- `robots torques <robot>` sizes the motors: each joint's torque to hold the robot up, as a share
+  of its limit (`--load KG` at an arm's tip or on a trunk, `--samples N` poses for an arm's worst
+  case, `--json`).
 - `robots init <folder>`, `robots validate <folder>`, `robots add <folder>` and `robots remove
   <robot>` check up your own MuJoCo robot and trained policy: [Bring your own robot](ROBOT_PACKS.md).
 - `robots try <robot>` runs one test and explains it in about a second: `--push N`, `--side`,

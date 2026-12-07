@@ -54,6 +54,13 @@ class PolicyInfo:
     gets_up: bool = False
     #: True when the title starts with a name ("Unitree ...") that keeps its capital mid-sentence.
     starts_with_name: bool = False
+    #: A controller built into Creature Lab (``hold``) instead of a trained policy.
+    builtin: str | None = None
+
+    @property
+    def walks(self) -> bool:
+        """False for a controller that only holds the robot still (the built-in ``hold``)."""
+        return self.builtin is None
 
     @property
     def in_sentence(self) -> str:
@@ -95,6 +102,10 @@ class RobotInfo:
     #: Rough seconds from nothing on disk to a finished first check-up on a laptop (download plus
     #: the fifty-odd runs), measured on a clean start. The app shows it and opens on the quickest.
     first_run_s: int = 0
+    #: ``free`` (stands on the floor and can fall) or ``fixed`` (bolted down, like an arm).
+    base: str = "free"
+    #: A fixed robot's tip body, where a load hangs.
+    tip: str | None = None
 
     def policy(self, key: str) -> PolicyInfo:
         for policy in self.policies:

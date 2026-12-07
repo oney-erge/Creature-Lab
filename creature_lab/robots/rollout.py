@@ -35,6 +35,9 @@ class MujocoRobot(ABC):
     trunk: int
     #: The joint targets the motors chase, one per joint; ``control`` sets them every step.
     _target: np.ndarray
+    #: The body that carries a payload and takes a shove: the trunk, unless a robot sets another
+    #: (an arm's tip, since its base is bolted down).
+    load_body: int | None = None
 
     def __init__(self, scenario: Scenario) -> None:
         self.scenario = scenario
@@ -59,12 +62,17 @@ class MujocoRobot(ABC):
     def provenance(self) -> dict:
         """Versions and file hashes that make the run reproducible."""
 
+    @property
+    def loaded(self) -> int:
+        """The body that carries a payload and takes a shove (see ``load_body``)."""
+        return self.trunk if self.load_body is None else self.load_body
+
     def finish_setup(self) -> None:
         """Apply the scenario's world changes; call once after the model is compiled."""
         model, scenario = self.model, self.scenario
         model.geom_friction[:, 0] *= scenario.grip
         if scenario.payload_kg:
-            model.body_mass[self.trunk] += scenario.payload_kg
+            model.body_mass[self.loaded] += scenario.payload_kg
             mujoco.mj_setConst(model, self.data)
         self._floor = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "floor")
         # The ground: the floor plus any stairs, ramp, tiles or stones the scenario added.
@@ -197,11 +205,11 @@ def run_robot(robot: MujocoRobot) -> RobotRun:
             robot._target = in_flight.popleft()
         pushing = scenario.push_n > 0 and push_on <= time_s < push_off
         force = scenario.push_sign * scenario.push_n if pushing else 0.0
-        data.xfrc_applied[robot.trunk, 1] = force
+        data.xfrc_applied[robot.loaded, 1] = force
         sandbox.before_physics(time_s)
         for _ in range(robot.substeps):
             robot.physics_step()
-        data.xfrc_applied[robot.trunk, 1] = 0.0
+        data.xfrc_applied[robot.loaded, 1] = 0.0
         sandbox.after_physics()
         mujoco.mj_subtreeVel(model, data)
         outline, slide, lowest, edge = _ground_contacts(robot)

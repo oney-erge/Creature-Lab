@@ -45,6 +45,18 @@ def _require_extra() -> None:
         raise typer.Exit(code=2)
 
 
+def _require_mujoco() -> None:
+    """Importing a robot and sizing its motors need MuJoCo, not the policy runtime."""
+    import importlib.util
+
+    if importlib.util.find_spec("mujoco") is None:
+        console.print(
+            "[red]Missing mujoco.[/red] Install the robots extra: "
+            "[bold]uv sync --inexact --extra robots[/bold]"
+        )
+        raise typer.Exit(code=2)
+
+
 def _ensure_downloaded(robot: str, accept: bool) -> None:
     if is_installed(robot):
         return
@@ -270,6 +282,180 @@ def add(
     )
 
 
+@robots_app.command("import")
+def import_command(
+    model: Annotated[
+        Path,
+        typer.Argument(help="A URDF, xacro or MuJoCo model (.xml), or a folder holding one."),
+    ],
+    key: Annotated[str | None, typer.Option("--key", help="Short name to use for it.")] = None,
+    title: Annotated[str | None, typer.Option("--title", help="Name shown for it.")] = None,
+    maker: Annotated[str | None, typer.Option("--maker", help="Who made the robot.")] = None,
+    base: Annotated[
+        str,
+        typer.Option(
+            "--base",
+            help="free (stands on the floor), fixed (bolted down, like an arm), or auto.",
+        ),
+    ] = "auto",
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", help="Folder to write the robot to (default: beside downloads)."),
+    ] = None,
+    replace: Annotated[
+        bool, typer.Option("--replace", help="Import over an earlier import in --out.")
+    ] = False,
+    check: Annotated[
+        bool, typer.Option("--check/--no-check", help="Also hold it still for five seconds.")
+    ] = True,
+) -> None:
+    """Bring in any robot from its URDF or MuJoCo model, with no trained policy needed.
+
+    Writes a robot pack whose built-in policy holds every joint at its default angle, adds it, and
+    says what it had to assume (torque limits, servo gains, the default pose). Then: a robot on
+    legs gets `robots checkup` (shoves while standing, a weak motor, loads); an arm gets the
+    holding check (`robots checkup`) and motor sizing (`robots torques`).
+    """
+    _require_mujoco()
+    from creature_lab.robots.importer import ImportFailed, import_robot
+    from creature_lab.robots.packcheck import validate_pack
+
+    if base not in ("auto", "free", "fixed"):
+        console.print("[red]--base is free, fixed or auto.[/red]")
+        raise typer.Exit(code=2)
+    try:
+        result = import_robot(
+            model,
+            out,
+            key=key,
+            title=title,
+            maker=maker,
+            base=base,
+            replace=replace,
+            register=False,
+        )
+    except (ImportFailed, PackError) as error:
+        console.print(f"[red]Not imported.[/red] {error}")
+        raise typer.Exit(code=1) from error
+    arm = result.base == "fixed"
+    based = "bolted down" if arm else "free"
+    where = f", loads at its {result.tip}" if arm else ""
+    console.print(
+        f"[green]Imported {result.title}[/green] ({result.key}): {len(result.joints)} joints, "
+        f"{result.mass_kg:.3g} kg, {result.height_cm} cm, {based} ({result.base_reason}){where}"
+    )
+    table = Table(title="Joints")
+    for column in ("Joint", "Range", "Default", "Torque limit", "From"):
+        table.add_column(column)
+    for joint in result.joints:
+        span = f"{joint.range[0]:.2f} to {joint.range[1]:.2f}" if joint.range else "free"
+        table.add_row(
+            joint.name,
+            span,
+            f"{joint.default:+.2f}",
+            f"{joint.torque_limit:.3g}",
+            joint.limit_source,
+        )
+    console.print(table)
+    for line in result.assumed:
+        console.print(f"[yellow]Assumed:[/yellow] {line}")
+    for line in result.notes:
+        console.print(f"Note: {line}")
+    report = validate_pack(result.folder, simulate=check)
+    for name, value in report.facts.items():
+        if name.startswith("trial"):
+            console.print(f"Trial: {value}")
+    for line in report.errors:
+        console.print(f"[red]Error:[/red] {line}")
+    for line in report.warnings:
+        console.print(f"[yellow]Warning:[/yellow] {line}")
+    if not report.ok:
+        console.print(f"[red]Not added.[/red] The pack is in {result.folder}; fix it and add it.")
+        raise typer.Exit(code=1)
+    try:
+        register_pack(result.folder)
+    except PackError as error:
+        console.print(f"[red]Not added.[/red] {error}")
+        raise typer.Exit(code=1) from error
+    shown = result.key.replace("_", "-")
+    console.print(f"Written to {result.folder} (robot.toml lists every assumption; edit freely).")
+    if arm:
+        console.print(
+            f"Next: creature-lab robots checkup {shown}   (the holding check)\n"
+            f"      creature-lab robots torques {shown} --load 2   (motor sizing)"
+        )
+    else:
+        console.print(
+            f"Next: creature-lab robots try {shown} --push 50   (one shove)\n"
+            f"      creature-lab robots checkup {shown}   (shoves, a weak motor, loads)"
+        )
+
+
+@robots_app.command("torques")
+def torques_command(
+    robot: Annotated[str, typer.Argument(help="A robot you added or imported.")],
+    load: Annotated[
+        float,
+        typer.Option("--load", help="Kilograms at an arm's tip (or on a legged robot's trunk)."),
+    ] = 0.0,
+    samples: Annotated[
+        int, typer.Option("--samples", help="Random poses tried for an arm's worst case.")
+    ] = 500,
+    json_output: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
+) -> None:
+    """Motor sizing: the torque each joint needs to hold the robot up, as a share of its limit.
+
+    An arm: in its default pose and the worst of many poses, with and without a load at its tip,
+    and the heaviest load each joint can hold. A robot on legs: standing still, with and without a
+    load on its trunk.
+    """
+    import json
+
+    key = _robot_arg(robot)
+    _require_mujoco()
+    from creature_lab.robots.torques import motor_sizing
+
+    if not 0 <= load <= 2000 or not 0 <= samples <= 100_000:
+        console.print("[red]--load is 0 to 2000 kg and --samples 0 to 100000.[/red]")
+        raise typer.Exit(code=2)
+    report = motor_sizing(key, load_kg=load, samples=samples)
+    if json_output:
+        sys.stdout.write(json.dumps(report.to_dict(), indent=2) + "\n")
+        return
+    table = Table(title=f"{robot_info(key).title}: motor sizing")
+    columns = ["Joint", "Limit", "Holding"]
+    if load:
+        columns.append(f"With {load:g} kg")
+    if report.base == "fixed":
+        columns += ["Worst pose", "Most it holds"]
+    for column in columns:
+        table.add_column(column)
+
+    def cell(value: float | None, limit: float) -> str:
+        if value is None:
+            return "-"
+        value = value if abs(value) > 1e-6 * limit else 0.0  # rounding noise of an unloaded joint
+        share = value / limit
+        text = f"{value:.3g} ({100 * share:.0f}%)"
+        return f"[red]{text}[/red]" if share > 1 else text
+
+    for row in report.rows:
+        line = [row.joint, f"{row.limit:.3g}", cell(row.holding, row.limit)]
+        if load:
+            line.append(cell(row.loaded, row.limit))
+        if report.base == "fixed":
+            most = row.max_load_kg
+            line += [
+                cell(row.worst, row.limit),
+                "any" if most is None or most == float("inf") or most > 1e5 else f"{most:.3g} kg",
+            ]
+        table.add_row(*line)
+    console.print(table)
+    console.print(report.summary())
+    for note in report.notes:
+        console.print(f"[dim]{note}[/dim]")
+
+
 @robots_app.command("remove")
 def remove(
     robot: Annotated[str, typer.Argument(help="The key of a robot you added.")],
@@ -310,11 +496,14 @@ def checkup(
     from creature_lab.robots.report import PolicyResult, limit_text, write_report
 
     _ensure_downloaded(key, yes)
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    if info.base == "fixed":  # an arm is not shoved over: it is asked to hold loads
+        _holdcheck(key, out or Path("outputs") / "checkup" / f"{robot}-{stamp}")
+        return
     keys = policy or [p.key for p in info.policies]
     for name in keys:
         info.policy(name)
     keys = sorted(keys, key=lambda name: info.policy(name).gets_up)  # "before" first
-    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     out_dir = out or Path("outputs") / "checkup" / f"{robot}-{stamp}"
     results = []
     for name in keys:
@@ -354,6 +543,30 @@ def checkup(
         film_file = film_name(key)
     report = write_report(out_dir, results, film=film_file)
     console.print(f"Report: [bold]{report}[/bold]")
+
+
+def _holdcheck(key: str, out_dir: Path) -> None:
+    """The holding check of an arm, printed and saved as holdcheck.json."""
+    from creature_lab.robots.holdcheck import run_holdcheck
+
+    info = robot_info(key)
+    console.print(f"[bold]{info.title} · holding check[/bold]")
+    result = run_holdcheck(key, out_dir, progress=lambda m: console.print(f"  {m}"))
+    table = Table(title=f"{info.title}: holding loads at its {result.tip.replace('_', ' ')}")
+    for column in ("Test", "Held", "Tip moved", "Hardest motor"):
+        table.add_column(column)
+    for row in [result.baseline, *result.loads, *result.weak_motor]:
+        table.add_row(
+            row.label,
+            "[green]yes[/green]" if row.held else "[red]no[/red]",
+            f"{row.sag_cm:.1f} cm",
+            f"{row.hardest_joint} at {100 * row.hardest_share:.0f}%"
+            + (" (at its limit)" if row.at_limit_s else ""),
+        )
+    console.print(table)
+    console.print(result.summary())
+    console.print(result.sizing.get("summary", ""))
+    console.print(f"Saved: [bold]{out_dir / 'holdcheck.json'}[/bold]")
 
 
 @robots_app.command("film")
