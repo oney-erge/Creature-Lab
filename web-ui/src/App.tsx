@@ -93,7 +93,9 @@ function Hero({
         <h1>
           {robot.custom
             ? robot.installed
-              ? `Check up your ${robot.title}`
+              ? /^my\s/i.test(robot.title)
+                ? `Check up ${robot.title}`
+                : `Check up your ${robot.title}`
               : `${robot.title} cannot be found`
             : robot.installed
               ? `Check up the ${robot.title}`
@@ -167,8 +169,11 @@ function Hero({
               {robot.custom ? (
                 <>
                   Your robot is read from <code>{robot.folder}</code>. A check-up shoves it at several strengths and
-                  moments, tries slippery floors and carried loads, and writes down why each fall happened. It takes a
-                  minute or two.
+                  moments,{" "}
+                  {robot.policies[0]?.walks === false
+                    ? "weakens a motor and adds loads while it stands,"
+                    : "tries slippery floors and carried loads,"}{" "}
+                  and writes down why each fall happened. It takes a minute or two.
                 </>
               ) : (
                 <>

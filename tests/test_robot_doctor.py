@@ -228,3 +228,38 @@ def test_several_values_of_one_setting_that_walk_say_the_best_is_not_certain(pac
     keys = {a.trial.key for a in result.fixes}
     assert {"action_scale_0.5", "action_scale_0.25"} <= keys
     assert "Several values of the same setting walk" in result.summary()
+
+
+def test_the_policys_own_record_of_its_training_names_the_exact_mistake(tmp_path, monkeypatch):
+    """mjlab writes the joint order, action scales and default pose into the ONNX file: a pack
+    that differs is told exactly where, before any guessing."""
+    import numpy as np
+    from pack_helpers import make_policy_module
+
+    from creature_lab.robots.doctor import recorded_differences
+    from creature_lab.robots.packcheck import validate_pack
+
+    monkeypatch.setenv("CREATURE_LAB_ROBOTS_DIR", str(tmp_path / "cache"))
+    folder = copy_example(tmp_path / "pack")
+    names = list(load_pack(folder).spec.joints)
+    scale = load_pack(folder).spec.action_scale
+    record = {
+        "joint_names": ",".join(names),
+        "action_scale": ",".join(str(scale) for _ in names),
+        "default_joint_pos": ",".join("0" for _ in names),
+    }
+    policy = make_policy_module().policy_bytes(np.zeros((27, 6)), np.zeros(6), record)
+    (folder / "policy.onnx").write_bytes(policy)
+
+    assert recorded_differences(load_pack(folder), "stand") == []  # it agrees
+
+    toml = folder / "robot.toml"
+    text = toml.read_text(encoding="utf-8")
+    toml.write_text(
+        text.replace(f"action_scale = {scale}", f"action_scale = {scale * 4}", 1),
+        encoding="utf-8",
+    )
+    found = recorded_differences(load_pack(folder), "stand")
+
+    assert len(found) == 1 and "every one is 4 times the policy's" in found[0]
+    assert any("4 times the policy's" in w for w in validate_pack(folder, simulate=False).warnings)

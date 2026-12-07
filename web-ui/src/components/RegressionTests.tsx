@@ -243,7 +243,8 @@ export function RegressionPanel({
     }
   };
 
-  const walks = robot.base !== "fixed";
+  // The rules about walking fit a policy that walks: not an arm, not a robot that only stands.
+  const walks = robot.base !== "fixed" && robot.policies.find((p) => p.key === run?.policy)?.walks !== false;
   return (
     <section className="panel" data-testid="regression-tests">
       <h2 className="eyebrow">Regression tests</h2>

@@ -340,3 +340,40 @@ def test_a_model_named_like_a_robot_already_added_gets_a_free_key(tmp_path):
     model.write_text((example / "stick_biped.xml").read_text(encoding="utf-8"), encoding="utf-8")
 
     assert planned_key(model) != "stick_biped"
+
+
+_INERTIA = '<inertia ixx="0.001" iyy="0.001" izz="0.0001" ixy="0" ixz="0" iyz="0"/>'
+_LEG = '<geometry><cylinder radius="0.02" length="0.2"/></geometry>'
+_LEGS = f"""<?xml version="1.0"?>
+<robot name="two_legs">
+  <link name="base">
+    <inertial><mass value="3"/>{_INERTIA}</inertial>
+    <collision><geometry><box size="0.3 0.2 0.06"/></geometry></collision>
+  </link>
+  <joint name="left" type="revolute"><parent link="base"/><child link="left_leg"/>
+    <origin xyz="0 0.08 -0.03"/><axis xyz="0 1 0"/>
+    <limit lower="-1" upper="1" effort="9" velocity="8"/>
+  </joint>
+  <link name="left_leg">
+    <inertial><origin xyz="0 0 -0.1"/><mass value="0.3"/>{_INERTIA}</inertial>
+    <collision><origin xyz="0 0 -0.1"/>{_LEG}</collision>
+  </link>
+  <joint name="right" type="revolute"><parent link="base"/><child link="right_leg"/>
+    <origin xyz="0 -0.08 -0.03"/><axis xyz="0 1 0"/>
+  </joint>
+  <link name="right_leg"><collision><origin xyz="0 0 -0.1"/>{_LEG}</collision></link>
+</robot>
+"""
+
+
+def test_a_joint_without_a_limit_and_a_link_without_mass_are_said_not_fatal(tmp_path):
+    """Two slips common in exported URDFs: a joint with no <limit> and a link with no
+    <inertial>. The first is assumed like the other joints; the second is named."""
+    source = tmp_path / "two_legs.urdf"
+    source.write_text(_LEGS, encoding="utf-8")
+
+    result = import_robot(source, tmp_path / "out", register=False)
+
+    right = next(j for j in result.joints if j.name == "right")
+    assert right.torque_limit == 9 and "like its other joints" in right.limit_source
+    assert any("no <inertial>" in note and "right_leg" in note for note in result.notes)

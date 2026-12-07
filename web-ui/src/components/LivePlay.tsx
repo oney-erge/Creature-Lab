@@ -185,7 +185,7 @@ export function LivePlay({ robot, onClose }: Props) {
     if (!id) return;
     try {
       const saved = await api.liveSavePose(id);
-      setNote(`Saved as its default pose in ${saved.saved}.`);
+      setNote(`Saved as its default pose in ${saved.saved}. Run the check-up again to test it from this pose.`);
     } catch (e) {
       setNote(errorText(e));
     }

@@ -278,6 +278,20 @@ def _urdf_spec(
         bolted = True
 
     _tidy_materials(root)
+    # A link with parts but no <inertial> has no mass in the simulation: say so (a CAD export
+    # that dropped it changes how the robot falls, without a word otherwise).
+    massless = [
+        link.get("name", "?")
+        for link in root.findall("link")
+        if link.find("inertial") is None
+        and (link.find("visual") is not None or link.find("collision") is not None)
+    ]
+    if massless:
+        notes.append(
+            f"{len(massless)} link(s) have no <inertial> and so no mass here: "
+            f"{', '.join(massless[:6])}{' ...' if len(massless) > 6 else ''}. Add their mass and "
+            "inertia to the URDF if they are real parts."
+        )
     used: dict[str, Path] = {}
     missing, unconverted = [], []
     for element_name in ("visual", "collision"):
@@ -649,7 +663,13 @@ def _joint_actuators(model: mujoco.MjModel) -> dict[int, int]:
 
 
 def _known_limit(model: mujoco.MjModel, joint: int, actuator: int | None) -> float | None:
-    """The joint's torque limit if the model gives one: on the joint, or its actuator's."""
+    """The joint's torque limit if the model gives one: on the joint, or its actuator's. A limit
+    of zero (a URDF joint with no ``<limit effort>``) is no limit given: it is assumed."""
+    found = _given_limit(model, joint, actuator)
+    return found if found is not None and found > 0 else None
+
+
+def _given_limit(model: mujoco.MjModel, joint: int, actuator: int | None) -> float | None:
     if model.jnt_actfrclimited[joint] and float(abs(model.jnt_actfrcrange[joint]).max()) > 0:
         return float(abs(model.jnt_actfrcrange[joint]).max())
     if actuator is None:
@@ -1027,10 +1047,17 @@ def _import(
     unknown = [j for j, limit in known.items() if limit is None]
     names = [_name(model, mujoco.mjtObj.mjOBJ_JOINT, j) for j in joints]
     holding = _holding_torques(spec, pose, base_kind, names) if unknown else None
+    if holding is not None:
+        # A stand that blew up (a joint with no range, say) measures nothing, not NaN.
+        holding = np.nan_to_num(np.asarray(holding, dtype=float), nan=0.0, posinf=0.0, neginf=0.0)
     hardest = float(np.max(holding)) if holding is not None and len(holding) else 0.0
     mass = float(sum(model.body_mass))
-    if holding is not None and hardest <= 1e-9:
-        hardest = 0.01 * mass * 9.81  # nothing measured: a small, robot-sized torque
+    # A pose that needs almost no torque to hold (legs straight) says nothing about the motors:
+    # then a joint the file gives no limit is assumed like its other joints, and in any case
+    # never smaller than a robot-sized torque (it must not round to nothing).
+    says_nothing = hardest < 0.01 * mass * 9.81
+    hardest = max(hardest, 0.01 * mass * 9.81)
+    given = [value for value in known.values() if value]
 
     facts: list[JointFacts] = []
     kept, replaced, added, armatures = [], [], [], []
@@ -1041,7 +1068,12 @@ def _import(
         actuator = acts.get(joint)
         limit = known[joint]
         source_text = "the model"
-        if limit is None:
+        if limit is None and given and says_nothing:
+            # The file gives its other joints a limit (a URDF joint missing its <limit effort>):
+            # this one is assumed to be like them.
+            limit = max(given)
+            source_text = f"assumed: like its other joints (the largest given, {limit:g})"
+        elif limit is None:
             needed = float(holding[index]) if holding is not None else 0.0
             limit = max(_ASSUMED_MARGIN * needed, _ASSUMED_FLOOR * hardest)
             source_text = (
@@ -1139,7 +1171,7 @@ def _import(
     if not any(assets.iterdir()):
         assets.rmdir()
 
-    maker_text = maker or "Unknown (imported)"
+    maker_text = maker or f"Imported from {path.name}"
     text = _pack_text(
         key=key,
         title=title,

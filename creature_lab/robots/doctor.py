@@ -70,6 +70,8 @@ class Diagnosis:
     nominal: TrialRun
     attempts: list[Attempt] = field(default_factory=list)
     elapsed_s: float = 0.0
+    #: Where the pack differs from the policy's own record of its training (exact, when present).
+    recorded: list[str] = field(default_factory=list)
 
     @property
     def fixes(self) -> list[Attempt]:
@@ -88,9 +90,23 @@ class Diagnosis:
         if self.status == "walks":
             return f"{head}. Nothing to fix."
         lines = [f"{head}."]
+        if self.recorded:
+            # The policy file says how it was trained: that beats any guess below.
+            lines.append("The policy records how it was trained, and the pack differs:")
+            lines += [f"  - {line}" for line in self.recorded]
+            lines.append(
+                "Fix: use the policy's own values (`creature-lab robots init FOLDER --force` "
+                "writes them into robot.toml)."
+            )
+            if self.fixes:
+                lines.append("Changing one setting at a time also found:")
         if self.fixes:
             best = self.fixes[0]
-            lines.append(f"Fix: {best.trial.words}. With only that corrected it {best.run.text()}.")
+            lead = "  " if self.recorded else ""
+            lines.append(
+                f"{lead}{'Closest guess' if self.recorded else 'Fix'}: {best.trial.words}. "
+                f"With only that corrected it {best.run.text()}."
+            )
             lines.append(f"  Change: {best.trial.hint}")
             for other in self.fixes[1:3]:
                 lines.append(f"  Also works: {other.trial.words} ({other.run.text()}).")
@@ -127,6 +143,7 @@ class Diagnosis:
             "policy": self.policy,
             "seconds": self.seconds,
             "status": self.status,
+            "recorded_differences": self.recorded,
             "nominal": run(self.nominal),
             "fixes": [
                 {"key": a.trial.key, "words": a.trial.words, "hint": a.trial.hint}
@@ -333,6 +350,65 @@ def run_trial(
     return TrialRun(result.fell, result.stalled, float(result.distance_m), walks)
 
 
+def recorded_differences(pack: Pack, policy: str) -> list[str]:
+    """Where the pack says something else than the policy's own record of its training (mjlab
+    writes the joint order, the action scales and the default pose into the ONNX file). Empty
+    when the policy records nothing, or everything agrees."""
+    from creature_lab.robots.packinit import read_policy
+
+    entry = next((p for p in pack.spec.policies if p.key == policy), None)
+    if entry is None or not entry.file:
+        return []
+    try:
+        meta = read_policy(pack.folder / entry.file)
+    except Exception:  # an unreadable file is the doctor's trial run to report, not this check
+        return []
+    joints = pack.spec.joints
+    names = list(joints)
+    found: list[str] = []
+    order = names
+    if meta.joint_names and set(meta.joint_names) == set(names):
+        if meta.joint_names != names:
+            pairs = zip(meta.joint_names, names, strict=True)
+            at = next(i for i, (a, b) in enumerate(pairs) if a != b)
+            found.append(
+                f"Joint order: the policy's joint {at} is {meta.joint_names[at]}, the pack's is "
+                f"{names[at]}. List [joints] in the policy's order."
+            )
+        order = meta.joint_names
+    if meta.action_scale and len(meta.action_scale) == len(order):
+        off = []
+        for name, want in zip(order, meta.action_scale, strict=True):
+            have = joints[name].action_scale or pack.spec.action_scale
+            if want and have is not None and abs(have - want) > 0.01 * abs(want):
+                off.append((name, have, want))
+        if off:
+            ratios = [have / want for _, have, want in off]
+            same = len(off) > 1 and max(ratios) - min(ratios) < 0.01 * abs(ratios[0])
+            how = (
+                f"every one is {ratios[0]:.3g} times the policy's"
+                if same and len(off) == len(order)
+                else f"{len(off)} of {len(order)} joints differ"
+            )
+            name, have, want = off[0]
+            found.append(
+                f"Action scale: {how} (for example {name}: {have:g} here, {want:g} in the policy)."
+            )
+    if meta.default_pos and len(meta.default_pos) == len(order):
+        off = [
+            (name, joints[name].default, want)
+            for name, want in zip(order, meta.default_pos, strict=True)
+            if abs(joints[name].default - want) > 0.01
+        ]
+        if off:
+            name, have, want = off[0]
+            found.append(
+                f"Default pose: {len(off)} joint(s) differ (for example {name}: {have:g} here, "
+                f"{want:g} in the policy)."
+            )
+    return found
+
+
 def diagnose(
     pack: Pack,
     policy: str,
@@ -347,6 +423,7 @@ def diagnose(
     say("walking it as the pack says")
     nominal = runner(pack, policy, pack.spec, seconds)
     result = Diagnosis(pack.spec.key, policy, seconds, nominal)
+    result.recorded = recorded_differences(pack, policy)
     if not nominal.walks:
         for trial in hypotheses(pack):
             say(f"trying: {trial.words}")
