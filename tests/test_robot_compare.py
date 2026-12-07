@@ -430,3 +430,11 @@ def test_the_card_command_writes_the_svg_and_prints_the_claim(good, tmp_path):
 def test_the_card_command_explains_a_missing_folder(tmp_path):
     result = runner.invoke(robots_app, ["card", str(tmp_path / "nope")])
     assert result.exit_code == 2 and "no check-up results" in result.stdout
+
+
+def test_an_old_check_up_message_names_the_way_out(good):
+    checkup, _ = good
+
+    comparison = compare_checkups(checkup.model_copy(update={"inputs": None}), checkup)
+
+    assert "--allow-legacy" in comparison.summary()

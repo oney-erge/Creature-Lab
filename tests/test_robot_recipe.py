@@ -248,3 +248,58 @@ def test_the_assistant_saves_a_test_reruns_it_and_adds_a_checkpoint(lab):
     assert (
         tools.add_checkpoint("stick-biped", str(lab / "lean.onnx"), key="lean2")["key"] == "lean2"
     )
+
+
+# ---- pre-release polish ----------------------------------------------------------------------
+
+
+def test_the_robot_fingerprint_follows_the_model_not_the_packs_settings(lab):
+    from creature_lab.robots.checkup import robot_fingerprint
+
+    before = robot_fingerprint("stick_biped")
+    pack = lab / "pack"
+    toml = pack / "robot.toml"
+    toml.write_text(toml.read_text(encoding="utf-8") + "\n# a tidied comment\n", encoding="utf-8")
+    assert robot_fingerprint("stick_biped") == before  # a settings file edit is not a new robot
+
+    xml = pack / "stick_biped.xml"
+    xml.write_text(xml.read_text(encoding="utf-8") + "\n<!-- another model -->\n", encoding="utf-8")
+    assert robot_fingerprint("stick_biped") != before
+
+
+def test_a_checkpoint_whose_file_moved_or_was_overwritten_says_so_with_the_fix(lab):
+    test, _ = save_test(_run(lab, push_n=5.0))
+    (lab / "lean.onnx").rename(lab / "elsewhere.onnx")
+
+    with pytest.raises(RecipeError, match="no longer at") as moved:
+        run_test(test, "lean")
+    assert "checkpoint add stick_biped FILE --key lean --replace" in str(moved.value)
+    listed = runner.invoke(robots_app, ["checkpoint", "list"])
+    assert "no longer at" in " ".join(listed.stdout.split())
+
+    (lab / "elsewhere.onnx").rename(lab / "lean.onnx")
+    newer = np.array([2.0, 0.0, 0.0, 2.0, 0.0, 0.0])  # a later export, over the same file name
+    (lab / "lean.onnx").write_bytes(make_policy_module().policy_bytes(np.zeros((27, 6)), newer))
+    with pytest.raises(RecipeError, match="has changed since it was added"):
+        run_test(test, "lean")
+    add_checkpoint("stick_biped", lab / "lean.onnx", key="lean", replace=True)  # the fix works
+    assert run_test(test, "lean").status in ("regression", "pass", "fail", "inconclusive")
+
+
+def test_forgetting_the_sample_removes_only_the_samples_own_robot(tmp_path, monkeypatch):
+    from creature_lab.robots.catalog import all_robots
+    from creature_lab.robots.sample import forget_sample, run_sample
+
+    monkeypatch.setenv("CREATURE_LAB_ROBOTS_DIR", str(tmp_path / "cache"))
+    run_sample(tmp_path / "out")
+    assert "stick_biped" in all_robots() and "leaning" in checkpoints("stick_biped")
+
+    gone = forget_sample()
+
+    assert "stick_biped" not in all_robots() and checkpoints("stick_biped") == {}
+    assert any("robot list" in line for line in gone)
+    assert forget_sample() == []  # nothing left, and no error
+
+    # A Stick biped you added yourself has the same key: forgetting the sample leaves it.
+    register_pack(copy_example(tmp_path / "mine"))
+    assert forget_sample() == [] and "stick_biped" in all_robots()

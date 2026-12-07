@@ -78,6 +78,8 @@ export interface RobotInfo {
   checkup: CheckupSummary | null;
   /** "free" (stands on the floor) or "fixed" (bolted down, like an arm). */
   base?: "free" | "fixed";
+  /** True for a robot pack: a policy file of the person's can be added to it. */
+  acceptsCheckpoints?: boolean;
 }
 
 /** A joint of a live robot: its range, default angle and torque limit. */
@@ -280,6 +282,19 @@ export interface Featured {
   evidence: string[];
   fellPolicy: string;
   walkedPolicy: string;
+}
+
+/** A training run followed by `robots watch`: its checkpoints and which to keep. */
+export interface FollowedRun {
+  name: string;
+  checkpoints: string[];
+  cases: number;
+  baseline: string | null;
+  recommendation: string;
+  recommended: string | null;
+  /** For each case that got worse, the first checkpoint where it did. */
+  firstWorse: Record<string, string>;
+  updated: number;
 }
 
 /** A saved regression test, as the app lists it. */

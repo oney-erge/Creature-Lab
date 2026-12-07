@@ -65,6 +65,11 @@ def read(name: str) -> RegressionTest:
     return parse_test(path_of(name).read_text(encoding="utf-8"))
 
 
+def remove(name: str) -> None:
+    """Delete a saved test (the file in the tests folder; nothing else)."""
+    path_of(name).unlink()
+
+
 def card(name: str, test: RegressionTest) -> dict:
     reference = test.reference
     return {

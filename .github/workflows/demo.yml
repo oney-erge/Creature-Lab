@@ -33,7 +33,7 @@ jobs:
           cache-suffix: demo
       - run: uv python install 3.11
       - run: sudo apt-get update && sudo apt-get install -y libosmesa6
-      - run: uv sync --extra robots --extra web
+      - run: uv sync --extra robots --extra web --extra browser
       - name: Check up the robots
         run: |
           for robot in unitree_g1 unitree_g1_29dof unitree_h1; do
@@ -44,6 +44,18 @@ jobs:
           uv run creature-lab app --checkups outputs/checkup --export-static _site \
             --robot unitree_g1 --robot unitree_g1_29dof --robot unitree_h1
           touch _site/.nojekyll
+      - name: The first screen in a real browser (desktop, phone, no WebGL)
+        # A visitor lands on one recorded crash test: its sentence, stills and numbers must read at
+        # a phone's width and with WebGL off, and nothing may scroll sideways.
+        run: |
+          uv run playwright install --with-deps chromium
+          uv run python scripts/demo_smoke.py _site --shots demo-shots
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: demo-shots
+          path: demo-shots
+          if-no-files-found: ignore
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: _site

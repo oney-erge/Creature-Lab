@@ -64,6 +64,18 @@ build editor.
   - **Sandbox plug-ins**: the [disturbances and techniques](SANDBOX.md) you have loaded (a gust,
     the Moon's gravity, noisy sensors, smoothed actions, your own) are in the same menu. The ⚙
     button beside one shows its settings; change them and *Run with these settings*.
+- **Try the sample test.** At the foot of the robot list: one click adds the Stick biped that ships
+  in the package, saves a 5 N shove as a test, reruns it on a leaning checkpoint and opens the
+  failing replay with the test's result ("Regression") beside it. A few seconds, about fifteen the
+  first time (it also gives the robot a check-up). Nothing to download.
+- **Checkpoints over training.** A training run followed with `creature-lab robots watch` shows
+  here (outputs/watch, beside the check-ups): which checkpoint to keep, the chart of every case
+  across checkpoints, and where each first got worse ([guide](FOLLOW_A_RUN.md)).
+- **Side by side, the runs part at a time.** When two runs of one shove play together, the
+  timeline pins the shove and the first moment their lean differs by more than 8 degrees (click it
+  to jump there). The explanation separates *Measured in this run* from *Our reading of it*.
+- **No WebGL?** A browser that cannot draw the 3D view shows a note in its place; the sentence,
+  numbers, timeline and measurements stay.
 - **Regression tests.** *Save as regression test* keeps the replay you are watching as a file
   (the exact case, a pass rule, what the run did); saved tests rerun on any policy, or a
   checkpoint you add, and say pass, fixed, regression or inconclusive ([guide](REGRESSION_TESTS.md)).

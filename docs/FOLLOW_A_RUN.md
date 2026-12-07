@@ -58,7 +58,9 @@ fixes two shove timings and breaks a third, which is the kind of trade-off a rew
 - It reads `.onnx` files only (a `.pt` checkpoint needs exporting by your training framework), and a
   checkpoint appears when the file does: mjlab exports when training ends; to get one at every save,
   call your framework's ONNX export in its save step.
-- It does not read the training reward, so it cannot chart reward beside robustness.
+- It does not read the training reward, so it cannot chart reward beside robustness. The app
+  shows the chart and recommendation under *Checkpoints over training* (the folder must be
+  `outputs/watch/<run>`, beside the check-ups, the default).
 - The suite is small on purpose. For a full picture of one checkpoint use `robots checkup`.
 - A checkpoint that does not suit the robot's pack (a different observation) fails every case:
   check it with [the doctor](ROBOT_PACKS.md) first.

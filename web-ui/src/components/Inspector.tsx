@@ -9,7 +9,9 @@ import type {
   RunCard,
   RunDetail,
   SandboxCheckup,
+  TestResult,
 } from "../types";
+import { FollowedRuns } from "./FollowedRuns";
 import { RegressionPanel } from "./RegressionTests";
 import { OwnShoveControls, PluginOption, ProveAFixPanel, ShareButton } from "./Sandbox";
 
@@ -42,6 +44,8 @@ interface Props {
     onReload: () => void;
     /** A checkpoint was added: the robot list has a new policy. */
     onRobotsChanged: () => void;
+    /** The result of the sample just run, shown under its saved test. */
+    sampleResult?: { file: string; result: TestResult } | null;
   };
 }
 
@@ -319,8 +323,16 @@ export function Inspector({
         <section className="panel" data-testid="explanation">
           <h2 className="eyebrow">What happened · {run.title}</h2>
           <p className={`verdict tone-${outcomeTone(run.outcome, run.stalled)}`}>{run.verdict}</p>
-          {run.causeText && <p className="body">{run.causeText}</p>}
+          {run.evidence.length > 0 && (
+            <h3 className="eyebrow sub">Measured in this run</h3>
+          )}
           {run.evidence.length > 0 && <Evidence run={run} />}
+          {run.causeText && (
+            <>
+              <h3 className="eyebrow sub">Our reading of it</h3>
+              <p className="body">{run.causeText}</p>
+            </>
+          )}
           {run.outcome === "walked" && run.events.pushAt !== null && (
             <p className="muted small">Peak lean {run.peakTiltDeg}° (a fall is past 60°).</p>
           )}
@@ -357,12 +369,14 @@ export function Inspector({
           </ul>
         </section>
       )}
+      {sandbox && <FollowedRuns robot={robot.key} />}
       {sandbox && (
         <RegressionPanel
           robot={robot}
           run={run}
           onWatch={onRun}
           onRobotsChanged={sandbox.onRobotsChanged}
+          preset={sandbox.sampleResult ?? null}
         />
       )}
       {sandbox && (

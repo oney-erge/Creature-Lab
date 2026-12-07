@@ -109,19 +109,15 @@ class CheckupInputs(StrictModel):
 
 
 def robot_fingerprint(robot: str) -> str | None:
-    """A hash of the robot's model file (and its pack file), or None when it is not on disk."""
+    """A hash of the robot's model file, or None when it is not on disk.
+
+    The model only, not the pack's ``robot.toml``: a release that tidies a bundled pack's file
+    must not make every saved test inconclusive. (A real change of what a policy is told shows up
+    as a different result, and ``robots validate --trace`` finds it.)"""
     from creature_lab.robots.fetch import robot_dir
 
-    info = robot_info(robot)
-    folder = robot_dir(robot)
-    digest = hashlib.sha256()
-    found = False
-    for name in (info.staging.model_file, "robot.toml"):
-        path = folder / name
-        if path.is_file():
-            digest.update(name.encode("utf-8") + b"|" + path.read_bytes())
-            found = True
-    return digest.hexdigest() if found else None
+    path = robot_dir(robot) / robot_info(robot).staging.model_file
+    return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
 
 
 def simulator_version() -> str | None:

@@ -1109,11 +1109,21 @@ def sample_command(
     out: Annotated[
         Path, typer.Option("--out", help="Where to write the test and the runs.")
     ] = Path("outputs") / "sample",
+    forget: Annotated[
+        bool,
+        typer.Option(
+            "--forget", help="Undo the sample: remove the Stick biped and its checkpoint."
+        ),
+    ] = False,
 ) -> None:
     """The whole workflow on a sample robot that ships with Creature Lab: shove it, save the run
     as a test, rerun the test on a second checkpoint. No download, about ten seconds."""
-    from creature_lab.robots.sample import run_sample
+    from creature_lab.robots.sample import forget_sample, run_sample
 
+    if forget:
+        gone = forget_sample()
+        console.print("Removed " + ", ".join(gone) + "." if gone else "Nothing to remove.")
+        return
     _require_extra()
     result = run_sample(out, progress=lambda m: console.print(f"  {m}"))
     colour = "red" if result.status in ("regression", "fail", "still_failing") else "green"
@@ -1306,10 +1316,15 @@ def checkpoint_list(
             "No checkpoints added. Add one: creature-lab robots checkpoint add ROBOT FILE"
         )
         return
-    table = Table("Robot", "Name", "File", "Hash")
+    from creature_lab.robots.checkpoints import health
+
+    table = Table("Robot", "Name", "File", "Hash", "State")
     for key, entries in sorted(found.items()):
         for name, entry in sorted(entries.items()):
-            table.add_row(key, name, entry["file"], entry["sha256"][:12])
+            state, words = health(entry)
+            table.add_row(key, name, entry["file"], entry["sha256"][:12], state if words else "ok")
+            if words:
+                console.print(f"[yellow]{name}: {words}. Add it again with --replace.[/yellow]")
     console.print(table)
 
 

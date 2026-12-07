@@ -83,6 +83,27 @@ export function featuredRun(runs: RunCard[]): RunCard | undefined {
   );
 }
 
+/**
+ * When two lean-angle series (one value per frame, the same length) first differ by more than
+ * `gapDeg` after `fromS` seconds: the first observable difference between two runs of one shove.
+ * Null when they never do, or are not comparable.
+ */
+export function firstDifference(
+  a: number[],
+  b: number[],
+  duration: number,
+  fromS: number,
+  gapDeg = 8,
+): number | null {
+  const n = Math.min(a.length, b.length);
+  if (n < 2 || duration <= 0) return null;
+  for (let i = 0; i < n; i++) {
+    const t = (duration * i) / (n - 1);
+    if (t >= fromS && Math.abs((a[i] ?? 0) - (b[i] ?? 0)) > gapDeg) return t;
+  }
+  return null;
+}
+
 export const KIND_LABEL: Record<string, string> = {
   baseline: "Walks",
   shove: "Shoves",

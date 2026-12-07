@@ -207,3 +207,19 @@ def test_the_assistant_can_ask_why_a_policy_does_not_walk(pack, tmp_path):
     json.dumps(answer)  # an MCP answer must be plain JSON
     assert answer["ran"] and answer["status"] == "no_single_fix"
     assert "No single change makes it walk" in answer["summary"] and answer["attempts"]
+
+
+def test_several_values_of_one_setting_that_walk_say_the_best_is_not_certain(pack):
+    def fake(pack_, policy, spec, seconds):
+        names = [a for a in (spec.action_scale,) if a]
+        scale = spec.joints[next(iter(spec.joints))].action_scale or spec.action_scale
+        original = (
+            pack.spec.joints[next(iter(pack.spec.joints))].action_scale or pack.spec.action_scale
+        )
+        return WALKS if scale != original and scale < original and names is not None else FELL
+
+    result = diagnose(pack, "stand", runner=fake)
+
+    keys = {a.trial.key for a in result.fixes}
+    assert {"action_scale_0.5", "action_scale_0.25"} <= keys
+    assert "Several values of the same setting walk" in result.summary()

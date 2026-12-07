@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { pairName } from "../format";
+import { firstDifference, pairName } from "../format";
 import { formatTime, type Playback } from "../playback";
 import type { RunDetail } from "../types";
 
@@ -35,6 +35,11 @@ export function Timeline({ playback, run, other = null }: Props) {
   const x = (t: number) => (duration > 0 ? (W * t) / duration : 0);
   const events = run?.events;
   const slow = state.rate < 0.99;
+  // Where the two policies first part ways after the shove: pinned on the shared timeline.
+  const diffAt =
+    run && other && events?.pushAt != null
+      ? firstDifference(run.tilt, other.tilt, duration, events.pushAt)
+      : null;
 
   return (
     <section className="timeline" aria-label="Timeline">
@@ -116,6 +121,9 @@ export function Timeline({ playback, run, other = null }: Props) {
           {events?.fallAt != null && (
             <line x1={x(events.fallAt)} x2={x(events.fallAt)} y1="0" y2={H} className="fall-mark" />
           )}
+          {diffAt != null && (
+            <line x1={x(diffAt)} x2={x(diffAt)} y1="0" y2={H} className="diff-mark" />
+          )}
           {other && <polyline points={pathFor(other.tilt)} className="tilt b" />}
           {run && <polyline points={pathFor(run.tilt)} className="tilt" />}
           <rect x="0" y={H + 2} width={W} height="5" rx="2.5" className="rail" />
@@ -147,7 +155,15 @@ export function Timeline({ playback, run, other = null }: Props) {
       <div className="legend">
         {events?.pushAt != null && (
           <span>
-            <i className="swatch push" /> Shove
+            <i className="swatch push" /> Shove at {formatTime(events.pushAt)}
+          </span>
+        )}
+        {diffAt != null && (
+          <span>
+            <i className="swatch diff" /> The runs part at{" "}
+            <button type="button" className="link" onClick={() => playback.seek(diffAt)}>
+              {formatTime(diffAt)}
+            </button>
           </span>
         )}
         <span>

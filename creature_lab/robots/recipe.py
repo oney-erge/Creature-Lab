@@ -400,6 +400,17 @@ def _attempt(
         raise RecipeError(
             f"{info.title} is not downloaded: run `creature-lab robots fetch {test.robot}`"
         )
+    from creature_lab.robots.checkpoints import checkpoints as added
+    from creature_lab.robots.checkpoints import health
+
+    entry = added(test.robot).get(policy)
+    if entry is not None:
+        state, words = health(entry)
+        if state != "ok":
+            raise RecipeError(
+                f"checkpoint {policy}: {words}. Add it again: "
+                f"creature-lab robots checkpoint add {test.robot} FILE --key {policy} --replace"
+            )
     folder = None if out_dir is None else Path(out_dir) / policy
     scenario = test.scenario(policy)
     try:

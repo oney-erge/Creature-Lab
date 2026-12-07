@@ -29,6 +29,9 @@ interface Props {
   onBuild: (preset: string) => void;
   buildNote: string | null;
   onAddRobot: () => void;
+  /** Run the sample workflow (not offered in a recorded copy). */
+  onSample?: () => void;
+  sampling?: boolean;
 }
 
 const PRESETS = [
@@ -73,6 +76,8 @@ export function Library({
   onBuild,
   buildNote,
   onAddRobot,
+  onSample,
+  sampling = false,
 }: Props) {
   const robot = robots.find((r) => r.key === selected);
   const [filter, setFilter] = useState<Filter>("all");
@@ -110,6 +115,12 @@ export function Library({
         {!STATIC && (
           <button type="button" className="add-robot" onClick={onAddRobot}>
             <span aria-hidden="true">+</span> Add your own robot
+          </button>
+        )}
+        {!STATIC && onSample && (
+          <button type="button" className="add-robot" disabled={sampling} onClick={onSample}>
+            <span aria-hidden="true">▶</span>{" "}
+            {sampling ? "Running the sample…" : "Try the sample test"}
           </button>
         )}
       </section>
