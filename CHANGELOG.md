@@ -1,7 +1,29 @@
 # Changelog
 
-## Unreleased
+## 0.7.1 (2026-12-07)
 
+- **Why it fell, in plain words.** Each run is labelled *Foot slid, stayed down*, *Pushed over, back
+  up in 1.2 s* or *Stopped moving at 0.7 m* in the run list, on the replay and side by side; the
+  explanation's heading names the reading. When no one cause shows, the label is the outcome alone.
+- **The sample tells the truth.** Its leaning checkpoint used to fall over by itself at 0.9 s, a
+  second before the shove. It now stands on its own and falls to the shove, which is 12 N (the
+  stand-still policy holds up to 16 N; the leaning one falls from 10 N), and a test checks that
+  story. A saved test's two runs are each other's twin, so the sample's replay offers **See both side
+  by side** with the moment they part pinned.
+- **Keyboard, less motion, no colour needed.** Space or K plays and pauses the replay and the arrow
+  keys move a second, wherever the focus is not already using the key. With reduced motion set,
+  animations stop as well as transitions. The second run's line is dashed, a get-up mark dotted
+  and a fell-and-got-up dot half filled, so none is told apart by colour alone.
+  `scripts/app_access_smoke.py` (a new CI job) does the first minute in a real browser by keyboard
+  only, with reduced motion and checks the colour-free cues; `scripts/demo_smoke.py` plays the demo
+  from the keyboard and checks it with reduced motion.
+- **The app no longer dies on a Linux computer with no display.** MuJoCo's default way to draw (a
+  GLFW window) aborts the whole process there the first time it draws, and the app draws a
+  thumbnail for every run. Creature Lab now picks OSMesa or EGL before MuJoCo loads when one is
+  installed (`MUJOCO_GL` you set is left alone), and otherwise skips pictures instead of drawing.
+  Found by the new browser check on CI.
+- **One walkthrough.** [`docs/WALKTHROUGH.md`](docs/WALKTHROUGH.md) goes from the recorded crash
+  test to the sample to your own robot; the README, the docs index and the demo link to it.
 - **A saved test holds across systems.** The robot's fingerprint ignores line endings in a text
   model file, so a test saved from a Windows checkout (CRLF) matches the same robot installed from
   the package (LF); before, it was inconclusive with "not the one this test was made with". That

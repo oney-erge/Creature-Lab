@@ -82,9 +82,11 @@ cd Creature-Lab
 ```
 
 Either way it installs prebuilt packages only (no compiler, about 300 MB) and opens the app. Press
+**Try the sample test** for a first result in about fifteen seconds with nothing downloaded, or
 **Download and check up** on the Unitree G1 and accept its license. On a laptop, the download and the
 whole check-up (40 shoves, then uneven ground, weak motors, late commands, slippery floors and loads)
-took 47 s from an empty cache.
+took 47 s from an empty cache. [The walkthrough](docs/WALKTHROUGH.md) goes from the recorded crash
+test to the sample to your own robot.
 
 Nothing to install: [try the recorded demo online](https://oneyerge.com/Creature-Lab/) (three
 Unitree robots' check-ups in 3D), or [open the sandbox notebook in Colab](https://colab.research.google.com/github/oney-erge/Creature-Lab/blob/main/examples/sandbox.ipynb),

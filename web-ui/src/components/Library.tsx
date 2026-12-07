@@ -1,6 +1,6 @@
 import { useState, type KeyboardEvent } from "react";
 import { STATIC, api } from "../api";
-import { type Filter, groupRuns, matchesFilter, outcomeTone } from "../format";
+import { type Filter, groupRuns, matchesFilter, outcomeLabel, outcomeTone } from "../format";
 import type { RobotInfo, RunCard } from "../types";
 
 /** A picture from the server that falls back to a plain tile when it cannot be rendered. */
@@ -157,7 +157,7 @@ export function Library({
                   <span className="run-text">
                     <span className="run-title">{run.title}</span>
                     <span className="run-policy">{run.policyTitle}</span>
-                    <span className={`chip ${outcomeTone(run.outcome, run.stalled)}`}>{run.outcomeText}</span>
+                    <span className={`chip ${outcomeTone(run.outcome, run.stalled)}`}>{outcomeLabel(run)}</span>
                   </span>
                 </button>
               ))}

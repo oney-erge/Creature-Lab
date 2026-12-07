@@ -12,7 +12,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from creature_lab.robots.analysis import RunAnalysis, analyze
+from creature_lab.robots.analysis import RunAnalysis, analyze, cause_words
 from creature_lab.robots.catalog import all_robots, robot_info
 from creature_lab.robots.checkup import Checkup, twin_key
 from creature_lab.robots.types import RobotRun
@@ -63,6 +63,7 @@ class RunEntry:
             "outcome": a.outcome,
             "stalled": a.stalled,
             "outcomeText": _outcome_text(a, info.policy(self.policy).walks),
+            "causeWords": cause_words(a.cause) if a.outcome != "walked" else None,
             "verdict": a.verdict,
             "fallAt": a.fall_time_s,
             "recoveredAt": a.recovered_time_s,
@@ -111,7 +112,7 @@ def _outcome_text(analysis: RunAnalysis, walks: bool = True) -> str:
         if analysis.distance_m < 0.25:
             return "Stayed up, barely moved"
         if analysis.stalled:
-            return f"Stopped at {analysis.distance_m:.1f} m"
+            return f"Stopped moving at {analysis.distance_m:.1f} m"
         return f"Walked {analysis.distance_m:.1f} m"
     if analysis.outcome == "fell_and_got_up" and analysis.recovered_time_s is not None:
         return f"Back up in {analysis.recovered_time_s - (analysis.fall_time_s or 0):.1f} s"
@@ -299,6 +300,15 @@ class Library:
         scenario = meta["scenario"]
         entry = self._entry(Path(folder), scenario["robot"], scenario["policy"])
         entry.is_test = True
+        # The test's other run (the reference beside the candidate) is its twin, so the replay
+        # offers both side by side with the moment they part pinned.
+        siblings = sorted(
+            p.parent
+            for p in Path(folder).parent.glob("*/robot_run.json")
+            if p.parent.resolve() != Path(folder).resolve()
+        )
+        entry.pairs = [_run_id(s) for s in siblings]
+        entry.pair = entry.pairs[0] if entry.pairs else None
         return entry
 
     def _test_run_folders(self) -> list[Path]:

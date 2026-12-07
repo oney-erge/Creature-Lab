@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { decodeOverlay, decodePoses } from "../decode";
-import { outcomeTone } from "../format";
+import { outcomeLabel, outcomeTone } from "../format";
 import type { Playback } from "../playback";
 import { canRecordClip, clipFileName, clipWindow, recordClip, saveBlob } from "../clip";
 import { prefersReducedMotion } from "../prefs";
@@ -210,7 +210,7 @@ export function Stage({ source, run, playback, follower = false, label }: Props)
         <span className="hud-robot">{source.title.toUpperCase()}</span>
         {run && (label ?? run.policyTitle) !== source.title && <span>{label ?? run.policyTitle}</span>}
       </div>
-      {run && <div className={`hud tr badge-${tone}`}>{run.outcomeText}</div>}
+      {run && <div className={`hud tr badge-${tone}`}>{outcomeLabel(run)}</div>}
       {lite && (
         <div className="hud lite" role="status">
           Simplified view: this computer is drawing 3D without graphics acceleration.

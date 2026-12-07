@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { firstDifference, pairName } from "../format";
 import { formatTime, type Playback } from "../playback";
 import type { RunDetail } from "../types";
@@ -16,6 +16,17 @@ function pathFor(tilt: number[]): string {
       return `${x.toFixed(1)},${y.toFixed(1)}`;
     })
     .join(" ");
+}
+
+function isReplayKey(key: string): boolean {
+  return key === " " || key === "k" || key === "K" || key === "ArrowLeft" || key === "ArrowRight";
+}
+
+/** True when the focused element uses these keys itself (a field, a slider, a button, a link). */
+export function ownsKeys(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  return !!target.closest("input, textarea, select, button, a[href], [role='slider'], [role='tab']");
 }
 
 interface Props {
@@ -41,6 +52,25 @@ export function Timeline({ playback, run, other = null }: Props) {
       ? firstDifference(run.tilt, other.tilt, duration, events.pushAt)
       : null;
 
+  // The replay from the keyboard, wherever the focus is not already using the key: Space or K
+  // plays and pauses, the arrow keys move a second (the position slider steps finer when focused).
+  useEffect(() => {
+    if (!run) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (!isReplayKey(event.key) || ownsKeys(event.target)) return;
+      if (document.querySelector('[aria-modal="true"]')) return;
+      event.preventDefault();
+      if (event.key === " " || event.key === "k" || event.key === "K") playback.toggle();
+      else {
+        const now = playback.getSnapshot().time;
+        playback.seek(Math.max(0, Math.min(duration, now + (event.key === "ArrowLeft" ? -1 : 1))));
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [run, playback, duration]);
+
   return (
     <section className="timeline" aria-label="Timeline">
       <div className="timeline-bar">
@@ -49,6 +79,8 @@ export function Timeline({ playback, run, other = null }: Props) {
           className="play"
           onClick={() => playback.toggle()}
           aria-label={state.playing ? "Pause" : "Play"}
+          aria-keyshortcuts="Space K"
+          title={state.playing ? "Pause (Space)" : "Play (Space)"}
           disabled={!run}
         >
           {state.playing ? (

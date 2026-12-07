@@ -833,7 +833,7 @@ def create_app(
     @app.post("/api/sample")
     def run_the_sample() -> dict:
         """The whole workflow on the sample robot that ships in the package, so a first visit has
-        something to look at: the robot is added, a 5 N shove is saved as a test, the test is rerun
+        something to look at: the robot is added, a 12 N shove is saved as a test, the test is rerun
         on a leaning checkpoint, and the robot gets a check-up so its page has runs. A few seconds
         for the test, about fifteen for the check-up (once)."""
         from creature_lab.robots.checkup import run_checkup

@@ -6,7 +6,9 @@ The exported demo is what a visitor meets first (``creature-lab app --export-sta
 one recorded crash test: a headline sentence, a still of each run and the numbers behind it. This
 script serves an exported folder, opens it in headless Chromium three ways and checks that the
 sentence, the stills and the numbers are there and readable, that nothing scrolls sideways on a
-phone, and that no unexpected error reaches the console. It saves a screenshot of each.
+phone, and that no unexpected error reaches the console. At desktop width it also plays the crash
+test from the keyboard alone, and once more with the system asking for reduced motion, where
+nothing may move until asked. It saves a screenshot of each.
 
 Usage
 -----
@@ -41,17 +43,58 @@ _NOISE = (
     "favicon",
 )
 
-#: (name, viewport, extra Chromium arguments, whether the page has WebGL)
+#: (name, viewport, extra Chromium arguments, whether the page has WebGL, reduced motion)
 CASES = [
-    ("desktop", {"width": 1280, "height": 800}, [], True),
-    ("phone", {"width": 390, "height": 844}, [], True),
+    ("desktop", {"width": 1280, "height": 800}, [], True, False),
+    ("phone", {"width": 390, "height": 844}, [], True, False),
     (
         "phone-no-webgl",
         {"width": 390, "height": 844},
         ["--disable-3d-apis", "--disable-webgl"],
         False,
+        False,
     ),
+    ("desktop-reduced-motion", {"width": 1280, "height": 800}, [], True, True),
 ]
+
+
+def keyboard(page, name: str) -> list[str]:
+    """Tab to *Play the crash test* (every stop showing its focus) and play it with Enter."""
+    problems: list[str] = []
+    for _ in range(80):
+        page.keyboard.press("Tab")
+        info = page.evaluate(
+            """() => { const e = document.activeElement; const s = getComputedStyle(e);
+            return {text: (e.innerText || e.getAttribute('aria-label') || '').trim().slice(0, 40),
+                    ring: (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0)
+                          || s.boxShadow !== 'none',
+                    control: e.matches('a[href], button, input, select')}; }"""
+        )
+        if info["control"] and not info["ring"]:
+            problems.append(f"{name}: no visible focus on {info['text']!r}")
+        if "Play the crash test" in info["text"]:
+            page.keyboard.press("Enter")
+            page.wait_for_timeout(2000)
+            play = page.locator(".timeline .play")
+            if not play.count() or play.get_attribute("aria-label") != "Pause":
+                problems.append(f"{name}: Enter on 'Play the crash test' did not play it")
+            return problems
+    return [*problems, f"{name}: Tab never reached 'Play the crash test'"]
+
+
+def still(page, name: str) -> list[str]:
+    """With reduced motion: nothing plays or animates until the visitor asks."""
+    problems: list[str] = []
+    page.wait_for_timeout(2500)
+    play = page.locator(".timeline .play")
+    if play.count() and play.get_attribute("aria-label") != "Play":
+        problems.append(f"{name}: the replay plays by itself")
+    running = page.evaluate(
+        "document.getAnimations().filter(a => a.playState === 'running').length"
+    )
+    if running:
+        problems.append(f"{name}: {running} animations keep running")
+    return problems
 
 
 def _serve(folder: Path) -> tuple[http.server.ThreadingHTTPServer, int]:
@@ -106,12 +149,13 @@ def main() -> int:
     failures: list[str] = []
     try:
         with sync_playwright() as playwright:
-            for name, viewport, args, webgl in CASES:
+            for name, viewport, args, webgl, calm in CASES:
                 browser = playwright.chromium.launch(args=args)
                 context = browser.new_context(
                     viewport=viewport,
                     is_mobile=viewport["width"] < 600,
                     has_touch=viewport["width"] < 600,
+                    reduced_motion="reduce" if calm else "no-preference",
                 )
                 page = context.new_page()
                 errors: list[str] = []
@@ -126,7 +170,11 @@ def main() -> int:
                 )
                 page.goto(f"http://127.0.0.1:{port}/index.html")
                 problems = check(page, name, webgl)
+                if calm:
+                    problems += still(page, name)
                 page.screenshot(path=str(options.shots / f"{name}.png"))
+                if name == "desktop":
+                    problems += keyboard(page, name)
                 # Without WebGL the browser itself logs that it cannot make a context (filtered as
                 # noise above); nothing else may go wrong, and the page must still say its piece.
                 problems += [f"{name}: console error: {text}" for text in errors]

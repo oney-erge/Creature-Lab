@@ -1,4 +1,4 @@
-import { compareSentence, conditionStatus, did, dotLabel, dotsFor, limitText, outcomeTone, severity, totals, whatIfSentence } from "../format";
+import { compareSentence, conditionStatus, did, dotLabel, dotsFor, limitText, outcomeLabel, outcomeTone, severity, totals, whatIfSentence } from "../format";
 import type {
   CheckupSummary,
   OwnShove,
@@ -127,7 +127,7 @@ function CompareVerdict({ run, twin, onCompare }: { run: RunDetail; twin: RunCar
         {(same ? [original, changed] : [run, twin]).map((r) => (
           <li key={r.id}>
             <span className="versus-name">{same ? (r.whatIf ?? "The original run") : r.policyTitle}</span>
-            <span className={`chip ${outcomeTone(r.outcome, r.stalled)}`}>{r.outcomeText}</span>
+            <span className={`chip ${outcomeTone(r.outcome, r.stalled)}`}>{outcomeLabel(r)}</span>
           </li>
         ))}
       </ul>
@@ -329,7 +329,7 @@ export function Inspector({
           {run.evidence.length > 0 && <Evidence run={run} />}
           {run.causeText && (
             <>
-              <h3 className="eyebrow sub">Our reading of it</h3>
+              <h3 className="eyebrow sub">Our reading of it{run.causeWords ? `: ${run.causeWords}` : ""}</h3>
               <p className="body">{run.causeText}</p>
             </>
           )}

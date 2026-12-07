@@ -202,6 +202,10 @@ def test_the_sample_runs_from_the_app_and_gives_a_first_visit_something_to_repla
     assert robots["stick_biped"]["hasResults"] and robots["stick_biped"]["acceptsCheckpoints"]
     detail = client.get(f"/api/runs/{data['runs']['leaning']}").json()
     assert detail["outcome"] != "walked"
+    # The test's two runs are each other's twin, so the replay can show both with the pin.
+    assert detail["pair"] == data["runs"]["stand"]
+    twin = client.get(f"/api/runs/{data['runs']['stand']}").json()
+    assert twin["pair"] == data["runs"]["leaning"] and twin["outcome"] == "walked"
     assert [t["file"] for t in client.get("/api/tests").json()["tests"]] == [data["file"]]
     again = client.post("/api/sample")  # nothing breaks the second time, and no second check-up
     assert again.status_code == 200 and again.json()["status"] == "regression"

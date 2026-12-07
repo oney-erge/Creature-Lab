@@ -52,11 +52,15 @@ export function DemoBanner({
         </button>
       </div>
       <p className="muted small">
-        Recorded in simulation (MuJoCo), not on hardware. To crash-test your own policy:{" "}
-        <a href="https://github.com/oney-erge/Creature-Lab#readme" target="_blank" rel="noopener noreferrer">
-          install Creature Lab
+        Recorded in simulation (MuJoCo), not on hardware. To crash-test your own policy,{" "}
+        <a
+          href="https://github.com/oney-erge/Creature-Lab/blob/main/docs/WALKTHROUGH.md"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          follow the walkthrough
         </a>
-        .
+        : a sample test in fifteen seconds, then your robot.
       </p>
     </section>
   );

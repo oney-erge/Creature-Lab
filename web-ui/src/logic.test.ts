@@ -18,6 +18,7 @@ import {
   featuredRun,
   groupRuns,
   limitText,
+  outcomeLabel,
   outcomeTone,
   changeLine,
   firstDifference,
@@ -270,6 +271,19 @@ const card = (over: Partial<RunCard>): RunCard => ({
   whatIf: null,
   whatIfShort: null,
   ...over,
+});
+
+describe("plain-word outcome labels", () => {
+  it("says why it fell before what happened, and only the outcome when nothing fell", () => {
+    expect(outcomeLabel(card({ outcome: "fell", outcomeText: "Stayed down", causeWords: "Foot slid" }))).toBe(
+      "Foot slid, stayed down",
+    );
+    expect(
+      outcomeLabel(card({ outcome: "fell_and_got_up", outcomeText: "Back up in 1.2 s", causeWords: "Pushed over" })),
+    ).toBe("Pushed over, back up in 1.2 s");
+    expect(outcomeLabel(card({ outcome: "fell", outcomeText: "Stayed down", causeWords: null }))).toBe("Stayed down");
+    expect(outcomeLabel(card({}))).toBe("Walked 1.7 m");
+  });
 });
 
 describe("formatting results", () => {
