@@ -7,7 +7,7 @@ from creature_lab.schema import (
     TaskSpec,
 )
 
-VERSION = "0.7.0"
+VERSION = "0.7.1"
 
 __all__ = [
     "VERSION",
