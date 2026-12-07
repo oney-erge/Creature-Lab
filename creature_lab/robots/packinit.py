@@ -82,6 +82,31 @@ def read_policy(path: Path) -> Metadata:
     )
 
 
+def find_exported_policy(run: Path) -> Path:
+    """The newest exported policy (.onnx, else .npz) in a training run's folder, looking up to
+    two folders down (mjlab writes ``<run>.onnx`` beside its checkpoints). A checkpoint
+    (``model_1500.pt``) is not a policy file: it is exported first, by the training framework."""
+    run = Path(run).expanduser()
+    if not run.is_dir():
+        raise ValueError(f"{run} is not a folder")
+    found: list[Path] = []
+    for suffix in (".onnx", ".npz"):
+        found = [
+            path
+            for pattern in (f"*{suffix}", f"*/*{suffix}", f"*/*/*{suffix}")
+            for path in run.glob(pattern)
+            if path.is_file()
+        ]
+        if found:
+            break
+    if not found:
+        raise ValueError(
+            f"no exported policy (.onnx or .npz) in {run}: mjlab writes one when training ends; "
+            "otherwise export the checkpoint with your training framework's play or export step"
+        )
+    return max(found, key=lambda path: path.stat().st_mtime)
+
+
 def _fmt(value: float) -> str:
     return f"{float(value):.6g}"
 

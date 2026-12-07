@@ -114,6 +114,9 @@ uv run creature-lab validate examples/tripod.json --task examples/crawl_forward.
   browser never names a path for a test: it sends a test's text or a plain file name inside that
   folder. A checkpoint's file is typed by the person, like an added robot's folder, behind the
   same guard header and checks.
+- `creature_lab/robots/doctor.py` and `trace.py` find why a pack's policy does not walk: the
+  doctor corrects one suspected setting at a time on a copy of the spec in memory, and the trace
+  compares a recording from the training environment term by term. Neither ever writes the pack.
 - `creature_lab/mcp_server.py` serves the robots and plug-ins to AI assistants (optional `mcp`
   extra, stdio). stdout is the protocol, so it never prints; its tools are plain functions on
   `Tools` (tested without MCP). It never accepts a robot's license for a person:

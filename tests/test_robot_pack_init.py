@@ -170,3 +170,42 @@ def test_init_asks_when_it_cannot_choose(folder, tmp_path):
     empty.mkdir()
     (empty / "m.xml").write_text("<mujoco/>", encoding="utf-8")
     assert "No policy found" in runner.invoke(app, ["robots", "init", str(empty)]).output
+
+
+def test_init_reads_the_newest_policy_a_training_run_exported(folder, tmp_path):
+    import os
+
+    from creature_lab.robots.packinit import find_exported_policy
+
+    (folder / "policy.onnx").unlink()  # the pack folder has the model only
+    run = tmp_path / "logs" / "mjlab" / "2026-12-06_10-00-00"
+    (run / "exported").mkdir(parents=True)
+    module = make_policy_module()
+    older, newer = run / "old.onnx", run / "exported" / "policy.onnx"
+    for path, stamp in ((older, 1_000_000), (newer, 2_000_000)):
+        path.write_bytes(module.policy_bytes(np.zeros((27, 6)), np.zeros(6), _metadata()))
+        os.utime(path, (stamp, stamp))
+    (run / "model_1500.pt").write_bytes(b"a checkpoint is not a policy file")
+
+    assert find_exported_policy(run) == newer
+    result = runner.invoke(app, ["robots", "init", str(folder), "--run", str(run)])
+
+    assert result.exit_code == 0, result.stdout
+    assert (folder / "policy.onnx").is_file()  # copied in, so the pack folder stands alone
+    assert "Policy from the run" in " ".join(result.stdout.split())
+    assert [p.key for p in load_pack(folder).spec.policies] == ["policy"]
+
+
+def test_a_run_with_only_a_checkpoint_says_to_export_it(folder, tmp_path):
+    run = tmp_path / "run"
+    run.mkdir()
+    (run / "model_300.pt").write_bytes(b"x")
+
+    result = runner.invoke(app, ["robots", "init", str(folder), "--run", str(run), "--force"])
+
+    assert result.exit_code == 1
+    assert "no exported policy" in " ".join(result.stdout.split())
+    assert (
+        runner.invoke(app, ["robots", "init", str(folder), "--run", str(tmp_path / "no")]).exit_code
+        == 1
+    )

@@ -24,6 +24,13 @@
   - **A sample you can run now.** `creature-lab robots sample` shoves the Stick biped that ships in
     the package, saves the run as a test and reruns it on a leaning checkpoint (a regression), with
     nothing to download; about a second.
+  - **The policy doctor** (Phase 8.4). `creature-lab robots doctor ROBOT` walks a pack, and if it
+    does not walk, walks it again with one suspected mistake corrected at a time (gravity sign,
+    joint order, action scale, joint-velocity scale, default pose, gains) and names the one change
+    that works, with the line to change. On the real G1 it names each of four injected mistakes.
+    `robots validate --trace FILE` compares a trace recorded where the policy was trained, term by
+    term; `robots record-trace` writes one; `robots init --run FOLDER` drafts a pack from a training
+    run's exported policy. See docs/ROBOT_PACKS.md.
   - **Shoves from any direction.** A scenario has a shove angle (`push_angle_deg`; 0 is the way the
     robot walks). The check-up adds front and back shoves at every second strength, drawn in the
     app and the films. `shove` rows keep the median time for the speed to come back.
