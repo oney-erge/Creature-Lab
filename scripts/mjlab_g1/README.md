@@ -64,15 +64,27 @@ pull-request comment.
 Both policies walk without falling (4.1 m and 4.7 m in 10 seconds at the same command) and stay up
 through every shove sized from the robot's weight alone (up to 290 N), so this robot's check-up
 shoves harder: 150, 300, 400, 550 and 700 N, eight shoves each across one stride. The strong-shove
-policy is better on four tests and worse on none:
+policy is better on every shove strength from 400 N up and on the slippery floor:
 
 | Test | Small-shove policy | Strong-shove policy |
 | --- | --- | --- |
 | 400 N shove | 3 of 8 stay up | 7 of 8 stay up |
 | 550 N shove | 0 of 8 | 3 of 8 |
 | 700 N shove | 0 of 8 | 2 of 8 |
-| Floor grip at 0.15x normal | fell | walked |
-| 150 and 300 N shoves, other floors, loads of 3.3 to 10 kg | passed | passed |
+| Floor grip at 0.15x normal | fell | walked 5.2 m |
+| Ramp sloping 16 degrees | stalled at 1.6 m | walked 3.2 m |
+| Rough ground, bumps up to 5 cm | fell | walked 5.1 m |
+| Commands arrive 40 ms late | stalled at 3.7 m | walked 4.0 m |
+| Right ankle motor at 30% strength | walked 1.0 m | stalled at 2.4 m (inconclusive) |
+| 150 and 300 N shoves, the other floors, loads of 3.3 to 10 kg | passed | passed |
+
+`robots compare --allow-legacy` on these saved results finds the strong-shove policy better on
+seven tests and worse on none. The one row it will not call is the weakened right ankle: the
+small-shove policy crawled 1.0 m and kept moving, the strong-shove policy went 2.4 m and then
+stopped. Both are hurt, so it is marked **inconclusive** with both distances rather than a
+regression. Across the 400 to 700 N shoves, 12 of 24 stay up with the strong-shove policy and 3 of
+24 with the small-shove one (exact test, p = 0.01); at 400 N alone, 7 of 8 against 3 of 8 can be
+chance (p = 0.12).
 
 Neither policy gets back up after a fall: neither was trained to.
 

@@ -1183,6 +1183,80 @@ def doctor_command(
     raise typer.Exit(code=0 if diagnosis.status != "no_single_fix" else 1)
 
 
+@robots_app.command("watch")
+def watch_command(
+    run_folder: Annotated[
+        Path,
+        typer.Argument(help="A training run's folder: exported policies (.onnx) appear in it."),
+    ],
+    robot: Annotated[str, typer.Option("--robot", help="The robot pack the policy is for.")],
+    against: Annotated[
+        str,
+        typer.Option(
+            "--against", help="The baseline: a policy of the robot the checkpoints must match."
+        ),
+    ],
+    tests: Annotated[
+        Path | None,
+        typer.Option("--tests", help="A folder of saved regression tests (*.test.json) to add."),
+    ] = None,
+    out: Annotated[
+        Path | None, typer.Option("--out", help="Where the history and report go.")
+    ] = None,
+    once: Annotated[
+        bool,
+        typer.Option(
+            "--once/--follow",
+            help="Test the checkpoints that exist and stop, or keep watching until Ctrl+C.",
+        ),
+    ] = False,
+    interval: Annotated[
+        float, typer.Option("--interval", help="Seconds between looks at the folder.")
+    ] = 30.0,
+    yes: Annotated[bool, typer.Option("--yes", help="Accept the license notice.")] = False,
+) -> None:
+    """Test every checkpoint a training run exports, and say which to keep.
+
+    Each new .onnx is added to the robot and run through a short suite on the CPU (a nominal walk,
+    side shoves across the stride, a weakened motor, a slippery floor, and your saved tests).
+    history.json, report.md and history.svg show each case across checkpoints and where one first
+    got worse. It only reads the run folder. Exit 0, or 1 if no checkpoint passes everything the
+    baseline passes."""
+    from creature_lab.robots.recipe import RecipeError
+    from creature_lab.robots.watch import analyse, recommendation_text
+    from creature_lab.robots.watch import watch as follow_run
+
+    key = _robot_arg(robot)
+    _require_extra()
+    _ensure_downloaded(key, yes)
+    if not run_folder.is_dir():
+        console.print(f"[red]error:[/red] {run_folder} is not a folder")
+        raise typer.Exit(code=2)
+    target = out or Path("outputs") / "watch" / (run_folder.resolve().name or "run")
+    try:
+        history = follow_run(
+            run_folder,
+            key,
+            target,
+            against=against,
+            tests=tests,
+            once=once,
+            interval_s=interval,
+            progress=lambda m: console.print(f"  {m}"),
+        )
+    except KeyboardInterrupt:
+        from creature_lab.robots.watch import read_history
+
+        history = read_history(target)
+        console.print("Stopped.")
+    except (RecipeError, KeyError) as error:
+        console.print(f"[red]error:[/red] {error}")
+        raise typer.Exit(code=2) from error
+    console.print(Panel(recommendation_text(history), title="which checkpoint to keep"))
+    console.print(f"Report: [bold]{target / 'report.md'}[/bold]  Chart: {target / 'history.svg'}")
+    raise typer.Exit(code=0 if analyse(history)["recommended"] else 1)
+
+
 checkpoint_app = typer.Typer(
     help="Checkpoints: policy files of your own, added to a robot so tests can run them."
 )

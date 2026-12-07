@@ -38,6 +38,9 @@ uv run creature-lab mcp
   `--seconds`, `--json`); `robots validate --trace <file>` compares a reference trace term by term;
   `robots record-trace <pack>` writes one; `robots init <folder> --run <run>` takes the policy
   from a training run ([Robot packs](ROBOT_PACKS.md)).
+- `robots watch <run> --robot R --against BASELINE` tests every checkpoint a training run exports
+  and recommends which to keep (`--tests`, `--once`, `--follow`, `--interval`, `--out`; exit 0, or
+  1 if none passes what the baseline passes) ([Follow a training run](FOLLOW_A_RUN.md)).
 - `robots sample` runs the whole workflow on a sample robot that ships in the package (shove it,
   save the run as a test, rerun the test on a second checkpoint): no download, about a second.
 - `robots save-test <run>` saves a run as a regression test (`--rule stays_up|walks|recovers_speed`,
