@@ -5,6 +5,7 @@ the topic docs below when you need more detail.
 
 ## Reading Order
 
+0. [Walkthrough](WALKTHROUGH.md) - three ways in: the recorded crash test, the sample test, your robot.
 1. [Browser app](WEB_APP.md) - the app that opens first: real robots, 3D replays, check-ups.
 2. [Robot check-up](ROBOT_CHECKUP.md) - shove real robots and get their falls explained.
    - [Bring your own robot](ROBOT_PACKS.md): check up your own MuJoCo robot and trained policy.
