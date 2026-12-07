@@ -480,14 +480,18 @@ class Tools:
         path = picture(key, self.runs_dir / "pictures" / f"{key}-{_stamp()}.png")
         return {"robot": key, "picture": str(path)}
 
-    def compare_checkups(self, before_folder: str, after_folder: str) -> dict:
+    def compare_checkups(
+        self, before_folder: str, after_folder: str, allow_legacy: bool = False
+    ) -> dict:
         """What got better or worse between two check-ups of the same robot (folders returned by
-        run_checkup or written by `creature-lab robots checkup`)."""
+        run_checkup or written by `creature-lab robots checkup`). The status is pass, regression
+        or inconclusive (with the reasons). allow_legacy compares a check-up saved by an older
+        version as it is."""
         from creature_lab.robots.compare import CompareError
         from creature_lab.sandbox import compare
 
         try:
-            comparison = compare(before_folder, after_folder)
+            comparison = compare(before_folder, after_folder, allow_legacy=allow_legacy)
         except (CompareError, FileNotFoundError) as error:
             return {"error": str(error)}
         return {

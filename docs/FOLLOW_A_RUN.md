@@ -55,9 +55,11 @@ fixes two shove timings and breaks a third, which is the kind of trade-off a rew
 
 ## Limits
 
-- It reads `.onnx` files only (a `.pt` checkpoint needs exporting by your training framework), and a
-  checkpoint appears when the file does: mjlab exports when training ends; to get one at every save,
-  call your framework's ONNX export in its save step.
+- It reads `.onnx` files only (a `.pt` checkpoint needs exporting by your training framework).
+  mjlab's velocity runner exports the policy at every checkpoint save (every 50 iterations) over
+  one file, `<run>/<run>.onnx`: run `robots watch --follow` on the run folder while it trains and
+  each version is tested as it appears (it is labelled by the newest `model_<n>.pt` beside it), or
+  keep every version with [`copy_exports.py`](../scripts/mjlab_g1/README.md) and watch that folder.
 - It does not read the training reward, so it cannot chart reward beside robustness. The app
   shows the chart and recommendation under *Checkpoints over training* (the folder must be
   `outputs/watch/<run>`, beside the check-ups, the default).

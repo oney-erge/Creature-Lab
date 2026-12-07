@@ -102,8 +102,26 @@ def find_checkpoints(run: Path) -> list[Path]:
     return sorted(found, key=lambda path: (path.stat().st_mtime, path.name))
 
 
-def _label(path: Path) -> str:
-    return path.stem
+def _label(path: Path, taken: set[str]) -> str:
+    """A column name for a checkpoint. mjlab's velocity runner exports every save over one file
+    name, so a file seen again with new content is named by the newest checkpoint beside it
+    (``step_00150``), or numbered when there is none."""
+    stem = path.stem
+    if stem not in taken:
+        return stem
+    found = [
+        int(match.group(1))
+        for item in path.parent.glob("model_*.pt")
+        if (match := re.fullmatch(r"model_(\d+)\.pt", item.name))
+    ]
+    if found:
+        label = f"step_{max(found):05d}"
+        if label not in taken:
+            return label
+    number = 2
+    while f"{stem}-{number}" in taken:
+        number += 1
+    return f"{stem}-{number}"
 
 
 # ---- the history file ---------------------------------------------------------------------------
@@ -211,12 +229,13 @@ def watch(
         for path in fresh:
             digest = sha256_of(path)
             key = f"ckpt_{digest[:8]}"
-            say(f"checkpoint {_label(path)}: adding it and running {len(suite)} cases")
+            label = _label(path, {row["label"] for row in history["checkpoints"]})
+            say(f"checkpoint {label}: adding it and running {len(suite)} cases")
             started = time.monotonic()
-            add_checkpoint(robot, path, key=key, title=f"Checkpoint {_label(path)}", replace=True)
+            add_checkpoint(robot, path, key=key, title=f"Checkpoint {label}", replace=True)
             history["checkpoints"].append(
                 {
-                    "label": _label(path),
+                    "label": label,
                     "file": str(path),
                     "key": key,
                     "sha256": digest,
