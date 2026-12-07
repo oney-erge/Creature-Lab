@@ -231,7 +231,8 @@ def test_another_timing_start_or_rule_version_is_not_the_same_test(good):
     rules = compare_checkups(before, after(rule_version=2))
     unrecorded = compare_checkups(before, after(control_hz=None, initial_state_sha256=None))
 
-    assert timing.status == "inconclusive" and "50 Hz control, 5 ms physics steps" in timing.blockers[0]
+    assert timing.status == "inconclusive"
+    assert "50 Hz control, 5 ms physics steps" in timing.blockers[0]
     assert start.status == "inconclusive" and "starts from a different pose" in start.blockers[0]
     assert rules.status == "inconclusive" and "version 1 and 2" in rules.blockers[0]
     assert unrecorded.status == "pass"  # nothing is said about what one side did not record
