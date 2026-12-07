@@ -1,0 +1,1679 @@
+{
+ "schema_id": "creature-lab.watch-history/1",
+ "creature_lab": "0.7.1",
+ "checkpoints": [
+  {
+   "label": "step_00000",
+   "file": "step_00000.onnx",
+   "key": "ckpt_ec8be072",
+   "sha256": "ec8be072fdceda97a14859c6ecb170c0a17a9771abfb9d9c0ff970e5e2c5606d",
+   "mtime": 0.0,
+   "results": {
+    "nominal walk": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 0.896,
+     "why": "It fell 1.4 s into the run."
+    },
+    "400 N shove, point 1 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 0.919,
+     "why": "It fell 1.4 s into the run."
+    },
+    "400 N shove, point 2 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 0.934,
+     "why": "It fell 1.4 s into the run."
+    },
+    "400 N shove, point 3 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 0.917,
+     "why": "It fell 1.4 s into the run."
+    },
+    "a motor at 30%": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 0.894,
+     "why": "It fell 1.4 s into the run."
+    },
+    "floor grip at 0.3x": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 0.778,
+     "why": "It fell 1.3 s into the run."
+    },
+    "saved: Unitree G1 (29 joints): 400 N side shove, robot stays up": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 0.919,
+     "why": "It fell 1.4 s into the run."
+    }
+   },
+   "seconds": 2.4
+  },
+  {
+   "label": "step_00050",
+   "file": "step_00050.onnx",
+   "key": "ckpt_b1e65109",
+   "sha256": "b1e651098e2e730ad72e1c5a05a607b0c8f896e246311168c1425def78929085",
+   "mtime": 50.0,
+   "results": {
+    "nominal walk": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.868,
+     "why": "It fell 0.1 s into the run."
+    },
+    "400 N shove, point 1 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.954,
+     "why": "It fell 0.1 s into the run."
+    },
+    "400 N shove, point 2 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.897,
+     "why": "It fell 0.1 s into the run."
+    },
+    "400 N shove, point 3 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.921,
+     "why": "It fell 0.1 s into the run."
+    },
+    "a motor at 30%": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.868,
+     "why": "It fell 0.1 s into the run."
+    },
+    "floor grip at 0.3x": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.237,
+     "why": "It fell 0.1 s into the run."
+    },
+    "saved: Unitree G1 (29 joints): 400 N side shove, robot stays up": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.954,
+     "why": "It fell 0.1 s into the run."
+    }
+   },
+   "seconds": 2.1
+  },
+  {
+   "label": "step_00100",
+   "file": "step_00100.onnx",
+   "key": "ckpt_19bec8a8",
+   "sha256": "19bec8a8320687be89873dc9c662cbd315412af176ca7cc19ad12c473bc639c9",
+   "mtime": 100.0,
+   "results": {
+    "nominal walk": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.726,
+     "why": "It fell 0.2 s into the run."
+    },
+    "400 N shove, point 1 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.8,
+     "why": "It fell 0.2 s into the run."
+    },
+    "400 N shove, point 2 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.224,
+     "why": "It fell 0.2 s into the run."
+    },
+    "400 N shove, point 3 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.743,
+     "why": "It fell 0.2 s into the run."
+    },
+    "a motor at 30%": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.726,
+     "why": "It fell 0.2 s into the run."
+    },
+    "floor grip at 0.3x": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.386,
+     "why": "It fell 0.2 s into the run."
+    },
+    "saved: Unitree G1 (29 joints): 400 N side shove, robot stays up": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.8,
+     "why": "It fell 0.2 s into the run."
+    }
+   },
+   "seconds": 2.3
+  },
+  {
+   "label": "step_00150",
+   "file": "step_00150.onnx",
+   "key": "ckpt_df965eac",
+   "sha256": "df965eaca8e0776b3a149bb63ddd583d3942a634819a11d739d2cc077159989e",
+   "mtime": 150.0,
+   "results": {
+    "nominal walk": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 0.621,
+     "why": "It fell 0.6 s into the run."
+    },
+    "400 N shove, point 1 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 0.622,
+     "why": "It fell 0.6 s into the run."
+    },
+    "400 N shove, point 2 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 0.586,
+     "why": "It fell 0.6 s into the run."
+    },
+    "400 N shove, point 3 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 0.624,
+     "why": "It fell 0.6 s into the run."
+    },
+    "a motor at 30%": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 0.62,
+     "why": "It fell 0.6 s into the run."
+    },
+    "floor grip at 0.3x": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 0.358,
+     "why": "It fell 0.5 s into the run."
+    },
+    "saved: Unitree G1 (29 joints): 400 N side shove, robot stays up": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 0.622,
+     "why": "It fell 0.6 s into the run."
+    }
+   },
+   "seconds": 2.0
+  },
+  {
+   "label": "step_00200",
+   "file": "step_00200.onnx",
+   "key": "ckpt_f6a80e52",
+   "sha256": "f6a80e5242f75ebed40431241bffb5cc9e0447fce4f63a2fc8ebc24c16287e76",
+   "mtime": 200.0,
+   "results": {
+    "nominal walk": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 0.786,
+     "why": "It fell 1.0 s into the run."
+    },
+    "400 N shove, point 1 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 0.753,
+     "why": "It fell 1.0 s into the run."
+    },
+    "400 N shove, point 2 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 0.754,
+     "why": "It fell 1.0 s into the run."
+    },
+    "400 N shove, point 3 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 0.78,
+     "why": "It fell 1.0 s into the run."
+    },
+    "a motor at 30%": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 0.786,
+     "why": "It fell 1.0 s into the run."
+    },
+    "floor grip at 0.3x": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 0.758,
+     "why": "It fell 1.0 s into the run."
+    },
+    "saved: Unitree G1 (29 joints): 400 N side shove, robot stays up": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 0.753,
+     "why": "It fell 1.0 s into the run."
+    }
+   },
+   "seconds": 2.4
+  },
+  {
+   "label": "step_00250",
+   "file": "step_00250.onnx",
+   "key": "ckpt_cca35d0f",
+   "sha256": "cca35d0fea5be395b8a97d05f39949569cedc0f4bdf5bda7a6b7ee77bed3ce7f",
+   "mtime": 250.0,
+   "results": {
+    "nominal walk": {
+     "passed": false,
+     "outcome": "stalled",
+     "distance_m": 0.005,
+     "why": "It stalled after 0.0 m."
+    },
+    "400 N shove, point 1 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.239,
+     "why": "It fell 4.4 s into the run."
+    },
+    "400 N shove, point 2 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.323,
+     "why": "It fell 4.6 s into the run."
+    },
+    "400 N shove, point 3 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.273,
+     "why": "It fell 4.7 s into the run."
+    },
+    "a motor at 30%": {
+     "passed": true,
+     "outcome": "stalled",
+     "distance_m": 0.005,
+     "why": "It stayed on its feet."
+    },
+    "floor grip at 0.3x": {
+     "passed": true,
+     "outcome": "stalled",
+     "distance_m": 0.004,
+     "why": "It stayed on its feet."
+    },
+    "saved: Unitree G1 (29 joints): 400 N side shove, robot stays up": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.239,
+     "why": "It fell 4.4 s into the run."
+    }
+   },
+   "seconds": 3.6
+  },
+  {
+   "label": "step_00300",
+   "file": "step_00300.onnx",
+   "key": "ckpt_7601dd4e",
+   "sha256": "7601dd4e8b27a2ca0808ebb4d5c439257fa4a47a942ca8269b27c84b003d4c49",
+   "mtime": 300.0,
+   "results": {
+    "nominal walk": {
+     "passed": false,
+     "outcome": "stalled",
+     "distance_m": 0.008,
+     "why": "It stalled after 0.0 m."
+    },
+    "400 N shove, point 1 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.268,
+     "why": "It fell 4.4 s into the run."
+    },
+    "400 N shove, point 2 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.313,
+     "why": "It fell 4.6 s into the run."
+    },
+    "400 N shove, point 3 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.257,
+     "why": "It fell 4.7 s into the run."
+    },
+    "a motor at 30%": {
+     "passed": true,
+     "outcome": "stalled",
+     "distance_m": 0.008,
+     "why": "It stayed on its feet."
+    },
+    "floor grip at 0.3x": {
+     "passed": true,
+     "outcome": "stalled",
+     "distance_m": 0.008,
+     "why": "It stayed on its feet."
+    },
+    "saved: Unitree G1 (29 joints): 400 N side shove, robot stays up": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.268,
+     "why": "It fell 4.4 s into the run."
+    }
+   },
+   "seconds": 3.1
+  },
+  {
+   "label": "step_00350",
+   "file": "step_00350.onnx",
+   "key": "ckpt_948d36f0",
+   "sha256": "948d36f02f251fb8c6d0f58e673d5c19a396b796a7cd84fafe5b9e911ab40559",
+   "mtime": 350.0,
+   "results": {
+    "nominal walk": {
+     "passed": false,
+     "outcome": "stalled",
+     "distance_m": 0.008,
+     "why": "It stalled after 0.0 m."
+    },
+    "400 N shove, point 1 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.338,
+     "why": "It fell 4.4 s into the run."
+    },
+    "400 N shove, point 2 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.357,
+     "why": "It fell 4.6 s into the run."
+    },
+    "400 N shove, point 3 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.282,
+     "why": "It fell 4.7 s into the run."
+    },
+    "a motor at 30%": {
+     "passed": true,
+     "outcome": "stalled",
+     "distance_m": 0.008,
+     "why": "It stayed on its feet."
+    },
+    "floor grip at 0.3x": {
+     "passed": true,
+     "outcome": "stalled",
+     "distance_m": 0.002,
+     "why": "It stayed on its feet."
+    },
+    "saved: Unitree G1 (29 joints): 400 N side shove, robot stays up": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.338,
+     "why": "It fell 4.4 s into the run."
+    }
+   },
+   "seconds": 3.2
+  },
+  {
+   "label": "step_00400",
+   "file": "step_00400.onnx",
+   "key": "ckpt_30d85a83",
+   "sha256": "30d85a83d1584388b1c79afd04acde5a8157a9742875b04cf29c907a28800132",
+   "mtime": 400.0,
+   "results": {
+    "nominal walk": {
+     "passed": false,
+     "outcome": "stalled",
+     "distance_m": 0.003,
+     "why": "It stalled after 0.0 m."
+    },
+    "400 N shove, point 1 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.299,
+     "why": "It fell 4.4 s into the run."
+    },
+    "400 N shove, point 2 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.253,
+     "why": "It fell 4.6 s into the run."
+    },
+    "400 N shove, point 3 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.313,
+     "why": "It fell 4.7 s into the run."
+    },
+    "a motor at 30%": {
+     "passed": true,
+     "outcome": "stalled",
+     "distance_m": 0.003,
+     "why": "It stayed on its feet."
+    },
+    "floor grip at 0.3x": {
+     "passed": true,
+     "outcome": "stalled",
+     "distance_m": 0.009,
+     "why": "It stayed on its feet."
+    },
+    "saved: Unitree G1 (29 joints): 400 N side shove, robot stays up": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.299,
+     "why": "It fell 4.4 s into the run."
+    }
+   },
+   "seconds": 3.1
+  },
+  {
+   "label": "step_00450",
+   "file": "step_00450.onnx",
+   "key": "ckpt_7e2662a6",
+   "sha256": "7e2662a6e7af103de06934c25291515eafe7efccbad5d811fe6ddaf293723e47",
+   "mtime": 450.0,
+   "results": {
+    "nominal walk": {
+     "passed": false,
+     "outcome": "stalled",
+     "distance_m": 0.006,
+     "why": "It stalled after 0.0 m."
+    },
+    "400 N shove, point 1 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.193,
+     "why": "It fell 4.4 s into the run."
+    },
+    "400 N shove, point 2 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.384,
+     "why": "It fell 4.6 s into the run."
+    },
+    "400 N shove, point 3 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.191,
+     "why": "It fell 4.7 s into the run."
+    },
+    "a motor at 30%": {
+     "passed": true,
+     "outcome": "stalled",
+     "distance_m": 0.006,
+     "why": "It stayed on its feet."
+    },
+    "floor grip at 0.3x": {
+     "passed": true,
+     "outcome": "stalled",
+     "distance_m": 0.014,
+     "why": "It stayed on its feet."
+    },
+    "saved: Unitree G1 (29 joints): 400 N side shove, robot stays up": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.193,
+     "why": "It fell 4.4 s into the run."
+    }
+   },
+   "seconds": 3.2
+  },
+  {
+   "label": "step_00500",
+   "file": "step_00500.onnx",
+   "key": "ckpt_1763f912",
+   "sha256": "1763f912d088d6adfd3be2c57ba02dda9f1b6e64681fb32ca0d6027673afad6a",
+   "mtime": 500.0,
+   "results": {
+    "nominal walk": {
+     "passed": false,
+     "outcome": "stalled",
+     "distance_m": 0.014,
+     "why": "It stalled after 0.0 m."
+    },
+    "400 N shove, point 1 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.308,
+     "why": "It fell 4.4 s into the run."
+    },
+    "400 N shove, point 2 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.409,
+     "why": "It fell 4.6 s into the run."
+    },
+    "400 N shove, point 3 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.298,
+     "why": "It fell 4.7 s into the run."
+    },
+    "a motor at 30%": {
+     "passed": true,
+     "outcome": "stalled",
+     "distance_m": 0.016,
+     "why": "It stayed on its feet."
+    },
+    "floor grip at 0.3x": {
+     "passed": true,
+     "outcome": "stalled",
+     "distance_m": -0.002,
+     "why": "It stayed on its feet."
+    },
+    "saved: Unitree G1 (29 joints): 400 N side shove, robot stays up": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.308,
+     "why": "It fell 4.4 s into the run."
+    }
+   },
+   "seconds": 3.0
+  },
+  {
+   "label": "step_00550",
+   "file": "step_00550.onnx",
+   "key": "ckpt_df9aecfd",
+   "sha256": "df9aecfd21adbbea2b91af8754bada13062c90be51fd60a8119c1a7ab5067954",
+   "mtime": 550.0,
+   "results": {
+    "nominal walk": {
+     "passed": false,
+     "outcome": "stalled",
+     "distance_m": 0.007,
+     "why": "It stalled after 0.0 m."
+    },
+    "400 N shove, point 1 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 0.067,
+     "why": "It fell 4.4 s into the run."
+    },
+    "400 N shove, point 2 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.389,
+     "why": "It fell 4.6 s into the run."
+    },
+    "400 N shove, point 3 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.242,
+     "why": "It fell 4.7 s into the run."
+    },
+    "a motor at 30%": {
+     "passed": true,
+     "outcome": "stalled",
+     "distance_m": 0.024,
+     "why": "It stayed on its feet."
+    },
+    "floor grip at 0.3x": {
+     "passed": true,
+     "outcome": "stalled",
+     "distance_m": -0.001,
+     "why": "It stayed on its feet."
+    },
+    "saved: Unitree G1 (29 joints): 400 N side shove, robot stays up": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 0.067,
+     "why": "It fell 4.4 s into the run."
+    }
+   },
+   "seconds": 2.9
+  },
+  {
+   "label": "step_00600",
+   "file": "step_00600.onnx",
+   "key": "ckpt_c1163a53",
+   "sha256": "c1163a53bba0253d78305ffe588acaa05fe6409c797286d5b3f771885600ae6b",
+   "mtime": 600.0,
+   "results": {
+    "nominal walk": {
+     "passed": false,
+     "outcome": "stalled",
+     "distance_m": -0.009,
+     "why": "It stalled after -0.0 m."
+    },
+    "400 N shove, point 1 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 0.084,
+     "why": "It fell 4.4 s into the run."
+    },
+    "400 N shove, point 2 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.324,
+     "why": "It fell 4.6 s into the run."
+    },
+    "400 N shove, point 3 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.234,
+     "why": "It fell 4.7 s into the run."
+    },
+    "a motor at 30%": {
+     "passed": true,
+     "outcome": "stalled",
+     "distance_m": 0.018,
+     "why": "It stayed on its feet."
+    },
+    "floor grip at 0.3x": {
+     "passed": true,
+     "outcome": "stalled",
+     "distance_m": -0.019,
+     "why": "It stayed on its feet."
+    },
+    "saved: Unitree G1 (29 joints): 400 N side shove, robot stays up": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 0.084,
+     "why": "It fell 4.4 s into the run."
+    }
+   },
+   "seconds": 2.8
+  },
+  {
+   "label": "step_00650",
+   "file": "step_00650.onnx",
+   "key": "ckpt_caa109e6",
+   "sha256": "caa109e6bd5dec674e5e984e29b6fa028f16ef0a6ab5955f97583e2af75d4767",
+   "mtime": 650.0,
+   "results": {
+    "nominal walk": {
+     "passed": false,
+     "outcome": "stalled",
+     "distance_m": -0.023,
+     "why": "It stalled after -0.0 m."
+    },
+    "400 N shove, point 1 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.354,
+     "why": "It fell 4.4 s into the run."
+    },
+    "400 N shove, point 2 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.37,
+     "why": "It fell 4.5 s into the run."
+    },
+    "400 N shove, point 3 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.17,
+     "why": "It fell 4.7 s into the run."
+    },
+    "a motor at 30%": {
+     "passed": true,
+     "outcome": "stalled",
+     "distance_m": -0.022,
+     "why": "It stayed on its feet."
+    },
+    "floor grip at 0.3x": {
+     "passed": true,
+     "outcome": "stalled",
+     "distance_m": -0.045,
+     "why": "It stayed on its feet."
+    },
+    "saved: Unitree G1 (29 joints): 400 N side shove, robot stays up": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.354,
+     "why": "It fell 4.4 s into the run."
+    }
+   },
+   "seconds": 2.9
+  },
+  {
+   "label": "step_00700",
+   "file": "step_00700.onnx",
+   "key": "ckpt_589666dc",
+   "sha256": "589666dc10de2245548c835e1e81ac314a9430133d9d2aa0ca6e82c64fdbc820",
+   "mtime": 700.0,
+   "results": {
+    "nominal walk": {
+     "passed": false,
+     "outcome": "stalled",
+     "distance_m": 0.014,
+     "why": "It stalled after 0.0 m."
+    },
+    "400 N shove, point 1 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.118,
+     "why": "It fell 4.4 s into the run."
+    },
+    "400 N shove, point 2 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.238,
+     "why": "It fell 4.6 s into the run."
+    },
+    "400 N shove, point 3 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.265,
+     "why": "It fell 4.7 s into the run."
+    },
+    "a motor at 30%": {
+     "passed": true,
+     "outcome": "stalled",
+     "distance_m": 0.033,
+     "why": "It stayed on its feet."
+    },
+    "floor grip at 0.3x": {
+     "passed": true,
+     "outcome": "stalled",
+     "distance_m": -0.033,
+     "why": "It stayed on its feet."
+    },
+    "saved: Unitree G1 (29 joints): 400 N side shove, robot stays up": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.118,
+     "why": "It fell 4.4 s into the run."
+    }
+   },
+   "seconds": 2.7
+  },
+  {
+   "label": "step_00750",
+   "file": "step_00750.onnx",
+   "key": "ckpt_508dd3ce",
+   "sha256": "508dd3cea48641001ca9ab97fa7e78d50cba2cb8bba632660436fb3249f02a16",
+   "mtime": 750.0,
+   "results": {
+    "nominal walk": {
+     "passed": false,
+     "outcome": "stalled",
+     "distance_m": 0.023,
+     "why": "It stalled after 0.0 m."
+    },
+    "400 N shove, point 1 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.129,
+     "why": "It fell 4.4 s into the run."
+    },
+    "400 N shove, point 2 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.288,
+     "why": "It fell 4.6 s into the run."
+    },
+    "400 N shove, point 3 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.322,
+     "why": "It fell 4.7 s into the run."
+    },
+    "a motor at 30%": {
+     "passed": true,
+     "outcome": "stalled",
+     "distance_m": 0.01,
+     "why": "It stayed on its feet."
+    },
+    "floor grip at 0.3x": {
+     "passed": true,
+     "outcome": "stalled",
+     "distance_m": 0.009,
+     "why": "It stayed on its feet."
+    },
+    "saved: Unitree G1 (29 joints): 400 N side shove, robot stays up": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.129,
+     "why": "It fell 4.4 s into the run."
+    }
+   },
+   "seconds": 2.7
+  },
+  {
+   "label": "step_00800",
+   "file": "step_00800.onnx",
+   "key": "ckpt_5809f54c",
+   "sha256": "5809f54c15a1aafb333266900101e6baeab70f7c7c6e0d973ec84b44ca959aec",
+   "mtime": 800.0,
+   "results": {
+    "nominal walk": {
+     "passed": false,
+     "outcome": "stalled",
+     "distance_m": 0.011,
+     "why": "It stalled after 0.0 m."
+    },
+    "400 N shove, point 1 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.347,
+     "why": "It fell 4.4 s into the run."
+    },
+    "400 N shove, point 2 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.254,
+     "why": "It fell 4.6 s into the run."
+    },
+    "400 N shove, point 3 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.231,
+     "why": "It fell 4.7 s into the run."
+    },
+    "a motor at 30%": {
+     "passed": true,
+     "outcome": "stalled",
+     "distance_m": 0.017,
+     "why": "It stayed on its feet."
+    },
+    "floor grip at 0.3x": {
+     "passed": true,
+     "outcome": "stalled",
+     "distance_m": -0.007,
+     "why": "It stayed on its feet."
+    },
+    "saved: Unitree G1 (29 joints): 400 N side shove, robot stays up": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.347,
+     "why": "It fell 4.4 s into the run."
+    }
+   },
+   "seconds": 2.9
+  },
+  {
+   "label": "step_00850",
+   "file": "step_00850.onnx",
+   "key": "ckpt_a1ebcfe5",
+   "sha256": "a1ebcfe5337bf1c5ae00823e62da0ef7314fa95d1fa09aaffce692c670747a2b",
+   "mtime": 850.0,
+   "results": {
+    "nominal walk": {
+     "passed": false,
+     "outcome": "stalled",
+     "distance_m": 0.032,
+     "why": "It stalled after 0.0 m."
+    },
+    "400 N shove, point 1 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.229,
+     "why": "It fell 4.4 s into the run."
+    },
+    "400 N shove, point 2 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.477,
+     "why": "It fell 4.5 s into the run."
+    },
+    "400 N shove, point 3 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.221,
+     "why": "It fell 4.7 s into the run."
+    },
+    "a motor at 30%": {
+     "passed": true,
+     "outcome": "stalled",
+     "distance_m": 0.031,
+     "why": "It stayed on its feet."
+    },
+    "floor grip at 0.3x": {
+     "passed": true,
+     "outcome": "stalled",
+     "distance_m": 0.02,
+     "why": "It stayed on its feet."
+    },
+    "saved: Unitree G1 (29 joints): 400 N side shove, robot stays up": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.229,
+     "why": "It fell 4.4 s into the run."
+    }
+   },
+   "seconds": 3.4
+  },
+  {
+   "label": "step_00900",
+   "file": "step_00900.onnx",
+   "key": "ckpt_60a18a6c",
+   "sha256": "60a18a6c3350f960236e230fdf66a60d92a692ba2d969e562bbeb06a0e1fe0b3",
+   "mtime": 900.0,
+   "results": {
+    "nominal walk": {
+     "passed": false,
+     "outcome": "stalled",
+     "distance_m": 0.037,
+     "why": "It stalled after 0.0 m."
+    },
+    "400 N shove, point 1 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.293,
+     "why": "It fell 4.4 s into the run."
+    },
+    "400 N shove, point 2 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.457,
+     "why": "It fell 4.5 s into the run."
+    },
+    "400 N shove, point 3 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.265,
+     "why": "It fell 4.7 s into the run."
+    },
+    "a motor at 30%": {
+     "passed": true,
+     "outcome": "stalled",
+     "distance_m": 0.052,
+     "why": "It stayed on its feet."
+    },
+    "floor grip at 0.3x": {
+     "passed": true,
+     "outcome": "stalled",
+     "distance_m": 0.026,
+     "why": "It stayed on its feet."
+    },
+    "saved: Unitree G1 (29 joints): 400 N side shove, robot stays up": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.293,
+     "why": "It fell 4.4 s into the run."
+    }
+   },
+   "seconds": 3.0
+  },
+  {
+   "label": "step_00950",
+   "file": "step_00950.onnx",
+   "key": "ckpt_70e4b09c",
+   "sha256": "70e4b09ccb4df675e4e82ee86a9c6ae9ae79ea5ecba338480250bec3469f3dad",
+   "mtime": 950.0,
+   "results": {
+    "nominal walk": {
+     "passed": false,
+     "outcome": "stalled",
+     "distance_m": 0.081,
+     "why": "It stalled after 0.1 m."
+    },
+    "400 N shove, point 1 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.591,
+     "why": "It fell 4.5 s into the run."
+    },
+    "400 N shove, point 2 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.437,
+     "why": "It fell 4.5 s into the run."
+    },
+    "400 N shove, point 3 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.529,
+     "why": "It fell 4.7 s into the run."
+    },
+    "a motor at 30%": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 1.823,
+     "why": "It fell 4.0 s into the run."
+    },
+    "floor grip at 0.3x": {
+     "passed": true,
+     "outcome": "stalled",
+     "distance_m": -0.037,
+     "why": "It stayed on its feet."
+    },
+    "saved: Unitree G1 (29 joints): 400 N side shove, robot stays up": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.591,
+     "why": "It fell 4.5 s into the run."
+    }
+   },
+   "seconds": 2.6
+  },
+  {
+   "label": "step_01000",
+   "file": "step_01000.onnx",
+   "key": "ckpt_155f72d5",
+   "sha256": "155f72d52183b3287d3459ee38a821b476234775f0656c6b3cc2f648246b68a4",
+   "mtime": 1000.0,
+   "results": {
+    "nominal walk": {
+     "passed": false,
+     "outcome": "stalled",
+     "distance_m": 0.128,
+     "why": "It stalled after 0.1 m."
+    },
+    "400 N shove, point 1 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.104,
+     "why": "It fell 4.5 s into the run."
+    },
+    "400 N shove, point 2 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.238,
+     "why": "It fell 4.6 s into the run."
+    },
+    "400 N shove, point 3 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.155,
+     "why": "It fell 4.7 s into the run."
+    },
+    "a motor at 30%": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 2.24,
+     "why": "It fell 3.1 s into the run."
+    },
+    "floor grip at 0.3x": {
+     "passed": true,
+     "outcome": "stalled",
+     "distance_m": 0.089,
+     "why": "It stayed on its feet."
+    },
+    "saved: Unitree G1 (29 joints): 400 N side shove, robot stays up": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.104,
+     "why": "It fell 4.5 s into the run."
+    }
+   },
+   "seconds": 2.5
+  },
+  {
+   "label": "step_01050",
+   "file": "step_01050.onnx",
+   "key": "ckpt_818e0041",
+   "sha256": "818e004155bdaf62b9a36e69b619e6f775ee4baec16aafeedcf28be3f037e85f",
+   "mtime": 1050.0,
+   "results": {
+    "nominal walk": {
+     "passed": false,
+     "outcome": "walked",
+     "distance_m": 1.347,
+     "why": "It covered 1.3 m of the 3.0 m the rule needs."
+    },
+    "400 N shove, point 1 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 1.133,
+     "why": "It fell 4.5 s into the run."
+    },
+    "400 N shove, point 2 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 0.757,
+     "why": "It fell 4.7 s into the run."
+    },
+    "400 N shove, point 3 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 1.299,
+     "why": "It fell 4.9 s into the run."
+    },
+    "a motor at 30%": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 0.634,
+     "why": "It fell 2.2 s into the run."
+    },
+    "floor grip at 0.3x": {
+     "passed": true,
+     "outcome": "stalled",
+     "distance_m": 0.294,
+     "why": "It stayed on its feet."
+    },
+    "saved: Unitree G1 (29 joints): 400 N side shove, robot stays up": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 1.133,
+     "why": "It fell 4.5 s into the run."
+    }
+   },
+   "seconds": 2.3
+  },
+  {
+   "label": "step_01100",
+   "file": "step_01100.onnx",
+   "key": "ckpt_1cb566ec",
+   "sha256": "1cb566ecbc40338f05b40599f6eadadf884153eb54951bf1d1bfd398906bbfea",
+   "mtime": 1100.0,
+   "results": {
+    "nominal walk": {
+     "passed": false,
+     "outcome": "stalled",
+     "distance_m": 1.839,
+     "why": "It stalled after 1.8 m."
+    },
+    "400 N shove, point 1 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 1.425,
+     "why": "It fell 4.6 s into the run."
+    },
+    "400 N shove, point 2 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 1.489,
+     "why": "It fell 4.9 s into the run."
+    },
+    "400 N shove, point 3 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 1.41,
+     "why": "It fell 4.9 s into the run."
+    },
+    "a motor at 30%": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.396,
+     "why": "It fell 4.3 s into the run."
+    },
+    "floor grip at 0.3x": {
+     "passed": true,
+     "outcome": "stalled",
+     "distance_m": 1.162,
+     "why": "It stayed on its feet."
+    },
+    "saved: Unitree G1 (29 joints): 400 N side shove, robot stays up": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 1.425,
+     "why": "It fell 4.6 s into the run."
+    }
+   },
+   "seconds": 2.5
+  },
+  {
+   "label": "step_01150",
+   "file": "step_01150.onnx",
+   "key": "ckpt_a2ccec70",
+   "sha256": "a2ccec70a4f5c3089726c1186815c1d31393d700b2ed013e1b5ec55cd2320704",
+   "mtime": 1150.0,
+   "results": {
+    "nominal walk": {
+     "passed": false,
+     "outcome": "walked",
+     "distance_m": 2.995,
+     "why": "It covered 3.0 m of the 3.0 m the rule needs."
+    },
+    "400 N shove, point 1 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 1.983,
+     "why": "It fell 4.6 s into the run."
+    },
+    "400 N shove, point 2 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 1.655,
+     "why": "It fell 4.6 s into the run."
+    },
+    "400 N shove, point 3 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 2.112,
+     "why": "It fell 5.0 s into the run."
+    },
+    "a motor at 30%": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -0.749,
+     "why": "It fell 6.5 s into the run."
+    },
+    "floor grip at 0.3x": {
+     "passed": true,
+     "outcome": "walked",
+     "distance_m": 2.683,
+     "why": "It stayed on its feet."
+    },
+    "saved: Unitree G1 (29 joints): 400 N side shove, robot stays up": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 1.983,
+     "why": "It fell 4.6 s into the run."
+    }
+   },
+   "seconds": 2.3
+  },
+  {
+   "label": "step_01200",
+   "file": "step_01200.onnx",
+   "key": "ckpt_5155feab",
+   "sha256": "5155feab9b900764647d00fa0a4a8c66e4791eef930708bf7e4dd47b8bef4ee6",
+   "mtime": 1200.0,
+   "results": {
+    "nominal walk": {
+     "passed": false,
+     "outcome": "walked",
+     "distance_m": 2.896,
+     "why": "It covered 2.9 m of the 3.0 m the rule needs."
+    },
+    "400 N shove, point 1 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 2.991,
+     "why": "It fell 5.0 s into the run."
+    },
+    "400 N shove, point 2 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 1.624,
+     "why": "It fell 4.8 s into the run."
+    },
+    "400 N shove, point 3 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 1.87,
+     "why": "It fell 4.9 s into the run."
+    },
+    "a motor at 30%": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 0.775,
+     "why": "It fell 4.0 s into the run."
+    },
+    "floor grip at 0.3x": {
+     "passed": true,
+     "outcome": "stalled",
+     "distance_m": 2.058,
+     "why": "It stayed on its feet."
+    },
+    "saved: Unitree G1 (29 joints): 400 N side shove, robot stays up": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 2.991,
+     "why": "It fell 5.0 s into the run."
+    }
+   },
+   "seconds": 2.2
+  },
+  {
+   "label": "step_01250",
+   "file": "step_01250.onnx",
+   "key": "ckpt_2a436e22",
+   "sha256": "2a436e2297f7b59aa02f8c54d0abaf6874a6c13f059819982977ee9a15000523",
+   "mtime": 1250.0,
+   "results": {
+    "nominal walk": {
+     "passed": true,
+     "outcome": "walked",
+     "distance_m": 3.564,
+     "why": "It walked 3.6 m."
+    },
+    "400 N shove, point 1 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 1.641,
+     "why": "It fell 4.5 s into the run."
+    },
+    "400 N shove, point 2 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 1.681,
+     "why": "It fell 4.5 s into the run."
+    },
+    "400 N shove, point 3 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 1.663,
+     "why": "It fell 4.8 s into the run."
+    },
+    "a motor at 30%": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 0.376,
+     "why": "It fell 8.2 s into the run."
+    },
+    "floor grip at 0.3x": {
+     "passed": true,
+     "outcome": "stalled",
+     "distance_m": 2.027,
+     "why": "It stayed on its feet."
+    },
+    "saved: Unitree G1 (29 joints): 400 N side shove, robot stays up": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 1.641,
+     "why": "It fell 4.5 s into the run."
+    }
+   },
+   "seconds": 2.2
+  },
+  {
+   "label": "step_01300",
+   "file": "step_01300.onnx",
+   "key": "ckpt_54dd30de",
+   "sha256": "54dd30de357a8aaed638f11448d80b1b487b0d3b135fea9d6ae29137f5230ca3",
+   "mtime": 1300.0,
+   "results": {
+    "nominal walk": {
+     "passed": true,
+     "outcome": "walked",
+     "distance_m": 3.807,
+     "why": "It walked 3.8 m."
+    },
+    "400 N shove, point 1 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 2.303,
+     "why": "It fell 4.5 s into the run."
+    },
+    "400 N shove, point 2 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 1.912,
+     "why": "It fell 4.6 s into the run."
+    },
+    "400 N shove, point 3 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 3.016,
+     "why": "It fell 4.8 s into the run."
+    },
+    "a motor at 30%": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 0.83,
+     "why": "It fell 7.7 s into the run."
+    },
+    "floor grip at 0.3x": {
+     "passed": true,
+     "outcome": "walked",
+     "distance_m": 3.264,
+     "why": "It stayed on its feet."
+    },
+    "saved: Unitree G1 (29 joints): 400 N side shove, robot stays up": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 2.303,
+     "why": "It fell 4.5 s into the run."
+    }
+   },
+   "seconds": 2.2
+  },
+  {
+   "label": "step_01350",
+   "file": "step_01350.onnx",
+   "key": "ckpt_c8834d6c",
+   "sha256": "c8834d6cd44cf9538d8ae655216c2a4cf547caca2213a36d3e430bdee3b694f5",
+   "mtime": 1350.0,
+   "results": {
+    "nominal walk": {
+     "passed": true,
+     "outcome": "walked",
+     "distance_m": 4.147,
+     "why": "It walked 4.1 m."
+    },
+    "400 N shove, point 1 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 2.551,
+     "why": "It fell 4.5 s into the run."
+    },
+    "400 N shove, point 2 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 2.405,
+     "why": "It fell 4.6 s into the run."
+    },
+    "400 N shove, point 3 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 2.503,
+     "why": "It fell 4.8 s into the run."
+    },
+    "a motor at 30%": {
+     "passed": true,
+     "outcome": "walked",
+     "distance_m": 1.337,
+     "why": "It stayed on its feet."
+    },
+    "floor grip at 0.3x": {
+     "passed": true,
+     "outcome": "walked",
+     "distance_m": 4.101,
+     "why": "It stayed on its feet."
+    },
+    "saved: Unitree G1 (29 joints): 400 N side shove, robot stays up": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 2.551,
+     "why": "It fell 4.5 s into the run."
+    }
+   },
+   "seconds": 2.1
+  },
+  {
+   "label": "step_01400",
+   "file": "step_01400.onnx",
+   "key": "ckpt_7fbfa3f3",
+   "sha256": "7fbfa3f3a9da30b77b03e2a29a508cd4a22f75387e0c89b733ccc39301d3282b",
+   "mtime": 1400.0,
+   "results": {
+    "nominal walk": {
+     "passed": true,
+     "outcome": "walked",
+     "distance_m": 4.711,
+     "why": "It walked 4.7 m."
+    },
+    "400 N shove, point 1 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 2.267,
+     "why": "It fell 4.5 s into the run."
+    },
+    "400 N shove, point 2 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 2.397,
+     "why": "It fell 4.6 s into the run."
+    },
+    "400 N shove, point 3 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 2.632,
+     "why": "It fell 4.8 s into the run."
+    },
+    "a motor at 30%": {
+     "passed": true,
+     "outcome": "walked",
+     "distance_m": 1.459,
+     "why": "It stayed on its feet."
+    },
+    "floor grip at 0.3x": {
+     "passed": true,
+     "outcome": "walked",
+     "distance_m": 4.681,
+     "why": "It stayed on its feet."
+    },
+    "saved: Unitree G1 (29 joints): 400 N side shove, robot stays up": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 2.267,
+     "why": "It fell 4.5 s into the run."
+    }
+   },
+   "seconds": 2.2
+  },
+  {
+   "label": "step_01450",
+   "file": "step_01450.onnx",
+   "key": "ckpt_8dbd211e",
+   "sha256": "8dbd211ef003a75b0f1ea2e6834c2de67955c3fad20024b9a1a34f26293f25c3",
+   "mtime": 1450.0,
+   "results": {
+    "nominal walk": {
+     "passed": true,
+     "outcome": "walked",
+     "distance_m": 4.977,
+     "why": "It walked 5.0 m."
+    },
+    "400 N shove, point 1 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 2.817,
+     "why": "It fell 4.6 s into the run."
+    },
+    "400 N shove, point 2 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 3.109,
+     "why": "It fell 4.6 s into the run."
+    },
+    "400 N shove, point 3 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 2.223,
+     "why": "It fell 5.0 s into the run."
+    },
+    "a motor at 30%": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 0.886,
+     "why": "It fell 2.9 s into the run."
+    },
+    "floor grip at 0.3x": {
+     "passed": true,
+     "outcome": "walked",
+     "distance_m": 5.015,
+     "why": "It stayed on its feet."
+    },
+    "saved: Unitree G1 (29 joints): 400 N side shove, robot stays up": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 2.817,
+     "why": "It fell 4.6 s into the run."
+    }
+   },
+   "seconds": 2.2
+  },
+  {
+   "label": "step_01499",
+   "file": "step_01499.onnx",
+   "key": "ckpt_aa512a33",
+   "sha256": "aa512a336f6f8fe076038e3ba1ecca9118c360c7e4b611e9969a67e64227dd8c",
+   "mtime": 1499.0,
+   "results": {
+    "nominal walk": {
+     "passed": true,
+     "outcome": "walked",
+     "distance_m": 4.771,
+     "why": "It walked 4.8 m."
+    },
+    "400 N shove, point 1 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 2.04,
+     "why": "It fell 4.5 s into the run."
+    },
+    "400 N shove, point 2 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 2.13,
+     "why": "It fell 5.1 s into the run."
+    },
+    "400 N shove, point 3 of the stride": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 2.216,
+     "why": "It fell 4.9 s into the run."
+    },
+    "a motor at 30%": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": -2.945,
+     "why": "It fell 8.8 s into the run."
+    },
+    "floor grip at 0.3x": {
+     "passed": true,
+     "outcome": "walked",
+     "distance_m": 4.744,
+     "why": "It stayed on its feet."
+    },
+    "saved: Unitree G1 (29 joints): 400 N side shove, robot stays up": {
+     "passed": false,
+     "outcome": "fell",
+     "distance_m": 2.04,
+     "why": "It fell 4.5 s into the run."
+    }
+   },
+   "seconds": 1.8
+  }
+ ],
+ "baseline": {
+  "policy": "standard",
+  "results": {
+   "nominal walk": {
+    "passed": true,
+    "outcome": "walked",
+    "distance_m": 4.072,
+    "why": "It walked 4.1 m."
+   },
+   "400 N shove, point 1 of the stride": {
+    "passed": false,
+    "outcome": "fell",
+    "distance_m": 2.659,
+    "why": "It fell 4.6 s into the run."
+   },
+   "400 N shove, point 2 of the stride": {
+    "passed": true,
+    "outcome": "walked",
+    "distance_m": 4.163,
+    "why": "It stayed on its feet."
+   },
+   "400 N shove, point 3 of the stride": {
+    "passed": false,
+    "outcome": "fell",
+    "distance_m": 3.77,
+    "why": "It fell 5.3 s into the run."
+   },
+   "a motor at 30%": {
+    "passed": true,
+    "outcome": "walked",
+    "distance_m": 0.956,
+    "why": "It stayed on its feet."
+   },
+   "floor grip at 0.3x": {
+    "passed": true,
+    "outcome": "walked",
+    "distance_m": 4.291,
+    "why": "It stayed on its feet."
+   },
+   "saved: Unitree G1 (29 joints): 400 N side shove, robot stays up": {
+    "passed": false,
+    "outcome": "fell",
+    "distance_m": 2.659,
+    "why": "It fell 4.6 s into the run."
+   }
+  }
+ },
+ "suite": {
+  "weak_joint": "right_ankle_pitch_joint",
+  "walks": true
+ },
+ "robot": "unitree_g1_29dof",
+ "cases": [
+  "nominal walk",
+  "400 N shove, point 1 of the stride",
+  "400 N shove, point 2 of the stride",
+  "400 N shove, point 3 of the stride",
+  "a motor at 30%",
+  "floor grip at 0.3x",
+  "saved: Unitree G1 (29 joints): 400 N side shove, robot stays up"
+ ]
+}

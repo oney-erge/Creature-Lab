@@ -29,11 +29,18 @@ export function FollowedRuns({ robot }: { robot: string }) {
               {run.baseline ? `, compared with ${run.baseline}` : ""}
             </p>
             <p className="verdict small-verdict">{run.recommendation}</p>
-            <img
-              src={api.followedChartUrl(run.name)}
-              alt={`Each of ${run.cases} cases across ${run.checkpoints.length} checkpoints: ok where it passed, x where it failed`}
-              style={{ maxWidth: "100%", height: "auto" }}
-            />
+            <a href={api.followedChartUrl(run.name)} target="_blank" rel="noopener noreferrer">
+              <img
+                src={api.followedChartUrl(run.name)}
+                alt={`Each of ${run.cases} cases across ${run.checkpoints.length} checkpoints: ok where it passed, x where it failed`}
+                style={{ maxWidth: "100%", height: "auto" }}
+              />
+            </a>
+            <p className="small">
+              <a href={api.followedChartUrl(run.name)} target="_blank" rel="noopener noreferrer">
+                Open the chart full size
+              </a>
+            </p>
             {worse.length > 0 && (
               <ul className="small">
                 {worse.map(([name, label]) => (

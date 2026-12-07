@@ -174,6 +174,7 @@ def _export(
                 local, f"/api/runs/{run_id}/thumbnail", data / "runs" / run_id / "thumbnail.jpg"
             )
         _picture(local, f"/api/robots/{key}/thumbnail", data / "robots" / key / "thumbnail.jpg")
+        _followed_runs(local, key, data)
         # What the page needs to list the robot: ready on any machine, nothing local.
         robot["installed"] = True
         robot["introClip"] = None
@@ -311,6 +312,19 @@ def _picture(local: _Local, path: str, target: Path) -> None:
     status, body = local.get(path)
     if status == 200 and body:
         _write(target, body)
+
+
+def _followed_runs(local: _Local, key: str, data: Path) -> None:
+    """Training runs followed with ``robots watch`` for this robot, when there are any: the
+    summary the panel reads (names and verdicts, no file paths) and each chart."""
+    status, body = local.get(f"/api/robots/{key}/watch")
+    if status != 200 or not json.loads(body)["runs"]:
+        return
+    _write(data / "robots" / key / "watch.json", body)
+    for run in json.loads(body)["runs"]:
+        status, chart = local.get(f"/api/watch/{run['name']}/history.svg")
+        if status == 200:
+            _write(data / "watch" / run["name"] / "history.svg", chart)
 
 
 def _copy_app(out: Path) -> None:
