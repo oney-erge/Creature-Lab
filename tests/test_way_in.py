@@ -251,7 +251,7 @@ def test_the_weakest_point_is_found_and_kept_as_two_tests(cache, tmp_path):
     _registered_example(tmp_path)
     found = push_map("stick_biped", "stand", max_n=80.0, directions=(0, 90), phases=1)
 
-    assert len(found.cells) == 2
+    assert len(found.cells) == 3  # one from behind, two from the side
     weakest = found.weakest
     assert weakest is not None and 0 < weakest.stood_n < weakest.fell_n <= 80.0
     assert weakest.fell_n - weakest.stood_n <= 0.05 * weakest.fell_n  # halved down to ~4%
@@ -264,6 +264,20 @@ def test_the_weakest_point_is_found_and_kept_as_two_tests(cache, tmp_path):
     assert names == ["weakest_falls.test.json", "weakest_holds.test.json"]
     holds = parse_test((tmp_path / "weakest" / "weakest_holds.test.json").read_text("utf-8"))
     assert holds.reference is not None and holds.reference.measured.outcome != "fell"
+    falls = parse_test((tmp_path / "weakest" / "weakest_falls.test.json").read_text("utf-8"))
+    # Named apart, and the shove that should stand is still under the limit after rounding.
+    assert "Just under" in holds.name and "it falls" in falls.name
+    assert holds.case["push_n"] < weakest.fell_n < falls.case["push_n"]
+
+
+def test_a_push_map_reads_right_for_a_small_robot():
+    from creature_lab.robots.weakest import _newtons, _nice_scale
+
+    # A 25 cm robot's map is drawn to its own scale, not to 50 N.
+    assert [_nice_scale(x) for x in (18.4, 9.2, 280.6, 400.0)] == [20, 10, 300, 400]
+    # Never "6 N (it stood 6 N there)".
+    assert _newtons(6.2, 5.96) == ("6.2 N", "6.0 N")
+    assert _newtons(91.2, 88.6) == ("91 N", "89 N")
 
 
 def test_ready_for_hardware_judges_normal_walking(cache, tmp_path):

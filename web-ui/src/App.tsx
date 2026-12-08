@@ -816,6 +816,9 @@ export default function App() {
             <a href="https://github.com/oney-erge/Creature-Lab" target="_blank" rel="noopener noreferrer">
               Creature Lab on GitHub
             </a>
+            <a href="./scoreboard.html" target="_blank" rel="noopener">
+              Policy scoreboard
+            </a>
             <a href="./LICENSES.txt" target="_blank" rel="noopener">
               Robot licenses
             </a>

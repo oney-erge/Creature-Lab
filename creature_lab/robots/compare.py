@@ -23,6 +23,10 @@ Status = Literal["pass", "regression", "inconclusive"]
 _FARTHER = 1.25
 
 
+def _tests(count: int) -> str:
+    return f"{count} test" if count == 1 else f"{count} tests"
+
+
 class CompareError(ValueError):
     """The folders cannot be compared (missing results, different robots)."""
 
@@ -91,11 +95,11 @@ class Comparison(StrictModel):
         if self.blockers:
             return "Inconclusive: " + "; ".join(self.blockers) + "."
         if worse and better:
-            head = f"Mixed: {worse} test(s) got worse, {better} got better"
+            head = f"Mixed: {_tests(worse)} got worse, {better} got better"
         elif worse:
-            head = f"Regressed: {worse} test(s) got worse"
+            head = f"Regressed: {_tests(worse)} got worse"
         elif better:
-            head = f"Improved: {better} test(s) got better, none got worse"
+            head = f"Improved: {_tests(better)} got better, none got worse"
         else:
             head = "No change"
         extra = f", {unsure} inconclusive" if unsure else ""
@@ -105,14 +109,14 @@ class Comparison(StrictModel):
             firm = [c for c in moved if c.p_value is not None and c.p_value < ALPHA]
             single = [c for c in moved if c.p_value is None]
             text += (
-                f" Beyond chance (p < {ALPHA:g}): {len(firm)} of the {len(moved)} change(s)"
+                f" Beyond chance (p < {ALPHA:g}): {len(firm)} of the {len(moved)} changes"
                 if len(moved) > 1
                 else f" Beyond chance (p < {ALPHA:g}): {'yes' if firm else 'no'}"
             )
             if single:
                 text += (
-                    f"; {len(single)} rest on one run each (check up with --repeats 5 to judge "
-                    "them)"
+                    f"; {len(single)} rest on one run each (a check-up with --repeats 5 can "
+                    "judge them)"
                 )
             text += "."
         if self.status == "inconclusive":

@@ -74,6 +74,8 @@ class JointFacts:
     limit_source: str  # "the model", or how it was assumed
     kp: float
     kv: float
+    #: The motor's top speed (rad/s or m/s) when the file gives it (a URDF's <limit velocity>).
+    velocity_limit: float | None = None
 
 
 @dataclass
@@ -252,6 +254,27 @@ def _convert_mesh(source: Path, target: Path) -> bool:
     except Exception:
         return False
     return True
+
+
+def _urdf_speeds(text: str | None) -> dict[str, float]:
+    """Each joint's top speed from a URDF's ``<limit velocity>`` (MuJoCo's parser drops it)."""
+    if not text:
+        return {}
+    try:
+        root = ET.fromstring(text)
+    except ET.ParseError:
+        return {}
+    speeds = {}
+    for joint in root.findall("joint"):
+        limit = joint.find("limit")
+        name = joint.get("name")
+        try:
+            speed = float(limit.get("velocity", "0")) if limit is not None else 0.0
+        except ValueError:
+            speed = 0.0
+        if name and speed > 0:
+            speeds[name] = speed
+    return speeds
 
 
 def _urdf_spec(
@@ -855,7 +878,13 @@ def _pack_text(
     for joint in joints:
         lines.append(
             f"{_toml(joint.name)} = {{ default = {_float(round(joint.default, 6))}, "
-            f"torque_limit = {_float(round(joint.torque_limit, 4))} }}"
+            f"torque_limit = {_float(round(joint.torque_limit, 4))}"
+            + (
+                ""
+                if joint.velocity_limit is None
+                else f", velocity_limit = {_float(round(joint.velocity_limit, 4))}"
+            )
+            + " }"
         )
     lines += [
         "",
@@ -974,6 +1003,7 @@ def _import(
         _copy_assets(spec, path.parent, assets)
     else:
         spec, bolted = _urdf_spec(urdf_text, path.parent, assets, notes)
+    speeds = _urdf_speeds(urdf_text)
     robot = _robot_body(spec, notes)
     free_joint = _free_joint(robot)
     for number, joint in enumerate(spec.joints):
@@ -1117,7 +1147,17 @@ def _import(
         )
         kind_name = "slide" if model.jnt_type[joint] == mujoco.mjtJoint.mjJNT_SLIDE else "hinge"
         facts.append(
-            JointFacts(name, kind_name, joint_range, pose[name], limit, source_text, kp, kv)
+            JointFacts(
+                name,
+                kind_name,
+                joint_range,
+                pose[name],
+                limit,
+                source_text,
+                kp,
+                kv,
+                speeds.get(name),
+            )
         )
         if source_text != "the model":
             assumed.append(f"torque limit of {name}: {limit:.3g} ({source_text})")

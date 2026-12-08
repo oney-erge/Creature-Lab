@@ -190,7 +190,7 @@ def _blames(cause: str | None, label: str) -> bool:
     return (
         (cause == "pushed" and label == "Balance point vs feet")
         or (cause == "slipped" and label == "Feet slide on the floor")
-        or (cause == "servos_saturated" and label == "Servos at their torque limit")
+        or (cause == "servos_saturated" and label.endswith("at their torque limit"))
     )
 
 
@@ -228,9 +228,14 @@ def _condition_row(condition: ConditionResult) -> str:
         happened = condition.tracking.text + (
             f" {analysis.cause_text}" if analysis.fell and analysis.cause_text else ""
         )
+    measure = f"{condition.relative_distance:.0%} of normal distance"
+    if condition.tracking is not None:  # a turn goes less far by design: say how much it did
+        measure = f"did {condition.tracking.share:.0%} of the command"
+        if not condition.passed and not analysis.fell and condition.passes is None:
+            status = '<span class="fail">partly</span>'
     return (
         f"<tr><td>{_e(condition.label)}</td><td>{status}</td>"
-        f"<td>{condition.relative_distance:.0%}</td><td>{_e(happened)}</td></tr>"
+        f"<td>{measure}</td><td>{_e(happened)}</td></tr>"
     )
 
 
@@ -244,7 +249,7 @@ def _condition_section(results: list[PolicyResult]) -> str:
         title = info.policy(result.checkup.policy).title
         blocks.append(
             f"<div class='card'><h3>{_e(title)}</h3><table><thead><tr><th>Condition</th>"
-            f"<th>Result</th><th>Distance vs normal</th><th>What happened</th></tr></thead>"
+            f"<th>Result</th><th>Measured</th><th>What happened</th></tr></thead>"
             f"<tbody>{rows}</tbody></table></div>"
         )
     return (
@@ -286,6 +291,35 @@ def _train_next_section(results: list[PolicyResult]) -> str:
         "with a starting value and the setting in mjlab, Isaac Lab and legged_gym. Starting "
         "points, not answers: train, check up the new policy, and compare.</p>" + "".join(blocks)
     )
+
+
+def _gait_section(results: list[PolicyResult]) -> str:
+    """How the feet walk, per policy (``gait.py``), from the plain walk."""
+    from creature_lab.robots.gait import gait_of
+
+    info = robot_info(results[0].checkup.robot)
+    blocks = []
+    for result in results:
+        try:
+            gait = gait_of(result.folder)
+        except FileNotFoundError:
+            continue
+        if gait.missing:
+            continue
+        rows = "".join(
+            f"<tr><td>{_e(foot.name)}</td><td>{foot.duty:.0%}</td>"
+            f"<td>{foot.steps_per_s:.2f}</td>"
+            f"<td>{'never' if foot.clearance_cm is None else f'{foot.clearance_cm:g} cm'}</td>"
+            f"<td>{foot.slip_mps:.2f} m/s</td></tr>"
+            for foot in gait.feet
+        )
+        title = info.policy(result.checkup.policy).title
+        blocks.append(
+            f"<div class='card'><h3>{_e(title)}</h3><p>{_e(gait.summary)}</p><table><thead><tr>"
+            "<th>Foot</th><th>On the ground</th><th>Steps a second</th><th>Clears</th>"
+            f"<th>Slips</th></tr></thead><tbody>{rows}</tbody></table></div>"
+        )
+    return ("<h2>How it walks</h2>" + "".join(blocks)) if blocks else ""
 
 
 def _hardware_section(results: list[PolicyResult]) -> str:
@@ -379,7 +413,7 @@ def write_report(
 <h1>{_e(headline)}</h1><p class="lede">{_e(subline)}</p>
 <div class="grid" style="margin-top:1.2em">{"".join(kpis)}</div>
 {video}{_shove_section(results)}{_fall_section(results, story_force)}
-{_condition_section(results)}{_train_next_section(results)}{_hardware_section(results)}
+{_condition_section(results)}{_train_next_section(results)}{_gait_section(results)}{_hardware_section(results)}
 {_provenance_section(results)}
 <footer><p>{_e(info.credit)}.</p><p>{_e(info.license_notice)}</p>
 <p><strong>Simulation, not hardware.</strong> These results describe the simulated robot and

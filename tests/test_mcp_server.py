@@ -126,3 +126,16 @@ def test_mistakes_come_back_as_words_the_assistant_can_act_on(stick_biped):
     assert side["error"].startswith("invalid value: push_side")
     ran = _call(server, "run_test", {"robot": "stick_biped", "seconds": 1.0})
     assert ran["ran"] and not ran["fell"]
+
+
+def test_a_misspelt_argument_fails_instead_of_being_dropped(stick_biped):
+    from creature_lab.mcp_server import build_server
+
+    server = build_server(stick_biped / "runs")
+    try:
+        result = asyncio.run(server.call_tool("run_test", {"robot": "stick_biped", "force_n": 50}))
+    except Exception as error:  # the library raises its tool error
+        text = str(error)
+    else:
+        text = result.content[0].text
+    assert "force_n" in text

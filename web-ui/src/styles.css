@@ -1279,7 +1279,14 @@ code {
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
-  max-width: calc(100% - 140px);
+  max-width: calc(50% - 21px);
+}
+/* Each half its own: a long outcome ("Pushed over, stayed down") wraps instead of covering the
+   robot's name. */
+.pair .hud.tr {
+  max-width: calc(50% - 21px);
+  text-align: right;
+  border-radius: 14px;
 }
 .pair .hud.lite {
   top: 86px;
@@ -1664,7 +1671,8 @@ code {
 }
 .static-links {
   display: flex;
-  gap: 16px;
+  flex-wrap: wrap; /* four links do not fit a phone's width on one line */
+  gap: 4px 16px;
 }
 
 /* ---- live play ---- */
@@ -1947,3 +1955,10 @@ table.sizing th {
 .hardware-items .tag.tone-warn { background: rgba(234, 179, 8, 0.25); }
 .hardware-items .tag.tone-bad { background: rgba(239, 68, 68, 0.3); }
 .hardware-items .tag.tone-muted { background: rgba(148, 163, 184, 0.2); }
+
+/* How it walks, and the push map. */
+.gait-table { width: 100%; border-collapse: collapse; }
+.gait-table th, .gait-table td { padding: 0.15em 0.3em; text-align: left; white-space: nowrap; }
+.gait-table thead th { white-space: normal; }
+.gait-table thead th { font-weight: 600; opacity: 0.7; }
+.push-map { display: block; width: 100%; max-width: 22em; height: auto; margin: 0.5em 0; border-radius: 0.6em; }

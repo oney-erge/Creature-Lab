@@ -1,5 +1,7 @@
-import { compareSentence, conditionStatus, did, dotLabel, dotsFor, limitText, outcomeLabel, outcomeTone, severity, totals, whatIfSentence } from "../format";
+import { compareSentence, conditionMeasure, conditionStatus, did, dotLabel, dotsFor, limitText, outcomeLabel, outcomeTone, severity, totals, whatIfSentence } from "../format";
+import { Gait } from "./Gait";
 import { HardwareCheck } from "./HardwareCheck";
+import { WeakestPoint } from "./WeakestPoint";
 import { TrainNext } from "./TrainNext";
 import type {
   CheckupSummary,
@@ -204,7 +206,7 @@ function Evidence({ run }: { run: RunDetail }) {
   const blamed = (label: string) =>
     (run.cause === "pushed" && label === "Balance point vs feet") ||
     (run.cause === "slipped" && label === "Feet slide on the floor") ||
-    (run.cause === "servos_saturated" && label === "Servos at their torque limit") ||
+    (run.cause === "servos_saturated" && label.endsWith("at their torque limit")) ||
     (run.cause === "tripped" && label.startsWith("Foot against the side of")) ||
     (run.cause === "missed_footing" && label === "Foot below the stones") ||
     (run.cause === "weak_motor" && label === "Weak motor at its limit");
@@ -326,6 +328,10 @@ export function Inspector({
       {policy?.hardware && policy.hardware.items.length > 0 && (
         <HardwareCheck report={policy.hardware} policyTitle={policy.title} />
       )}
+      {policy?.gait && <Gait gait={policy.gait} policyTitle={policy.title} />}
+      {policy && robot.base !== "fixed" && (
+        <WeakestPoint robot={robot.key} policy={policy.policy} policyTitle={policy.title} />
+      )}
 
       {run && (
         <section className="panel" data-testid="explanation">
@@ -359,7 +365,7 @@ export function Inspector({
 
       {policy && policy.conditions.length > 0 && (
         <section className="panel">
-          <h2 className="eyebrow">Floors, batteries and loads</h2>
+          <h2 className="eyebrow">Ground, motors, sensors, loads and commands</h2>
           <ul className="conditions">
             {policy.conditions.map((c) => (
               <li key={c.label}>
@@ -372,7 +378,7 @@ export function Inspector({
                         ? c.passed
                           ? "Stayed on its feet"
                           : "Fell over"
-                        : `${Math.round(c.relativeDistance * 100)}% of normal distance`}
+                        : conditionMeasure(c)}
                     </span>
                   </span>
                 </button>

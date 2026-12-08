@@ -55,7 +55,7 @@ comparison called changes that were within the noise. 0.9.0 also carries the fix
   --maneuver`. Unitree's G1 and H1 policies follow turns at 87 to 94%; the 29-joint G1's mjlab
   policies at 13 to 39%.
 - **The weakest point.** `robots weakest ROBOT` searches eight directions and four moments of the
-  stride for the smallest shove that topples the policy, draws a push-recovery map
+  stride (eight from each side) for the smallest shove that topples the policy, draws a push-recovery map
   (`push_map.svg`), saves the weakest case as two regression tests, and with `--motors` finds the
   least share of each motor's torque it can walk with.
 - **Ready for hardware?** `robots hardware RESULTS`, the report and the app judge a check-up's
@@ -72,6 +72,33 @@ comparison called changes that were within the noise. 0.9.0 also carries the fix
   rate and cases as TensorBoard scalars (written without TensorBoard; real TensorBoard reads
   them). A reusable GitHub Action, `oney-erge/Creature-Lab/actions/robot-test`, runs a saved test
   on a pull request's checkpoint. The MCP server gains `find_weakest_point` and `hardware_check`.
+- **How it walks.** `robots gait`, the report and the app: each foot's time on the ground, step
+  rate, swing clearance, slip and peak force, left-right symmetry and the footfall pattern. Runs
+  record each foot's force, slip and height, and the angles the policy asked for.
+- **Real sensors and motors.** Check-ups add sensor noise at training levels (and twice it) and,
+  where the motors' top speeds are known, a DC torque-speed line with a mid-strength shove
+  (`Scenario.sensor_noise`, `motor_curve`). The Unitree packs carry Unitree's own speed limits;
+  `import` reads a URDF's. Train next covers both.
+- **Sim versus real.** `robots real-log LOG --robot R` compares a robot's log (CSV, NPZ, or a ROS 2
+  MCAP bag with the new `logs` extra) with the same policy in simulation: motor lag, how much each
+  joint moves, where it sits, step rate. `robots export-log` writes the format from a simulation.
+- **Weakest point in the app**, and **a public scoreboard page** (`robots scoreboard`), which the
+  online demo now builds with push maps. A search from the app adds its two tests to the saved
+  tests, named "Just under its weakest point" and "Just over its weakest point (it falls)".
+- **From a walkthrough of 0.9.0 in Chrome, on a fresh install.** A command test says how much of
+  the command the robot did ("Partly · Did 39% of what it was asked"), not a distance or "Stuck",
+  in the app and the report. Joint speed and landing force are judged over the run, so a single
+  20 ms spike at a foot strike no longer flags a risk (the peak is still shown); runs with a
+  weakened motor are left out of the hardware check, as documented. A fall long after a shove no
+  longer reads "nothing pushed the robot". The checkpoint name box takes plain words, and a file
+  named like the robot's own policy (Unitree's `motion.pt`) is numbered instead of refused. A
+  small robot's weakest point and push map keep a decimal ("6.2 N, it stood 6.0 N") and its map is
+  drawn to its own scale. The demo's links wrap on a phone, and it no longer asks for a missing
+  file. Side by side, a long outcome ("Pushed over, stayed down") no longer covers the robot's name.
+- **MCP tools refuse arguments they do not know** (a misspelt one was silently dropped).
+- **Credits.** The README, the media notes, the demo's licenses file and the scoreboard say the robot
+  models belong to their makers, what was changed (renders, the G1 policy converted to NumPy, nothing
+  in the model files) and that Creature Lab is not affiliated with or endorsed by them.
 - **`robots watch`** follows a run's rsl_rl checkpoints (`model_N.pt`) when it exports no ONNX.
 - **Smaller things.** `creature-lab --version`; `robots try --json` for scripts and notebooks;
   `--help` leads with the app and the robots; robot names in errors are spelled as commands take

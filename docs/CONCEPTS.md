@@ -18,6 +18,8 @@
 | **Train next** | What a check-up's failures suggest changing in training, with the setting named for mjlab, Isaac Lab and legged_gym. |
 | **Maneuver**, **tracking** | A change of command partway through a run (turn, sidestep, stop and go, speed up), and how much of it the robot did. |
 | **Weakest point**, **push map** | The smallest shove that topples the policy, searched by direction and moment of the stride; the map is that limit for every direction. |
+| **Gait** | How the feet walk: time on the ground, step rate, clearance, slip, symmetry, pattern. |
+| **Sim versus real** | Your robot's recorded log beside the same policy in simulation: motor lag, motion, offsets, step rate. |
 | **Ready for hardware?** | Whether its normal walking would be safe for the real joints, motors and feet: end stops, torque, heat, chatter, speed, landing force. |
 | **Plug-in** | Your own Python: a disturbance (on the world), a technique (around the policy) or a fall rule (more evidence). See the [sandbox](SANDBOX.md). |
 

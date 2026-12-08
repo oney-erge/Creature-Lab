@@ -163,9 +163,21 @@ class PackRobot(MujocoRobot):
                 start = int(model.sensor_adr[sensor_id])
                 end = start + widths[name]
                 terms.append(lambda t, s=scale, a=start, b=end: data.sensordata[a:b] * s)
+            sensed = _sensed_kind(term)
+            if sensed is not None and self.scenario.sensor_noise > 0:
+                terms[-1] = self._noisy(terms[-1], sensed, scale)
             if term.offset or term.clip is not None or term.history > 1:
                 terms[-1] = _shaped(terms[-1], scale, term.offset, term.clip, term.history)
         return terms
+
+    def _noisy(self, term: Term, kind: str, scale: np.ndarray) -> Term:
+        """The term with sensor noise on its raw reading (added after scaling, scaled alike)."""
+
+        def noisy(t: float) -> np.ndarray:
+            value = np.asarray(term(t), dtype=np.float64)
+            return value + self.noise(kind, value.size) * scale
+
+        return noisy
 
     def _height_scan(self, term, scale: np.ndarray) -> Term:
         """Height of a body above the ground at each point of a grid that turns with its heading.
@@ -349,3 +361,19 @@ def _shaped(
         return np.concatenate(list(past))
 
     return shaped
+
+
+def _sensed_kind(term) -> str | None:
+    """Which sensor a term reads, for its noise; None for what the controller knows exactly
+    (the command, its own last action, a clock)."""
+    if term.term in ("base_lin_vel", "base_ang_vel", "projected_gravity", "joint_pos"):
+        return term.term
+    if term.term in ("joint_vel", "height_scan"):
+        return term.term
+    if term.term == "sensor":
+        name = (term.sensor or "").lower()
+        if "gyro" in name or "ang" in name:
+            return "base_ang_vel"
+        if "vel" in name:
+            return "base_lin_vel"
+    return None

@@ -385,9 +385,9 @@ def _analyze_builtin(run: RobotRun) -> RunAnalysis:
             f"planted feet read under {SLIP_MEDIAN_MPS:.2f}.",
         ),
         Evidence(
-            label="Servos at their torque limit",
+            label="Motors at their torque limit",
             value=f"{100 * saturated:.0f}% of the time",
-            detail="Share of the same 0.8 s with any servo at 95% or more of its limit.",
+            detail="Share of the same 0.8 s with any motor at 95% or more of its limit.",
         ),
     ]
     if not math.isnan(min_margin):
@@ -477,14 +477,27 @@ def _analyze_builtin(run: RobotRun) -> RunAnalysis:
     elif saturated >= 0.3:
         cause = "servos_saturated"
         cause_text = (
-            f"The servos sat at their torque limit for {100 * saturated:.0f}% of the last "
+            f"The motors sat at their torque limit for {100 * saturated:.0f}% of the last "
             f"0.8 s ({scenario.battery_v:g} V battery), so they could not hold the pose."
         )
     else:
         cause = "unclear"
+        # Say what was ruled out, and only that: a shove long before the fall still happened, and
+        # with motors that lose torque at speed, headroom against the stall torque proves little.
+        motors = (
+            "its motors lose torque as they speed up in this run"
+            if getattr(scenario, "motor_curve", False)
+            else "the motors had headroom"
+        )
+        shoved = (
+            f"the {shove} at {scenario.push_at_s:.1f} s came "
+            f"{fall_time - scenario.push_at_s:.1f} s before the fall"
+            if pushed and fall_time > scenario.push_at_s
+            else "nothing pushed the robot"
+        )
         cause_text = (
-            "The recorded signals do not point to one cause: feet were planted, servos had "
-            "headroom and nothing pushed the robot."
+            f"The recorded signals do not point to one cause: the feet were planted, {motors} "
+            f"and {shoved}."
         )
 
     if recovered_time is not None:

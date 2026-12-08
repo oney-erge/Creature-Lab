@@ -145,6 +145,8 @@ def test_a_check_up_runs_on_a_pack_and_saves_its_results(cache, pack_copy, tmp_p
         *terrain,
         *damage,
         *commands,
+        "sensors_1",  # no motor-curve test: the example's motors have no top speeds
+        "sensors_2",
     }
     assert all(c.tracking is not None for c in result.conditions if c.key in commands)
     assert (tmp_path / "out" / "checkup.json").is_file()

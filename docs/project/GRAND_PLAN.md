@@ -823,15 +823,25 @@ The owner asked to build the gaps and the differentiators before the release. Bu
 | Item | Built | Checked on |
 | --- | --- | --- |
 | Command tracking | `tracking.py`, a *Following commands* family in every walking check-up, compare, report, app, Train next, `try --maneuver` | Unitree's G1 and H1 follow turns at 87 to 94%; the 29-joint G1's mjlab policies at 13 to 39%; the H1 never stands still |
-| The weakest point and the push map | `weakest.py`, `robots weakest` (`--motors`), MCP `find_weakest_point` | Unitree's G1: 101 N from its left at one moment of the stride; knees need 17 to 20% of their torque |
+| The weakest point and the push map | `weakest.py`, `robots weakest` (`--motors`), MCP `find_weakest_point` | Unitree's G1: 91 N from its left at one moment of the stride; knees need 17 to 20% of their torque |
 | Ready for hardware? | `hardware.py`, `robots hardware`, report, app, MCP `hardware_check`; runs record joint facts and the ground's force | Unitree's G1: nothing stands out; the mjlab G1: worth a look (ankle heat and chatter) |
 | Policies that see and remember | term `history`, `offset`, `clip`; Isaac Lab height scan and history; mjlab history | A public Isaac Lab Go2 height-scan policy walked first time |
 | The app takes a training run | *Add your own robot*: model plus an Isaac Lab run or a deploy config | Server test |
 | Robustness where people look | `robots watch --tensorboard`, `actions/robot-test` | Real TensorBoard reads the scalars; zizmor clean |
 
-Not built yet, in order: gait quality per foot (clearance, symmetry, contact timing), motor
-torque-speed curves and sensor profiles per robot, a real robot's log beside the simulation, a
-public page of published policies' check-ups, and the push map in the app.
+Then the rest of that list (branch `agent/real-world`, not released):
+
+| Item | Built | Checked on |
+| --- | --- | --- |
+| Gait quality | `gait.py`, `robots gait`, report, app | Unitree's G1: even alternating steps; the mjlab G1: shuffles and is lopsided; the Isaac Lab Go2: a trot |
+| Real sensors and motors | `Scenario.sensor_noise`, `motor_curve`; speed limits for the Unitree robots, URDF imports and Isaac Lab runs; Train next | At 400 N with real motors the small-shove G1 policy fails and the strong-shove one stands |
+| Sim versus real | `reallog.py`, `robots real-log` and `export-log`; CSV, NPZ, MCAP (`logs` extra) | A simulated log with 40 ms delay reads as 46 ms behind; **no log from a physical robot yet** |
+| The push map in the app | `web/pushmaps.py`, a card with *Find the weakest point* | Chrome, tests |
+| A public page of policies | `scoreboard.py`, `robots scoreboard`; the demo build publishes it | Local demo rebuild |
+| MCP unknown arguments | refused | test |
+
+Not built: an mjlab training task written from an imported robot, a better assumed standing pose on
+import, and the separate world-and-terrain sandbox repository.
 
 #### What would set it apart next (after the launch, by pilot demand)
 

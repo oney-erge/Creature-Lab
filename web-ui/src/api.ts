@@ -1,4 +1,5 @@
 import type {
+  PushMapStatus,
   BuildResponse,
   BuilderInfo,
   CreatureCatalog,
@@ -33,6 +34,9 @@ declare global {
 }
 
 /** True in an exported copy, which reads recorded files and cannot run anything new. */
+/** Sent when tests were added outside the tests panel (a weakest-point search), so it lists them. */
+export const TESTS_CHANGED = "creature-lab:tests-changed";
+
 export const STATIC = typeof window !== "undefined" && window.CREATURE_LAB_STATIC === true;
 
 /**
@@ -50,6 +54,8 @@ export function staticUrl(path: string): string {
     if (!part) return `data/runs/${run[1]}/detail.json`;
     return `data/runs/${run[1]}/${part === "thumbnail" ? "thumbnail.jpg" : `${part}.bin`}`;
   }
+  const push = path.match(/^\/api\/robots\/([a-z0-9_]+)\/weakest\/([A-Za-z0-9_.-]+)$/);
+  if (push) return `data/robots/${push[1]}/weakest-${push[2]}.json`;
   if (path === "/api/robots") return "data/robots.json";
   if (path === "/api/featured") return "data/featured.json";
   const chart = path.match(/^\/api\/watch\/([A-Za-z0-9._-]+)\/history\.svg$/);
@@ -120,6 +126,10 @@ export const api = {
   },
   runs: async (robot: string) => (await getJSON<{ runs: RunCard[] }>(`/api/robots/${robot}/runs`)).runs,
   run: (id: string) => getJSON<RunDetail>(`/api/runs/${id}`),
+  weakest: (robot: string, policy: string) =>
+    getJSON<PushMapStatus>(`/api/robots/${robot}/weakest/${policy}`),
+  findWeakest: (robot: string, policy: string) =>
+    postJSON<PushMapStatus>(`/api/robots/${robot}/weakest/${policy}`, {}),
   checkRobotFolder: (path: string, run?: string) =>
     postJSON<PackReport>("/api/robots/validate", run ? { path, run } : { path }),
   addRobotFolder: (path: string, run?: string) =>

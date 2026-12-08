@@ -24,16 +24,16 @@ credit = "Unitree H1 model and policy: Unitree Robotics, BSD 3-Clause"
 non_commercial = false
 
 [joints]
-left_hip_yaw_joint = { default = 0.0, kp = 150.0, kd = 2.0 }
-left_hip_roll_joint = { default = 0.0, kp = 150.0, kd = 2.0 }
-left_hip_pitch_joint = { default = -0.1, kp = 150.0, kd = 2.0 }
-left_knee_joint = { default = 0.3, kp = 200.0, kd = 4.0 }
-left_ankle_joint = { default = -0.2, kp = 40.0, kd = 2.0 }
-right_hip_yaw_joint = { default = 0.0, kp = 150.0, kd = 2.0 }
-right_hip_roll_joint = { default = 0.0, kp = 150.0, kd = 2.0 }
-right_hip_pitch_joint = { default = -0.1, kp = 150.0, kd = 2.0 }
-right_knee_joint = { default = 0.3, kp = 200.0, kd = 4.0 }
-right_ankle_joint = { default = -0.2, kp = 40.0, kd = 2.0 }
+left_hip_yaw_joint = { default = 0.0, kp = 150.0, kd = 2.0, velocity_limit = 23 }
+left_hip_roll_joint = { default = 0.0, kp = 150.0, kd = 2.0, velocity_limit = 23 }
+left_hip_pitch_joint = { default = -0.1, kp = 150.0, kd = 2.0, velocity_limit = 23 }
+left_knee_joint = { default = 0.3, kp = 200.0, kd = 4.0, velocity_limit = 14 }
+left_ankle_joint = { default = -0.2, kp = 40.0, kd = 2.0, velocity_limit = 9 }
+right_hip_yaw_joint = { default = 0.0, kp = 150.0, kd = 2.0, velocity_limit = 23 }
+right_hip_roll_joint = { default = 0.0, kp = 150.0, kd = 2.0, velocity_limit = 23 }
+right_hip_pitch_joint = { default = -0.1, kp = 150.0, kd = 2.0, velocity_limit = 23 }
+right_knee_joint = { default = 0.3, kp = 200.0, kd = 4.0, velocity_limit = 14 }
+right_ankle_joint = { default = -0.2, kp = 40.0, kd = 2.0, velocity_limit = 9 }
 
 [[observation]]
 term = "base_ang_vel"

@@ -159,6 +159,10 @@ def _export(
                 data / "robots" / key / "mesh" / f"{mesh['id']}.bin",
                 fetch(f"/api/robots/{key}/mesh/{mesh['id']}"),
             )
+        for policy in robot.get("policies", []):
+            found = json.loads(fetch(f"/api/robots/{key}/weakest/{policy['key']}"))
+            if found.get("state") == "done":
+                _write(data / "robots" / key / f"weakest-{policy['key']}.json", json.dumps(found))
         runs = json.loads(fetch(f"/api/robots/{key}/runs"))
         all_runs[key] = runs["runs"]
         _write(data / "robots" / key / "runs.json", json.dumps(runs))
@@ -295,7 +299,8 @@ def _licenses(robots: list[dict]) -> str:
     parts = [
         f"{title}\n{'=' * len(title)}\n\n"
         "The page itself is Creature Lab (Apache-2.0, github.com/oney-erge/Creature-Lab). The\n"
-        "robots' files it shows belong to their makers, under these licenses.\n"
+        "robots' files it shows belong to their makers, under these licenses. Every run shown\n"
+        "is a simulation. Creature Lab is not affiliated with or endorsed by any of the makers.\n"
     ]
     for robot in robots:
         header = f"{robot['title']} ({robot['key']})"
@@ -318,8 +323,9 @@ def _followed_runs(local: _Local, key: str, data: Path) -> None:
     """Training runs followed with ``robots watch`` for this robot, when there are any: the
     summary the panel reads (names and verdicts, no file paths) and each chart."""
     status, body = local.get(f"/api/robots/{key}/watch")
-    if status != 200 or not json.loads(body)["runs"]:
+    if status != 200:
         return
+    # Written even when empty: the page asks for it for every robot, and a 404 is noise.
     _write(data / "robots" / key / "watch.json", body)
     for run in json.loads(body)["runs"]:
         status, chart = local.get(f"/api/watch/{run['name']}/history.svg")

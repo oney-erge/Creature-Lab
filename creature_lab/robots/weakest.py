@@ -22,7 +22,8 @@ from pathlib import Path
 
 #: Directions searched, in degrees: 0 pushes the robot the way it walks, 90 to its left.
 DIRECTIONS = tuple(range(0, 360, 45))
-#: Moments of the stride searched for each direction.
+#: Moments of the stride searched for each direction; the sideways ones get twice as many, so
+#: the search covers every moment the check-up's side shoves use.
 PHASES = 4
 #: Stop halving when the gap is under this share of the limit.
 RESOLUTION = 0.04
@@ -74,9 +75,10 @@ class PushMap:
             else f"it took {strongest[1]:.0f} N"
         )
         return (
-            f"Weakest point: {weakest.fell_n:.0f} N {direction_words(weakest.angle_deg)} at "
-            f"{weakest.push_at_s:.2f} s (it stood {weakest.stood_n:.0f} N there). Strongest "
-            f"direction: {direction_words(strongest[0])}, where {strong}."
+            f"Weakest point: {_newtons(weakest.fell_n, weakest.stood_n)[0]} "
+            f"{direction_words(weakest.angle_deg)} at {weakest.push_at_s:.2f} s (it stood "
+            f"{_newtons(weakest.fell_n, weakest.stood_n)[1]} there). Strongest direction: "
+            f"{direction_words(strongest[0])}, where {strong}."
         )
 
     def to_dict(self) -> dict:
@@ -139,8 +141,9 @@ def push_map(
 
     for angle in directions:
         say(f"shoves {direction_words(angle)}")
-        for phase in range(phases):
-            at = round(PUSH_AT_S + phase * info.gait_period_s / phases, 3)
+        moments = 2 * phases if angle in (90, 270) else phases
+        for phase in range(moments):
+            at = round(PUSH_AT_S + phase * info.gait_period_s / moments, 3)
             if not falls(top, angle, at):
                 result.cells.append(Cell(angle, at, top, None))
                 continue
@@ -169,16 +172,22 @@ def save_weakest_tests(found: PushMap, folder: Path) -> list[Path]:
     info = robot_info(found.robot)
     folder = Path(folder)
     written = []
-    for name, factor in (("weakest_holds", 0.9), ("weakest_falls", 1.1)):
-        force = round(weakest.fell_n * factor)
+    for name, factor, words in (
+        ("weakest_holds", 0.9, "Just under its weakest point"),
+        ("weakest_falls", 1.1, "Just over its weakest point (it falls)"),
+    ):
+        # Whole newtons for a humanoid; a tenth for a small robot, where rounding 5.6 N to 6 N
+        # would put the shove that should stand at its limit.
+        force = weakest.fell_n * factor
+        force = float(round(force)) if force >= 20 else round(force, 1)
         scenario = Scenario(
             robot=found.robot,
             policy=found.policy,
             command=info.walk_command,
-            push_n=float(force),
+            push_n=force,
             push_angle_deg=float(weakest.angle_deg),
             push_at_s=weakest.push_at_s,
-            title=f"Weakest point: {force} N {direction_words(weakest.angle_deg)}",
+            title=f"{words}: {force:g} N {direction_words(weakest.angle_deg)}",
         ).with_case_seed()
         run_folder = folder / "runs" / name
         run_scenario(scenario).save(run_folder)
@@ -186,6 +195,22 @@ def save_weakest_tests(found: PushMap, folder: Path) -> list[Path]:
         save_test(run_folder, target, rule="stays_up")
         written.append(target)
     return written
+
+
+def _newtons(fell: float, stood: float) -> tuple[str, str]:
+    """The toppling and the standing shove in words, with a decimal when whole newtons would make
+    them read the same ("6 N, it stood 6 N" for a small robot)."""
+    if f"{fell:.0f}" != f"{stood:.0f}":
+        return f"{fell:.0f} N", f"{stood:.0f} N"
+    return f"{fell:.1f} N", f"{stood:.1f} N"
+
+
+def _nice_scale(value: float) -> float:
+    """The first round number (1, 1.5, 2, 2.5, 3, 4, 5, 6 or 8 times a power of ten) at or above
+    ``value``."""
+    power = 10 ** math.floor(math.log10(value))
+    steps = (1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10)
+    return next(step * power for step in steps if step * power >= value - 1e-9)
 
 
 def push_map_svg(found: PushMap, size: int = 460) -> str:
@@ -197,7 +222,7 @@ def push_map_svg(found: PushMap, size: int = 460) -> str:
     scale = (
         found.max_n
         if not finite or len(finite) < len(limits)
-        else max(50.0, math.ceil(max(finite) * 1.15 / 50) * 50)
+        else _nice_scale(max(finite) * 1.15)  # a 25 cm robot's map is not drawn to 50 N
     )
     weakest = min(finite) if finite else None
     centre, radius = size / 2, size / 2 - 58
@@ -213,7 +238,7 @@ def push_map_svg(found: PushMap, size: int = 460) -> str:
         )
         parts.append(
             f'<text x="{centre + 3}" y="{centre - radius * share - 2:.1f}" fill="#94a3b8">'
-            f"{scale * share:.0f} N</text>"
+            f"{scale * share:.{0 if scale >= 20 else 1}f} N</text>"
         )
     for angle, limit in limits.items():
         reach = 1.0 if math.isinf(limit) else min(limit / scale, 1.0)
@@ -233,7 +258,8 @@ def push_map_svg(found: PushMap, size: int = 460) -> str:
         label_r = radius + 18
         lx = centre + label_r * math.sin(source)
         ly = centre + label_r * math.cos(source) + 4
-        text = "none" if math.isinf(limit) else f"{limit:.0f} N"
+        digits = 0 if scale > 20 else 1  # "6.2 N" on a small robot's map, as in its summary
+        text = "none" if math.isinf(limit) else f"{limit:.{digits}f} N"
         parts.append(
             f'<text x="{lx:.1f}" y="{ly:.1f}" fill="#e2e8f0" text-anchor="middle">{text}</text>'
         )

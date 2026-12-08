@@ -94,6 +94,12 @@ class Scenario(StrictModel):
     #: A change of command partway through (``tracking.py``): turn, step sideways, stop and go,
     #: or speed up, from two seconds in. None walks straight ahead at ``command`` throughout.
     maneuver: Maneuver | None = None
+    #: Noise on what the policy is told, as a multiple of the noise Isaac Lab's and legged_gym's
+    #: walking recipes train with (1 is "as in training"; 0 is perfect sensors).
+    sensor_noise: float = Field(default=0.0, ge=0.0, le=10.0)
+    #: Real motors give less torque the faster they turn (a DC motor's torque-speed line, to zero
+    #: at the motor's top speed). Needs the joints' top speeds.
+    motor_curve: bool = False
     title: str = ""
 
     def case_seed(self) -> int:
@@ -154,6 +160,8 @@ _ADDED = {
     "repeat": 0,
     "physics": None,
     "maneuver": None,
+    "sensor_noise": 0.0,
+    "motor_curve": False,
 }
 
 
@@ -192,6 +200,11 @@ class RobotRun:
     #: Total vertical force of the ground on the robot each frame, in newtons (its weight when
     #: standing; a hard landing shows up as a peak).
     ground_force: np.ndarray | None = None
+    #: The joint angles the controller asked for each frame (before any command delay).
+    target: np.ndarray | None = None
+    #: Per foot and frame: ground force (N), slip speed (m/s), x, y and lowest height (m). The
+    #: feet are named in ``provenance["feet"]``.
+    feet: np.ndarray | None = None
     provenance: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -207,6 +220,10 @@ class RobotRun:
             self.command = np.tile([self.scenario.command, 0.0, 0.0], (len(self.time), 1))
         if self.ground_force is None:
             self.ground_force = np.full(len(self.time), np.nan)
+        if self.target is None:
+            self.target = np.zeros((len(self.time), 0))
+        if self.feet is None:
+            self.feet = np.zeros((len(self.time), 0, 5))
 
     ARRAYS = (
         "time",
@@ -225,9 +242,19 @@ class RobotRun:
         "push_force_x",
         "command",
         "ground_force",
+        "target",
+        "feet",
     )
     #: Arrays a run saved by an earlier version may not have (``__post_init__`` fills them).
-    OPTIONAL = ("lowest_contact_z", "edge_force", "push_force_x", "command", "ground_force")
+    OPTIONAL = (
+        "lowest_contact_z",
+        "edge_force",
+        "push_force_x",
+        "command",
+        "ground_force",
+        "target",
+        "feet",
+    )
 
     def __len__(self) -> int:
         return len(self.time)

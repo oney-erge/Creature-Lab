@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { api } from "../api";
+import { api, TESTS_CHANGED } from "../api";
 import { errorText } from "../errors";
 import type { RobotInfo, RunDetail, TestCard, TestResult, TestStatus } from "../types";
 
@@ -207,6 +207,9 @@ export function RegressionPanel({
   }, [robot.key]);
   useEffect(() => {
     void reload();
+    const again = () => void reload();
+    window.addEventListener(TESTS_CHANGED, again);
+    return () => window.removeEventListener(TESTS_CHANGED, again);
   }, [reload]);
 
   const fail = (e: unknown) => {

@@ -405,6 +405,18 @@ def run_checkup(
         condition(f"battery_{volts:g}V", f"{volts:g} V battery (7.4 V is full)", battery_v=volts)
     for kilos in levels.payloads_kg:
         condition(f"payload_{kilos:g}kg", f"Carrying {kilos:g} kg", payload_kg=kilos)
+    # Real sensors are noisy and real motors give less torque the faster they turn.
+    if walks and info.base == "free":
+        condition("sensors_1", "Sensor noise as in training", sensor_noise=1.0)
+        condition("sensors_2", "Twice the training sensor noise", sensor_noise=2.0)
+        if has_motor_speeds(robot):
+            force = levels.shoves_n[len(levels.shoves_n) // 2]
+            condition(
+                "motors_curve",
+                f"Real motor limits, with a {force:g} N shove",
+                motor_curve=True,
+                push_n=force,
+            )
     # Does it do what it is told: turn, step sideways, stop and walk on, speed up.
     for maneuver, label in MANEUVERS.items() if walks and info.base == "free" else ():
         condition(f"command_{maneuver}", label, maneuver=maneuver)
@@ -437,6 +449,8 @@ def run_checkup(
 
 #: What makes two saved runs "the same test" (the app pairs runs on the same fields).
 TWIN_FIELDS = (
+    "sensor_noise",
+    "motor_curve",
     "maneuver",
     "physics",
     "start_noise_rad",
@@ -466,6 +480,8 @@ _SAVED_BEFORE = {
     "repeat": 0,
     "physics": None,
     "maneuver": None,
+    "sensor_noise": 0.0,
+    "motor_curve": False,
 }
 
 
@@ -526,6 +542,21 @@ def add_twins(folders: dict[str, Path], progress: Callable[[str], None] | None =
     return added
 
 
+def has_motor_speeds(robot: str) -> bool:
+    """Are the motors' top speeds known (for the torque-speed curve)?"""
+    from creature_lab.robots.catalog import robot_info
+
+    info = robot_info(robot)
+    if info.key == "unitree_g1":
+        return True
+    if not info.pack:
+        return False
+    from creature_lab.robots.pack import bundled_keys, bundled_pack, load_pack
+
+    pack = bundled_pack(info.key) if info.key in bundled_keys() else load_pack(info.folder)
+    return all(joint.velocity_limit is not None for joint in pack.spec.joints.values())
+
+
 def read_checkup(out_dir: Path) -> Checkup:
     return Checkup.model_validate(json.loads((Path(out_dir) / "checkup.json").read_text("utf-8")))
 
@@ -540,5 +571,6 @@ def planned_steps(robot: str) -> int:
     for policy in info.policies:
         shoves = len(levels.shoves_n) + len(DIRECTIONS) * len(levels.shoves_n[1::2])
         per_policy = 1 + shoves + len(levels.batteries_v) + len(levels.payloads_kg)
-        total += per_policy + (len(levels.grips) + len(MANEUVERS) if policy.walks else 0)
+        realism = 2 + int(has_motor_speeds(robot))
+        total += per_policy + (len(levels.grips) + len(MANEUVERS) + realism if policy.walks else 0)
     return total

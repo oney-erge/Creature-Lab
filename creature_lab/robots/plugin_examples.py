@@ -58,7 +58,7 @@ with _from_source(EXAMPLES, None):
         menu=False,
     )
     class RandomKicks:
-        """Short kicks from random directions, roughly one every every_s seconds."""
+        """Short kicks from random directions, about one every ``every_s`` seconds."""
 
         def __init__(self, weight_fraction: float, every_s: float, kick_s: float, start_s: float):
             if every_s <= 0 or kick_s <= 0:

@@ -70,6 +70,15 @@ def _hardware_or_none(folder: Path) -> dict | None:
         return None
 
 
+def _gait_or_none(folder: Path) -> dict | None:
+    from creature_lab.robots.gait import gait_of
+
+    try:
+        return gait_of(folder).to_dict()
+    except FileNotFoundError:
+        return None
+
+
 def _analysis(why: Any) -> dict:
     return {
         "outcome": why.outcome,
@@ -336,6 +345,7 @@ class Tools:
             "policy": checkup.policy,
             "train_next": [item.to_dict() for item in train_next(checkup)],
             "hardware": _hardware_or_none(folder),
+            "gait": _gait_or_none(folder),
             "never_falls_up_to_n": checkup.never_falls_up_to_n,
             "never_stays_down_up_to_n": checkup.never_stays_down_up_to_n,
             "baseline": checkup.baseline.verdict,
@@ -612,8 +622,9 @@ class Tools:
 
     def find_weakest_point(self, robot: str, policy: str | None = None) -> dict:
         """The smallest shove that topples the policy, searched in eight directions at four
-        moments of the stride (a push-recovery map; a minute or two), with the weakest case saved
-        as two regression tests (just under the limit: it stands; just over: it falls)."""
+        moments of the stride, eight from each side (a push-recovery map; a couple of minutes),
+        with the weakest case saved as two regression tests (just under the limit: it stands;
+        just over: it falls)."""
         from creature_lab.robots.catalog import robot_info
         from creature_lab.robots.weakest import push_map, push_map_svg, save_weakest_tests
         from creature_lab.sandbox import robot_key
@@ -823,7 +834,20 @@ def build_server(runs_dir: Path | None = None):
         if name == "show_robot":
             tool = _with_picture(tool)
         server.tool(name=name, annotations=annotations)(tool)
+        _refuse_unknown_arguments(server, name)
     return server
+
+
+def _refuse_unknown_arguments(server, name: str) -> None:
+    """A misspelt argument must fail, not be dropped: ``force_n`` for ``push_n`` would run the
+    case with no shove and report that the robot stood."""
+    manager = getattr(server, "_tool_manager", None)
+    tool = manager.get_tool(name) if manager is not None else None
+    model = getattr(getattr(tool, "fn_metadata", None), "arg_model", None)
+    if model is None:  # a library version that works differently keeps its own behaviour
+        return
+    model.model_config = {**model.model_config, "extra": "forbid"}
+    model.model_rebuild(force=True)
 
 
 def main(runs_dir: Path | None = None) -> None:

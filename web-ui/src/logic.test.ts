@@ -13,6 +13,7 @@ import {
   trunkAt,
 } from "./decode";
 import {
+  conditionMeasure,
   conditionStatus,
   dotsFor,
   featuredRun,
@@ -325,6 +326,11 @@ describe("formatting results", () => {
     expect(conditionStatus({ passed: true })).toEqual({ label: "Pass", tone: "pass" });
     expect(conditionStatus({ passed: false, stalled: true })).toEqual({ label: "Stuck", tone: "stuck" });
     expect(conditionStatus({ passed: false })).toEqual({ label: "Fail", tone: "fail" });
+    // A turn it did only part of is short of the command, not stuck, and says how much it did.
+    expect(conditionStatus({ passed: false, followed: 0.39, fell: false })).toEqual({ label: "Partly", tone: "stuck" });
+    expect(conditionStatus({ passed: false, followed: 0.2, fell: true })).toEqual({ label: "Fail", tone: "fail" });
+    expect(conditionMeasure({ followed: 0.387, relativeDistance: 0.15 })).toBe("Did 39% of what it was asked");
+    expect(conditionMeasure({ relativeDistance: 0.95 })).toBe("95% of normal distance");
   });
   it("says shove limits the way the report does", () => {
     const policy = { shoves: [row(8, 0, 0, 1), row(3, 0, 5, 8)] } as unknown as PolicySummary;
