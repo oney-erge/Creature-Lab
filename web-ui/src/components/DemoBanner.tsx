@@ -46,7 +46,7 @@ export function DemoBanner({
       <p className="muted small" data-testid="demo-words">
         <strong>New to this?</strong> A <em>policy</em> is the robot&apos;s trained walking controller: two
         versions of it are tested here. {featured.force} N is a hard shove, about the weight of a{" "}
-        {Math.round(featured.force / 9.81)} kg sack pushing for a fifth of a second.{" "}
+        {Math.max(5, Math.round(featured.force / 9.81 / 5) * 5)} kg sack pushing for a fifth of a second.{" "}
         <a href="https://oneyerge.com/media/creature-lab-tour.mp4" target="_blank" rel="noopener noreferrer">
           Watch the 1-minute tour
         </a>

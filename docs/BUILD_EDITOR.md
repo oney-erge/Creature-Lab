@@ -296,7 +296,7 @@ uv run creature-lab evolve outputs/build_creature.json --task examples/crawl_for
 ## Troubleshooting
 
 For the browser-didn't-open / port-busy / dependency-install fixes shared with every viewer
-command, see [Getting Started - Troubleshooting](GETTING_STARTED.md#troubleshooting). Editor-
+command, see [the classic lab's troubleshooting](CLASSIC_LAB.md#troubleshooting). Editor-
 specific issues:
 
 - Run simulation is disabled: read the Errors section in the status line and fix validation issues.

@@ -1,32 +1,39 @@
 [project]
 name = "creature-lab"
-version = "0.8.1"
-description = "Shove a real robot, see exactly why it fell, and prove the fix: a browser app and CLI that check up published robot policies in MuJoCo, plus a workbench for designing modular robots."
+version = "0.9.0"
+description = "Turn a robot's fall into a regression test: check up a walking policy (Isaac Lab, mjlab, unitree_rl_gym, any ONNX or PyTorch file) in MuJoCo, see why each fall happened, and rerun the case on every checkpoint, here or in CI."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { file = "LICENSE" }
 keywords = [
     "robotics",
-    "simulation",
-    "robot-design",
-    "humanoid",
+    "reinforcement-learning",
     "legged-locomotion",
-    "push-recovery",
+    "humanoid",
     "policy-evaluation",
-    "morphology",
-    "pybullet",
+    "regression-testing",
+    "sim2sim",
+    "push-recovery",
     "mujoco",
-    "education",
+    "isaac-lab",
+    "mjlab",
+    "unitree",
+    "simulation",
 ]
 classifiers = [
     "Development Status :: 4 - Beta",
-    "Intended Audience :: Education",
+    "Intended Audience :: Developers",
     "Intended Audience :: Science/Research",
+    "Intended Audience :: Education",
     "License :: OSI Approved :: Apache Software License",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Scientific/Engineering",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Software Development :: Testing",
 ]
 dependencies = [
     "pydantic>=2.7",
@@ -120,6 +127,7 @@ creature-lab = "creature_lab.cli:app"
 
 [project.urls]
 Homepage = "https://github.com/oney-erge/Creature-Lab"
+Demo = "https://oneyerge.com/Creature-Lab/"
 Repository = "https://github.com/oney-erge/Creature-Lab"
 Issues = "https://github.com/oney-erge/Creature-Lab/issues"
 Documentation = "https://github.com/oney-erge/Creature-Lab/tree/main/docs"

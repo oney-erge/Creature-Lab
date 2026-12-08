@@ -729,6 +729,8 @@ code fix in them (a model fingerprint that ignores line endings) is in main and 
 | R3 | **Gate A, people.** Two newcomers and two enthusiasts, with the script and record sheet in the launch kit (`gate-a-sessions.md`) | You (recruit, watch); me (fix what they find) | This week | Four sheets, nothing they got stuck on left |
 | R4 | **The product gaps that matter before the soft launch**, in this order (below) | Me | Done 2026-12-07 | All six shipped: 1 to 3 in 0.7.1 (#110), 4 to 6 in 0.8.0. On the way: the sample's leaning checkpoint fell over before its shove (now it stands and falls to a 12 N shove), and the app aborted on a Linux computer with no display (now it picks OSMesa or EGL, or skips pictures). Checked in a real browser by `scripts/app_access_smoke.py` (a CI job) and `scripts/demo_smoke.py` |
 | R4b | **The way in, and trust** (persona tests, round 3, below) | Me | Built 2026-12-07, not released | A policy trained with unitree_rl_gym, legged_gym, Isaac Lab or mjlab goes in as its own `.pt`; a check-up says what to train next; a comparison says which changes are beyond chance |
+| R4c | **Isaac Lab runs and the physics check** (`init --isaaclab`, `robots physics-check`) | Me | Built 2026-12-07, not released | An Isaac Lab policy goes in with nothing written by hand; a verdict that changes with the simulator is marked fragile |
+| R4d | **Release 0.9.0**: everything since 0.8.0 (the 0.8.1 fixes, R4b, R4c), a shorter README, a Getting started for roboticists, the docs regrouped (timeline below) | Me prepare; you merge and publish | Tuesday 2026-12-08 | On PyPI; the release smoke gives the same answers on Linux, macOS and Windows; the demo rebuilt |
 | R5 | **Soft launch and pilot.** Post the drafts; run comparisons for anyone who sends checkpoints; stop rule after two weeks | You post; me run | Mid-January, 2 to 3 weeks | One outside team compares and reruns a case without help |
 | R6 | **Gate B, then Product Hunt** on a Tuesday or Wednesday | You | Late January or early February | |
 | R7 | **After launch:** the endurance study (8.7), "Open in Rerun", the push-recovery map, public robustness cards and the challenge (6.5), the in-browser sandbox (6.7) | Me, by pilot demand | | |
@@ -802,6 +804,44 @@ Next, in order, for the junior and senior roboticist:
 
 Waiting for pilot demand, not before the soft launch: several cases in one test file (a folder of
 tests already works), training reward beside robustness.
+
+#### Release timeline (from 2026-12-07)
+
+| When | What | Who |
+| --- | --- | --- |
+| Tuesday 2026-12-08 | Merge #114, #115, #116 and the release preparation in order; publish 0.9.0 from a `v0.9.0` release; the release smoke on three systems; the demo rebuilds | You merge and publish; me watch and fix |
+| 2026-12-08 to 12-14 | R3, gate A: four people (two newcomers, two enthusiasts) with the kit; anything they get stuck on fixed in a 0.9.x | You recruit and watch; me fix |
+| 2026-12-09 to 12-11 | The launch copy brought up to 0.9.0 in your voice (Product Hunt, soft-launch posts, pilot outreach) and a 40-second video: an Isaac Lab policy in one command, what to train next, real change or chance | Me draft; you approve |
+| Tuesday 2026-12-15 | Soft launch, first wave (R5): the mjlab and Isaac Lab communities, robotics forums, and direct invitations to five labs to send a checkpoint (the comparison run for them) | You post; me run comparisons |
+| Tuesday 2027-01-05 | Soft launch, second wave, after the holidays; pilot results written up | You post |
+| Tuesday 2027-01-26 or Wednesday 01-27 | Gate B, then Product Hunt (R6) | You |
+
+#### What would set it apart next (after the launch, by pilot demand)
+
+For junior and senior roboticists, in this repository (checking and comparing policies):
+
+1. **Command tracking**: turning, sidestepping, stopping and changes of speed, scored by tracking
+   error. Today every case walks straight ahead at one speed; this is the largest coverage gap.
+2. **Find the weakest point**: a search over shove strength, direction, moment, floor and motor for
+   the smallest case that topples the policy, saved as a regression test by itself.
+3. **Ready for hardware?**: joint-limit hits, torque, speed and power peaks against the motors'
+   ratings, foot impact forces, action jitter and a motor-heat estimate, per run and per policy.
+4. **Robustness where people already look**: `robots watch` writing robustness per checkpoint to
+   TensorBoard and Weights & Biases beside the reward curve, and a GitHub Action in the
+   marketplace.
+5. **Policies that see and remember**: Isaac Lab's height scan, observation history, and
+   recurrent policies exported with their memory.
+6. **Gait quality**: foot clearance, slip, symmetry, contact timing and cost of transport.
+7. **Hardware profiles**: IMU noise, bias and latency, and motor torque-speed curves, per robot.
+8. **A real robot's log beside the simulation** (MCAP or rosbag): the sim-to-real gap, term by term.
+9. **The push-recovery map** (from R7), and a public page of published policies' check-ups.
+
+In a separate repository, as discussed: **a world and terrain sandbox**. Procedural terrain
+(stairs, gaps, slopes, rubble, soft or moving ground), materials (grass, gravel, ice), obstacles,
+scripted events and several robots, built and played in the browser, exported to MuJoCo, mjlab and
+Isaac Lab. Creature Lab would read its worlds as course packs (a model fragment, a size rule, a
+start pose and a pass rule) through the course and plug-in interfaces it already has, so the two
+stay separate products and the check-up gains every new world.
 
 Not mine to decide: the three Dependabot pull requests (#87, #92 a security update, #93).
 
