@@ -179,7 +179,8 @@ def scoreboard_html(rows: list[Row], push_root: Path | None = None) -> str:
         "<code>creature-lab robots checkup ROBOT</code> and <code>creature-lab robots weakest "
         "ROBOT</code>. <a href='https://github.com/oney-erge/Creature-Lab'>Creature Lab on "
         "GitHub</a> · <a href='./'>The 3D demo</a></p>"
-        f"<p class='muted'>{'<br>'.join(_e(c) for c in credits)}</p></main></body></html>"
+        f"<p class='muted'>{'<br>'.join(_e(c) for c in credits)}<br>Creature Lab is not "
+        "affiliated with or endorsed by the robots' makers.</p></main></body></html>"
     )
 
 

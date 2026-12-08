@@ -20,8 +20,15 @@ licensed CC BY-NC-SA 4.0 too: credit Pollen Robotics, use them non-commercially,
 adaptation under the same license. Changes made: the meshes were posed by a simulation and
 rendered with lighting, camera motion and on-screen labels.
 
-The G1 model comes from [unitreerobotics/unitree_rl_gym](https://github.com/unitreerobotics/unitree_rl_gym)
-(BSD 3-Clause, Copyright Unitree Robotics).
+The G1, H1 and H1-2 models and walking policies come from
+[unitreerobotics/unitree_rl_gym](https://github.com/unitreerobotics/unitree_rl_gym) (BSD 3-Clause,
+Copyright Unitree Robotics); the 29-joint G1 model is the one mjlab distributes (the same files as
+MuJoCo Menagerie's `unitree_g1`, BSD 3-Clause, Copyright Unitree Robotics). Changes made: the model
+files are downloaded unchanged (checked against pinned hashes), and each run adds its scenario to them
+in memory only (stairs, ramps, shoves, loads, weakened motors, etc.); the G1 walking policy's weights
+are bundled converted from TorchScript to NumPy arrays, with the same values; and the media above show
+the models posed by a simulation and rendered with lighting, camera motion and labels. The names of Unitree
+Robotics and its robots are used only to say whose model is shown.
 
 The app also ships one of these, `unitree_g1.webp`, as the looping clip on its first screen (in
 `creature_lab/web/static/clips`). Only the G1 clip is bundled; the Microduck media are CC BY-NC-SA and

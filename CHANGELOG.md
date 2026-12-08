@@ -96,6 +96,9 @@ comparison called changes that were within the noise. 0.9.0 also carries the fix
   drawn to its own scale. The demo's links wrap on a phone, and it no longer asks for a missing
   file. Side by side, a long outcome ("Pushed over, stayed down") no longer covers the robot's name.
 - **MCP tools refuse arguments they do not know** (a misspelt one was silently dropped).
+- **Credits.** The README, the media notes, the demo's licenses file and the scoreboard say the robot
+  models belong to their makers, what was changed (renders, the G1 policy converted to NumPy, nothing
+  in the model files) and that Creature Lab is not affiliated with or endorsed by them.
 - **`robots watch`** follows a run's rsl_rl checkpoints (`model_N.pt`) when it exports no ONNX.
 - **Smaller things.** `creature-lab --version`; `robots try --json` for scripts and notebooks;
   `--help` leads with the app and the robots; robot names in errors are spelled as commands take

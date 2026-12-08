@@ -299,7 +299,8 @@ def _licenses(robots: list[dict]) -> str:
     parts = [
         f"{title}\n{'=' * len(title)}\n\n"
         "The page itself is Creature Lab (Apache-2.0, github.com/oney-erge/Creature-Lab). The\n"
-        "robots' files it shows belong to their makers, under these licenses.\n"
+        "robots' files it shows belong to their makers, under these licenses. Every run shown\n"
+        "is a simulation. Creature Lab is not affiliated with or endorsed by any of the makers.\n"
     ]
     for robot in robots:
         header = f"{robot['title']} ({robot['key']})"

@@ -18,7 +18,7 @@
   <a href="https://oneyerge.com/media/creature-lab-tour.mp4"><img src="https://raw.githubusercontent.com/oney-erge/Creature-Lab/main/docs/assets/creature-lab-demo.webp" width="800" alt="The Creature Lab app: a Unitree G1 humanoid takes a 150 N shove mid-stride and falls in slow motion while the side panel explains why. One click on 'A gentler shove' runs it again, and the two runs play side by side: at 100 N it keeps walking." /></a>
 </p>
 
-<p align="center"><a href="https://oneyerge.com/Creature-Lab/"><strong>Try it online</strong></a> without installing anything, where the same 400 N shove is applied to two Unitree G1 policies side by side. · <a href="https://oneyerge.com/media/creature-lab-tour.mp4">1-minute tour</a></p>
+<p align="center"><a href="https://oneyerge.com/Creature-Lab/"><strong>Try it online</strong></a> without installing anything, where the same 400 N shove is applied to two policies of the same humanoid side by side. · <a href="https://oneyerge.com/media/creature-lab-tour.mp4">1-minute tour</a></p>
 
 ## Testing a Walking Policy
 
@@ -37,13 +37,14 @@ and gives the answers with the data behind them:
 - the case that broke is kept as a small file and rerun on the next checkpoint, locally or in CI
   (the automated tests that run on each code change).
 
-I built Creature Lab because one of my biggest research interests is the intersection of physics
-and AI, and I may build modular robotic parts in the future. I am slowly putting together a sandbox
-to simulate physical systems and the AI that controls them, and Creature Lab is one part of that
-plan, next to [Agent Gymnasium](https://github.com/oney-erge/AgentGymnasium) (LLM agents that
-build, simulate and improve physical designs) and
-[Text2Model Forge](https://github.com/oney-erge/text2model-forge) (3D models from text or reference
-images). Together, I hope they will help build a better understanding of AI and physics.
+One of my biggest research interests is the intersection of physics and AI, and I may build
+modular robotic parts in the future. I am slowly putting together a sandbox to simulate physical
+systems and the AI that controls them. Creature Lab is the part of it that tests that AI against
+physics: shoves, slopes, weak motors, late commands, etc. The other parts are
+[Agent Gymnasium](https://github.com/oney-erge/AgentGymnasium) (LLM agents that build, simulate and
+improve physical designs) and [Text2Model Forge](https://github.com/oney-erge/text2model-forge) (3D
+models from text or reference images), and I hope they will come together into a better
+understanding of AI and physics.
 
 ## Quick Start
 
@@ -137,6 +138,10 @@ before the hardware, and a policy that passes here can still fall on a real floo
 modeled with their gains, torque limits and speed limits (no friction or backlash), the policy runs
 at 50 Hz and the real log comparison has not been checked against a log from a physical robot yet.
 More in [Known issues](https://github.com/oney-erge/Creature-Lab/blob/main/docs/KNOWN_ISSUES.md).
+
+The robot models belong to their makers and are credited where they appear, with their licenses
+([media](https://github.com/oney-erge/Creature-Lab/blob/main/docs/assets/MEDIA_LICENSES.md)).
+Creature Lab is not affiliated with or endorsed by any of them.
 
 ## Documentation
 
