@@ -1,4 +1,5 @@
 import { compareSentence, conditionStatus, did, dotLabel, dotsFor, limitText, outcomeLabel, outcomeTone, severity, totals, whatIfSentence } from "../format";
+import { HardwareCheck } from "./HardwareCheck";
 import { TrainNext } from "./TrainNext";
 import type {
   CheckupSummary,
@@ -321,6 +322,9 @@ export function Inspector({
       )}
       {policy?.trainNext && policy.trainNext.length > 0 && (
         <TrainNext advice={policy.trainNext} policyTitle={policy.title} />
+      )}
+      {policy?.hardware && policy.hardware.items.length > 0 && (
+        <HardwareCheck report={policy.hardware} policyTitle={policy.title} />
       )}
 
       {run && (

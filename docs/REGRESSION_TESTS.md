@@ -98,7 +98,20 @@ runs. Bundling a policy or a model is your choice, under their licenses; the tes
 
 ## In CI
 
-[examples/ci/robot-regression.yml](../examples/ci/robot-regression.yml) is a pull-request workflow:
+The shortest way in is the reusable action, in
+[examples/ci/robot-regression-action.yml](../examples/ci/robot-regression-action.yml):
+
+```yaml
+- uses: oney-erge/Creature-Lab/actions/robot-test@v0.9.0
+  with:
+    robot: unitree-g1-29dof        # or your robot pack's folder in the repository
+    test: tests/robot/shove_400N.test.json
+    candidate: policies/new.onnx   # or a .pt
+    reference: standard            # optional
+```
+
+[examples/ci/robot-regression.yml](../examples/ci/robot-regression.yml) is the same as a plain
+workflow:
 read-only, CPU, no secrets, a job summary, a badge and the result as a downloadable artifact. Use
 it on `pull_request`, never `pull_request_target`, so a fork's policy never runs with your
 permissions. Every status except 0 fails the job.

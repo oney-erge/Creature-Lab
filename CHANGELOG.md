@@ -48,6 +48,30 @@ comparison called changes that were within the noise. 0.9.0 also carries the fix
   the verdicts that change as fragile (`--json`, `--fail-on-fragile`). On the G1 (29 joints), 10
   of 41 verdicts were fragile, all at the edge of what the policy survives. A scenario's
   `physics` setting is new; a scenario that does not use it hashes as before.
+- **Does it do what it is told?** Every check-up of a walking policy now asks it to turn left and
+  right, step sideways both ways, stop and walk on, and speed up (`Scenario.maneuver`; the command
+  each step is recorded), and scores how much of each it did. Compare, the report, the app (a
+  *Following commands* group) and Train next (wider command ranges) use it; `robots try
+  --maneuver`. Unitree's G1 and H1 policies follow turns at 87 to 94%; the 29-joint G1's mjlab
+  policies at 13 to 39%.
+- **The weakest point.** `robots weakest ROBOT` searches eight directions and four moments of the
+  stride for the smallest shove that topples the policy, draws a push-recovery map
+  (`push_map.svg`), saves the weakest case as two regression tests, and with `--motors` finds the
+  least share of each motor's torque it can walk with.
+- **Ready for hardware?** `robots hardware RESULTS`, the report and the app judge a check-up's
+  runs of normal walking: joints at their end stops, motors at their torque limit, motor heat,
+  chatter, joint speed against the motor's top speed (`velocity_limit`, which an Isaac Lab run
+  gives), landing force (runs now record the ground's force), and the cost of transport.
+- **Policies that see and remember.** A pack's observation terms take `history` (Isaac Lab's and
+  mjlab's observation history), `offset` and `clip`; `init --isaaclab` wires Isaac Lab's height
+  scan from the ray caster's settings. A public Isaac Lab Go2 policy with a 187-point height scan
+  walked first time and crossed stepping stones the blind one could not.
+- **The app takes a training run.** *Add your own robot*, *A model and a trained policy*: the model
+  and an Isaac Lab run folder or a unitree_rl_gym deploy config.
+- **Robustness where people look.** `robots watch --tensorboard DIR` writes each checkpoint's pass
+  rate and cases as TensorBoard scalars (written without TensorBoard; real TensorBoard reads
+  them). A reusable GitHub Action, `oney-erge/Creature-Lab/actions/robot-test`, runs a saved test
+  on a pull request's checkpoint. The MCP server gains `find_weakest_point` and `hardware_check`.
 - **`robots watch`** follows a run's rsl_rl checkpoints (`model_N.pt`) when it exports no ONNX.
 - **Smaller things.** `creature-lab --version`; `robots try --json` for scripts and notebooks;
   `--help` leads with the app and the robots; robot names in errors are spelled as commands take

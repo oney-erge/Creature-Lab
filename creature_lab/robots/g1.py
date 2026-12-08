@@ -70,7 +70,7 @@ class UnitreeG1(MujocoRobot):
     def control(self, time_s: float) -> None:
         data = self.data
         phase = (time_s % _GAIT_PERIOD_S) / _GAIT_PERIOD_S
-        command = np.array([self.scenario.command, 0.0, 0.0]) * _COMMAND_SCALE
+        command = self.command_at(time_s) * _COMMAND_SCALE
         observation = np.concatenate(
             [
                 data.qvel[3:6] * _ANG_VEL_SCALE,

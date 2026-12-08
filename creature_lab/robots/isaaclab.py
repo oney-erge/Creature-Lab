@@ -88,8 +88,8 @@ class IsaacLabRun:
     #: Physics step and control step, in seconds.
     physics_dt: float
     control_dt: float
-    #: (pack term, its scale) in the order the policy reads them; None scale is 1.
-    observation: list[tuple[str, Any]]
+    #: (pack term, its scale, other settings) in the order the policy reads them; None scale is 1.
+    observation: list[tuple[str, Any, dict]]
     #: Why the observation cannot be wired, if it cannot (an unknown term, history, clipping...).
     unsupported: list[str]
     #: Per-joint values by pattern: default angle, stiffness, damping, torque limit, action scale.
@@ -97,6 +97,7 @@ class IsaacLabRun:
     stiffness: dict[str, float]
     damping: dict[str, float]
     effort_limit: dict[str, float]
+    velocity_limit: dict[str, float]
     action_scale: float | dict[str, float]
     command: float
     activation: str | None
@@ -171,6 +172,7 @@ def read_run(path: Path) -> IsaacLabRun:
     stiffness: dict[str, float] = {}
     damping: dict[str, float] = {}
     effort: dict[str, float] = {}
+    speed: dict[str, float] = {}
     for name, group in (robot.get("actuators") or {}).items():
         if not isinstance(group, dict):
             continue
@@ -180,6 +182,7 @@ def read_run(path: Path) -> IsaacLabRun:
             ("stiffness", stiffness),
             ("damping", damping),
             ("effort_limit", effort),
+            ("velocity_limit", speed),
         ):
             values = _per_pattern(group.get(key))
             if values is None:
@@ -207,11 +210,11 @@ def read_run(path: Path) -> IsaacLabRun:
             )
 
     group = ((env.get("observations") or {}).get("policy")) or {}
-    observation: list[tuple[str, Any]] = []
-    if group.get("history_length"):
-        unsupported.append(
-            f"the policy reads its observations {group['history_length']} steps back (history)"
-        )
+    observation: list[tuple[str, Any, dict]] = []
+    group_history = int(group.get("history_length") or 0)
+    if group_history and group.get("flatten_history_dim") is False:
+        unsupported.append("the policy reads its history as a separate dimension, not flattened")
+    scene = env.get("scene") or {}
     if (agent.get("policy") or {}).get("history_length"):
         unsupported.append(
             f"the policy stacks {agent['policy']['history_length']} past observations "
@@ -221,17 +224,23 @@ def read_run(path: Path) -> IsaacLabRun:
         if name in _GROUP_SETTINGS or term is None or not isinstance(term, dict):
             continue
         func = str(term.get("func", "")).rsplit(":", 1)[-1]
+        history = group_history or int(term.get("history_length") or 0) or 1
+        clip = term.get("clip")
+        extra: dict[str, Any] = {"history": history} if history > 1 else {}
+        if clip is not None:
+            extra["clip"] = [float(clip[0]), float(clip[1])]
+        if term.get("modifiers"):
+            unsupported.append(f"observation {name} has modifiers, which packs cannot apply")
+        if func == "height_scan":
+            scan = _height_scan(term, scene, name, unsupported)
+            if scan is not None:
+                observation.append(("height_scan", term.get("scale"), {**scan, **extra}))
+            continue
         mapped = _TERMS.get(func)
         if mapped is None:
             unsupported.append(f"observation {name} ({term.get('func')}) has no robot-pack term")
             continue
-        if term.get("history_length"):
-            unsupported.append(f"observation {name} reads {term['history_length']} steps back")
-        if term.get("clip") is not None:
-            notes.append(f"observation {name} is clipped to {term['clip']} in training; not here")
-        if term.get("modifiers"):
-            unsupported.append(f"observation {name} has modifiers, which packs cannot apply")
-        observation.append((mapped, term.get("scale")))
+        observation.append((mapped, term.get("scale"), extra))
 
     actions = (env.get("actions") or {}).get("joint_pos") or {}
     kind = str(actions.get("class_type", "")).rsplit(":", 1)[-1]
@@ -258,6 +267,7 @@ def read_run(path: Path) -> IsaacLabRun:
         stiffness=stiffness,
         damping=damping,
         effort_limit=effort,
+        velocity_limit=speed,
         action_scale=action_scale if action_scale is not None else 1.0,
         command=command,
         activation=activation,
@@ -296,3 +306,28 @@ def breadth_first_joints(model: Any) -> list[str]:
                 order.append(mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_JOINT, joint))
         queue.extend(children.get(body, []))
     return order
+
+
+def _height_scan(term: dict, scene: dict, name: str, unsupported: list[str]) -> dict | None:
+    """Isaac Lab's ``height_scan``: a ray caster's grid, read as the body's height above the
+    ground minus ``offset`` (0.5 m by default). The grid comes from the sensor's pattern."""
+    params = term.get("params") or {}
+    sensor_name = ((params.get("sensor_cfg") or {}).get("name")) or "height_scanner"
+    sensor = scene.get(sensor_name) or {}
+    pattern = sensor.get("pattern_cfg") or {}
+    if "grid_pattern" not in str(pattern.get("func", "")):
+        unsupported.append(f"observation {name} reads a {pattern.get('func')} pattern, not a grid")
+        return None
+    if str(pattern.get("ordering", "xy")) != "xy":
+        unsupported.append(f"observation {name}'s grid is ordered {pattern.get('ordering')}")
+        return None
+    size = pattern.get("size") or [1.6, 1.0]
+    body = str(sensor.get("prim_path", "")).rsplit("/", 1)[-1] or None
+    offset = params.get("offset", 0.5)
+    return {
+        "grid_m": [float(size[0]), float(size[1])],
+        "spacing_m": float(pattern.get("resolution", 0.1)),
+        "max_distance_m": 5.0,
+        "offset": float(offset),
+        "body": body,
+    }

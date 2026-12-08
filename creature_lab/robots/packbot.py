@@ -131,8 +131,11 @@ class PackRobot(MujocoRobot):
                 size = term.size or 3
 
                 def command(t: float, s=scale, size=size) -> np.ndarray:
+                    # Forward speed, left speed, turn rate (a maneuver changes them over time),
+                    # then zeros for anything else the command carries.
                     vector = np.zeros(size)
-                    vector[0] = self.scenario.command
+                    given = self.command_at(t)
+                    vector[: min(size, 3)] = given[: min(size, 3)]
                     return vector * s
 
                 terms.append(command)
@@ -160,6 +163,8 @@ class PackRobot(MujocoRobot):
                 start = int(model.sensor_adr[sensor_id])
                 end = start + widths[name]
                 terms.append(lambda t, s=scale, a=start, b=end: data.sensordata[a:b] * s)
+            if term.offset or term.clip is not None or term.history > 1:
+                terms[-1] = _shaped(terms[-1], scale, term.offset, term.clip, term.history)
         return terms
 
     def _height_scan(self, term, scale: np.ndarray) -> Term:
@@ -225,6 +230,10 @@ class PackRobot(MujocoRobot):
         ] * self._kd
         data.ctrl[self._act] = self._torque
         mujoco.mj_step(self.model, data)
+
+    def velocity_limits(self) -> np.ndarray | None:
+        speeds = [joint.velocity_limit for joint in self.pack.spec.joints.values()]
+        return None if any(v is None for v in speeds) else np.array(speeds, dtype=np.float64)
 
     def servo_load(self) -> np.ndarray:
         return self._torque / self._limit
@@ -306,3 +315,37 @@ def _torque_limit(
     raise PackError(
         [f"joints.{name}: no torque limit in the model; add torque_limit = <N·m> to this joint"]
     )
+
+
+def _shaped(
+    term: Term,
+    scale: np.ndarray,
+    offset: float,
+    clip: tuple[float, float] | None,
+    history: int,
+) -> Term:
+    """A term with an offset and a clip applied to its unscaled values (Isaac Lab's order: the
+    value, minus the offset, clipped, then scaled), and the last ``history`` steps of it,
+    oldest first. The history starts filled with the first step, as Isaac Lab's and mjlab's
+    buffers do after a reset."""
+    from collections import deque
+
+    safe = np.where(scale == 0, 1.0, scale)
+    past: deque[np.ndarray] = deque(maxlen=history)
+
+    def shaped(t: float) -> np.ndarray:
+        value = np.asarray(term(t), dtype=np.float64)
+        if offset or clip is not None:
+            raw = value / safe - offset
+            if clip is not None:
+                raw = np.clip(raw, clip[0], clip[1])
+            value = raw * scale
+        if history == 1:
+            return value
+        if not past:
+            past.extend([value] * history)
+        else:
+            past.append(value)
+        return np.concatenate(list(past))
+
+    return shaped

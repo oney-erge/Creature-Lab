@@ -1,0 +1,31 @@
+# The same pull-request check as robot-regression.yml, through the reusable action.
+#
+# Copy this file to .github/workflows/ in your policy repository, commit a test saved with
+# `creature-lab robots save-test`, and edit the inputs. It runs on the CPU, needs no secrets and
+# only reads your repository; the job summary shows the result, and the job fails on a regression.
+name: Robot regression test
+
+on:
+  pull_request:
+    paths:
+      - "policies/**"
+      - "tests/robot/**"
+
+permissions:
+  contents: read
+
+jobs:
+  crash-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oney-erge/Creature-Lab/actions/robot-test@v0.9.0
+        with:
+          robot: unitree-g1-29dof # or the folder of your own robot pack in this repository
+          test: tests/robot/shove_400N.test.json
+          candidate: policies/new.onnx # or a .pt: a TorchScript export or an rsl_rl checkpoint
+          reference: standard # optional: a policy to compare with
+          accept-license: "true" # only where you have read the robot's license

@@ -65,6 +65,7 @@ def train_next(checkup: Checkup) -> list[Advice]:
         _delay(checkup),
         _payload(checkup),
         _terrain(checkup),
+        _commands(checkup),
     ):
         if item is not None:
             out.append(item)
@@ -313,3 +314,38 @@ def mass_from_runs(folder) -> float | None:
         return None
     mass = (meta.get("provenance") or {}).get("mass_kg")
     return float(mass) if isinstance(mass, (int, float)) else None
+
+
+def _commands(checkup: Checkup) -> Advice | None:
+    """Turns, sidesteps, stops and speed changes it did not follow."""
+    missed = [c for c in _conditions(checkup, "command_") if _failed(c)]
+    if not missed:
+        return None
+    keys = {c.key.removeprefix("command_") for c in missed}
+    wanted = []
+    if keys & {"turn_left", "turn_right"}:
+        wanted.append("turn rates (ang_vel_z) of at least ±0.5 rad/s")
+    if keys & {"sidestep_left", "sidestep_right"}:
+        wanted.append("sideways speeds (lin_vel_y)")
+    if "speed_up" in keys:
+        wanted.append("forward speeds (lin_vel_x) up to the speed asked")
+    if "stop_and_go" in keys:
+        wanted.append("zero commands for some robots, so standing still is trained")
+    first = missed[0]
+    evidence = "It did not do what it was told: " + "; ".join(
+        (c.tracking.text if c.tracking is not None else c.label) for c in missed[:3]
+    )
+    return Advice(
+        "commands",
+        "Wider commands in training",
+        evidence,
+        "Train with " + ", ".join(wanted) + f". ({first.label} is the first it missed.)",
+        {
+            "mjlab": 'commands["twist"]: ranges lin_vel_x, lin_vel_y, ang_vel_z, and '
+            "rel_standing_envs for standing still",
+            "Isaac Lab": "commands.base_velocity: ranges lin_vel_x, lin_vel_y, ang_vel_z, and "
+            "rel_standing_envs",
+            "legged_gym": "commands.ranges: lin_vel_x, lin_vel_y, ang_vel_yaw (standing still is "
+            "not built in: zero small commands in _resample_commands)",
+        },
+    )

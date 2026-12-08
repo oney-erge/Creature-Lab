@@ -120,8 +120,10 @@ export const api = {
   },
   runs: async (robot: string) => (await getJSON<{ runs: RunCard[] }>(`/api/robots/${robot}/runs`)).runs,
   run: (id: string) => getJSON<RunDetail>(`/api/runs/${id}`),
-  checkRobotFolder: (path: string) => postJSON<PackReport>("/api/robots/validate", { path }),
-  addRobotFolder: (path: string) => postJSON<PackReport>("/api/robots/add", { path }),
+  checkRobotFolder: (path: string, run?: string) =>
+    postJSON<PackReport>("/api/robots/validate", run ? { path, run } : { path }),
+  addRobotFolder: (path: string, run?: string) =>
+    postJSON<PackReport>("/api/robots/add", run ? { path, run } : { path }),
   removeRobot: (robot: string) => deleteJSON<{ removed: string }>(`/api/robots/${robot}`),
   scene: (robot: string) => getJSON<SceneDescription>(`/api/robots/${robot}/scene`),
   mesh: (robot: string, id: number) => getBuffer(`/api/robots/${robot}/mesh/${id}`),

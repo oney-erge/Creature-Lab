@@ -36,7 +36,9 @@ build editor.
   and a trained policy (a robot pack, shoved while it walks), or a new policy for a robot already
   in the list (added as a checkpoint on that robot's page). It takes a robot's URDF or MuJoCo model
   (or its folder), [imported](IMPORT.md) with no trained policy so that it holds its pose, and
-  lists what it had to assume. It also takes the folder of a
+  lists what it had to assume. For a model and a trained policy, give the model and *Where it was
+  trained*: an Isaac Lab run folder or a unitree_rl_gym deploy config, from which it writes the
+  `robot.toml` (observations, gains, default pose, joint order). It also takes the folder of a
   [robot pack](ROBOT_PACKS.md) (a MuJoCo model, a trained policy and a `robot.toml`). It checks it,
   says each problem in plain words, and adds it. The robot gets a **Your robot** badge and the same
   check-up, 3D view and what-ifs; *Remove from the list* forgets it and leaves its files alone.
@@ -84,6 +86,12 @@ build editor.
   checkpoint you add (an `.onnx`, or a PyTorch `.pt` from legged_gym, unitree_rl_gym, Isaac Lab or
   mjlab, read without PyTorch), and say pass, fixed, regression or inconclusive
   ([guide](REGRESSION_TESTS.md)).
+- **Ready for hardware?** Under the check-up's summary: from its normal walking, joints at their
+  end stops, motors at their torque limit, motor heat, chatter, joint speed and landing force,
+  each OK, Check or Risk (hover for the rule of thumb), and the cost of transport
+  ([guide](ROBOT_CHECKUP.md#ready-for-hardware)).
+- **Following commands.** The run list's *Following commands* group holds the turn, sidestep,
+  stop-and-go and speed-up runs; each says how much of what it was told it did.
 - **Train next.** Under the check-up's summary, what its failures suggest changing in training
   (bigger pushes, slipperier floors, weaker motors, command delays, loads, terrain), with a
   starting value and the setting to change in the framework you pick: mjlab, Isaac Lab or

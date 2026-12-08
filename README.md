@@ -23,11 +23,13 @@
 ## Why
 
 A new checkpoint of a walking policy is usually better at some things and worse at others, and a
-reward curve does not say which. Creature Lab runs the old and the new policy through the same
-cases in MuJoCo (shoves at every moment of the stride, stairs, ramps, rough ground, slippery
-floors, weak motors, late commands, loads), explains every fall from the recorded evidence, and
-keeps the case that broke as a small file you rerun on the next checkpoint. It runs on a laptop
-CPU: a full check-up of a humanoid takes under a minute.
+reward curve does not say which. Creature Lab answers the questions you have before a policy goes
+on a robot: **what can't it survive, why, does it do what it is told, would it hurt the hardware,
+and what should I train next?** It runs the old and the new policy through the same cases in
+MuJoCo (shoves at every moment of the stride, stairs, ramps, rough ground, slippery floors, weak
+motors, late commands, loads, turns, sidesteps and stops), explains every fall from the recorded
+evidence, and keeps the case that broke as a small file you rerun on the next checkpoint. It runs
+on a laptop CPU: a full check-up of a humanoid takes under a minute.
 
 ## Quick start
 
@@ -57,16 +59,27 @@ goes from the recorded crash test to the sample to your own robot.
 PyTorch files (TorchScript exports and rsl_rl checkpoints such as `model_1500.pt`) are read without
 PyTorch. Each setting is read from the files your framework wrote: the observation terms and
 scales, gains, default pose, and the joint order (Isaac Lab's is breadth first, not the URDF's).
-When an exported policy will not walk, `creature-lab robots doctor` names the one setting that is
-wrong, and `robots validate` catches an ONNX export whose memory was lost.
+Policies that read the terrain (Isaac Lab's height scan) or a history of past steps are wired too.
+In the app, *Add your own robot* takes the model and the training run. When an exported policy
+will not walk, `creature-lab robots doctor` names the one setting that is wrong, and `robots
+validate` catches an ONNX export whose memory was lost.
 
 ## What you get
 
 - **Every fall explained** in plain words, from the evidence: where the weight went relative to
   the feet, how fast the feet slid, a toe caught on a step, a motor at its limit.
+- **Does it do what it is told?** Every check-up asks the robot to turn, step sideways, stop and
+  walk on, and speed up, and scores how much of each it did.
+- **Its weakest point**: `robots weakest` searches eight directions and four moments of the stride
+  for the smallest shove that topples it, draws a push-recovery map, finds the motor it can least
+  afford to lose, and saves the weakest case as two regression tests.
+- **Ready for hardware?** From its normal walking: joints at their end stops, motors at their
+  torque limit, motor heat, chatter, joint speed against the motor's top speed, landing force and
+  the cost of transport, each ok, check or risk (`robots hardware`, the report and the app).
 - **Regression tests**: `robots save-test` keeps a fall as a file (the exact case, a rule for
   passing); `robots test` reruns it on any checkpoint. Exit 0 pass, 1 regression, 3 inconclusive.
-  [A pull-request workflow](https://github.com/oney-erge/Creature-Lab/blob/main/examples/ci/robot-regression.yml) adds a job summary and a badge.
+  In CI, [a reusable GitHub Action](https://github.com/oney-erge/Creature-Lab/blob/main/examples/ci/robot-regression-action.yml) adds a job
+  summary and a badge.
 - **Fair comparisons**: a different model, speed, timing, start pose or weakened motor makes a
   comparison inconclusive with the reason. Every changed row carries its p-value; with
   `checkup --phases 16 --repeats 5` and `compare --alpha 0.05`, only changes beyond chance count.
@@ -77,7 +90,7 @@ wrong, and `robots validate` catches an ONNX export whose memory was lost.
   pushes, foot friction, motor strength, command delay, loads, terrain), named for mjlab, Isaac
   Lab and legged_gym (`robots train-next`, the report and the app).
 - **Follow a training run**: `robots watch` tests every checkpoint a run writes and says which to
-  keep; it is often not the last one.
+  keep (it is often not the last one), and `--tensorboard` puts robustness beside the reward curve.
 - **Poke at it in the app**: side-by-side replays with the moment the two runs part pinned,
   one-click "what if" (harder, gentler, ice, a load), and *Play live*, where you drag the robot.
 - **Your own tests**: a few lines of Python make a disturbance, a technique wrapped around the
@@ -97,15 +110,16 @@ Two public Isaac Lab policies for the Unitree Go2
 trained on flat ground and one on rough ground, on Unitree's own Go2 URDF: `init --isaaclab` wired
 them with nothing written by hand. Rough-ground training made 3.3 and 5 cm stairs and a 24° ramp
 pass (0/5 to 5/5, p = 0.01). It also made the robot fall to side shoves from 67 N that the flat
-policy always stood, and fail when commands arrive 40 ms late (5/5 to 0/5, p = 0.01). A reward
-curve shows neither.
+policy always stood, and fail when commands arrive 40 ms late (5/5 to 0/5, p = 0.01). The same
+repository's height-scan policy, which sees the ground ahead, crossed stepping stones 2 cm apart in
+5 of 5 runs where the blind one managed 3. A reward curve shows none of this.
 
 ## Limits
 
 It is a simulation (MuJoCo, on the CPU), not the hardware: use it to compare policies and
-conditions, not as a guarantee that a real robot stands. Control runs at 50 Hz. A policy that reads
-past observations (history) or the terrain through Isaac Lab's height scan cannot be wired yet.
-More in [Known issues](https://github.com/oney-erge/Creature-Lab/blob/main/docs/KNOWN_ISSUES.md).
+conditions, and as a first screen before hardware, not as a guarantee that a real robot stands.
+Control runs at 50 Hz. Actuators are PD loops with torque limits (no motor curves yet). More in
+[Known issues](https://github.com/oney-erge/Creature-Lab/blob/main/docs/KNOWN_ISSUES.md).
 
 ## Documentation
 

@@ -15,6 +15,7 @@ from creature_lab.hashing import spec_hash
 from creature_lab.io_utils import atomic_write_text
 from creature_lab.robots.catalog import CONTROL_HZ
 from creature_lab.robots.terrain import Terrain
+from creature_lab.robots.tracking import Maneuver
 from creature_lab.schema.base import StrictModel
 
 #: Most contact points kept per frame for the support outline.
@@ -90,6 +91,9 @@ class Scenario(StrictModel):
     physics: Literal["half_step", "soft_contacts", "stiff_contacts", "elliptic_friction"] | None = (
         None
     )
+    #: A change of command partway through (``tracking.py``): turn, step sideways, stop and go,
+    #: or speed up, from two seconds in. None walks straight ahead at ``command`` throughout.
+    maneuver: Maneuver | None = None
     title: str = ""
 
     def case_seed(self) -> int:
@@ -149,6 +153,7 @@ _ADDED = {
     "start_noise_rad": 0.0,
     "repeat": 0,
     "physics": None,
+    "maneuver": None,
 }
 
 
@@ -182,6 +187,11 @@ class RobotRun:
     edge_force: np.ndarray | None = None
     #: Forward push force each frame, in newtons (the sideways one is ``push_force``).
     push_force_x: np.ndarray | None = None
+    #: The command each frame: forward and left speed (m/s), turn rate (rad/s).
+    command: np.ndarray | None = None
+    #: Total vertical force of the ground on the robot each frame, in newtons (its weight when
+    #: standing; a hard landing shows up as a peak).
+    ground_force: np.ndarray | None = None
     provenance: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -193,6 +203,10 @@ class RobotRun:
             self.edge_force = np.zeros(len(self.time))
         if self.push_force_x is None:
             self.push_force_x = np.zeros(len(self.time))
+        if self.command is None:
+            self.command = np.tile([self.scenario.command, 0.0, 0.0], (len(self.time), 1))
+        if self.ground_force is None:
+            self.ground_force = np.full(len(self.time), np.nan)
 
     ARRAYS = (
         "time",
@@ -209,9 +223,11 @@ class RobotRun:
         "lowest_contact_z",
         "edge_force",
         "push_force_x",
+        "command",
+        "ground_force",
     )
     #: Arrays a run saved by an earlier version may not have (``__post_init__`` fills them).
-    OPTIONAL = ("lowest_contact_z", "edge_force", "push_force_x")
+    OPTIONAL = ("lowest_contact_z", "edge_force", "push_force_x", "command", "ground_force")
 
     def __len__(self) -> int:
         return len(self.time)

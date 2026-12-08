@@ -31,6 +31,8 @@ Add `--film` for a 1080p film of the same results (about 5 minutes to encode).
 | `creature-lab robots validate FOLDER` | Check your own robot and policy, then walk it for ten seconds |
 | `creature-lab robots add FOLDER` / `remove ROBOT` | Add or forget your own robot (see [Bring your own robot](ROBOT_PACKS.md)) |
 | `creature-lab robots physics-check RESULTS` | Rerun the saved runs under other physics settings; say which verdicts change |
+| `creature-lab robots weakest ROBOT` | The smallest shove that topples it, by direction and moment: a push map and two tests |
+| `creature-lab robots hardware RESULTS` | Ready for hardware? End stops, torque, heat, chatter, speed, landing force |
 | `creature-lab robots train-next RESULTS` | What the failures suggest changing in training, with the setting in mjlab, Isaac Lab and legged_gym |
 | `creature-lab robots film RESULTS` | Encode the film for an existing results folder |
 | `creature-lab robots loop RESULTS` | The short side-by-side README loop (animated WebP) |
@@ -116,6 +118,13 @@ run `creature-lab robots fetch ...` in a terminal, which shows the license first
    cost distance: the table shows it beside the baseline.
 5. **Conditions.** Floor grip at 0.5×, 0.3× and 0.15× normal; a weak battery (Microduck); a
    carried load (G1).
+6. **Following commands.** Two seconds into a walk the command changes: turn left or right at
+   0.5 rad/s while walking, step sideways at 60% of the walking speed, stop for three seconds and
+   walk on, or speed up to 1.6 times the walking speed. Each run is scored on how much of it the
+   robot did, measured from the trunk after a second to settle: it passes when it stays up and does
+   at least half of what it was asked, the right way round (for the stop: under a quarter of its
+   walking speed while told to stand, then back to half its pace). `robots try --maneuver
+   turn_left` runs one.
 
 A run **falls** when the trunk tilts past 60°. It **gets back up** if it is within about 26° of
 upright for half a second afterwards.
@@ -162,12 +171,59 @@ change to try in training, most basic first:
 | late commands | a random command delay 20 ms past the one it failed at | the actuator's `delay_min_lag`/`delay_max_lag` | `DelayedPDActuatorCfg` | not built in |
 | a load | added trunk mass a quarter past the load it failed with | an event with `dr.body_mass` | `events.add_base_mass` | `domain_rand.added_mass_range` |
 | stairs, ramps, rough ground, stones | a terrain curriculum, and a height scan to see the ground | the rough-terrain task, `height_scan` | `ROUGH_TERRAINS_CFG`, a height scanner | `mesh_type = 'trimesh'`, `measure_heights` |
+| turns, sidesteps, stops, speed-ups | wider command ranges, and some robots told to stand | `commands["twist"]` ranges and `rel_standing_envs` | `commands.base_velocity` ranges and `rel_standing_envs` | `commands.ranges` (standing still is not built in) |
 
 The values are starting points. A shove here is a force held on the trunk for 0.2 s. The usual
 training push sets the trunk's speed at once instead, and a policy trained only with those can
 fall to a held push far smaller: Unitree's G1 policy was trained with pushes of up to 1.5 m/s and
 starts to fall at a 100 N shove, about 0.6 m/s of the same body's speed. Train, check up the new
 policy, and compare: the strength where it starts to fall should move up.
+
+## Find the weakest point
+
+```bash
+uv run creature-lab robots weakest unitree-g1 --motors
+```
+
+The check-up's shoves are a ladder; `robots weakest` searches instead. For eight directions (every
+45°) at four moments of the stride, it halves the gap between a shove the robot stands and one that
+topples it until they are within 4%: that is its limit there. The smallest limit is its weakest
+point. It writes `push_map.svg` (a polar chart, the robot walking up the page, each wedge on the
+side the shove comes from, the weakest in red) and `push_map.json`, and saves the weakest case as
+two regression tests: 10% under the limit (`weakest_holds.test.json`: it stands; a checkpoint that
+falls there regressed) and 10% over (`weakest_falls.test.json`: it falls; a checkpoint that stands
+got stronger). `--motors` also finds, for each motor, the least share of its torque the policy
+can walk ten seconds with: the motor at the top is the one to oversize or protect. For Unitree's
+G1 policy, a minute and a half on a laptop: its weakest point is 101 N from its left at one moment
+of the stride (it stood 98 N there); the knees need at least 17 to 20% of their torque, the ankles
+5%.
+
+## Ready for hardware?
+
+```bash
+uv run creature-lab robots hardware RESULTS
+```
+
+A policy that stays up in simulation can still be one you would not put on a robot. From a
+check-up's runs of normal walking (the plain walk, the changes of command, the loads; shoves, rough
+ground, late commands and weakened motors are left out), it reports the worst of each, where it
+happened, and a status by a rule of thumb:
+
+| Item | Check from | Risk from |
+| --- | --- | --- |
+| A joint at its end stop (within 2% of its range) | 1% of the run | 10% |
+| A motor at 95% of its torque limit or more | 5% of the run | 20% |
+| Motor heat: root-mean-square torque as a share of the limit | 45% | 65% |
+| Chatter: root-mean-square change of torque share per 20 ms step | 12% | 25% |
+| Joint speed against the motor's top speed (when known) | 90% | 100% |
+| Landing force, in body weights | 2.5 | 4 |
+
+It also reports the landing force when shoved or on rough ground, and the cost of transport
+(mechanical power over weight times speed; lower is better), without a status. The report and the
+app show the same. Unitree's G1 policy: nothing stands out, cost of transport 0.25. The 29-joint
+G1's mjlab policy: worth a look (its right ankle at its torque limit 5% of the time carrying 10
+kg, at 57% of it on average, torque chatter when speeding up), cost of transport 0.64. A joint's
+top speed is checked when `robot.toml` gives `velocity_limit` (an Isaac Lab run gives it).
 
 ## Did a change make it more robust?
 

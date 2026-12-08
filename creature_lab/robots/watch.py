@@ -184,10 +184,13 @@ def watch(
     idle_stop_s: float | None = None,
     progress: Callable[[str], None] | None = None,
     sleep: Callable[[float], None] = time.sleep,
+    tensorboard: Path | None = None,
 ) -> dict:
     """Test each checkpoint the run has exported, then (unless ``once``) keep looking.
 
     Returns the history. A checkpoint already in ``history.json`` (by file hash) is not run again.
+    With ``tensorboard``, each checkpoint's pass rate and cases are also written there as
+    TensorBoard scalars, at its training iteration (``tensorboard.py``).
     """
     from creature_lab.robots.analysis import analyze
     from creature_lab.robots.api import run_scenario
@@ -233,6 +236,11 @@ def watch(
         history["baseline"]["results"] = _run_suite(robot, against, suite)
         _save_history(out, history)
 
+    writer = None
+    if tensorboard is not None:
+        from creature_lab.robots.tensorboard import EventWriter
+
+        writer = EventWriter(tensorboard)
     idle_since = time.monotonic()
     while True:
         seen = {row["sha256"] for row in history["checkpoints"]}
@@ -258,6 +266,8 @@ def watch(
             history["cases"] = [case.name for case in suite]
             _save_history(out, history)
             save_regressions(out, history, suite)
+            if writer is not None:
+                _write_scalars(writer, history["checkpoints"][-1], len(history["checkpoints"]))
             write_report(out, history)
             idle_since = time.monotonic()
         if once:
@@ -267,6 +277,19 @@ def watch(
         sleep(interval_s)
     write_report(out, history)
     return history
+
+
+def _write_scalars(writer, row: dict, index: int) -> None:
+    from creature_lab.robots.tensorboard import iteration
+
+    results = row.get("results") or {}
+    if not results:
+        return
+    values = {"creature_lab/pass_rate": sum(r["passed"] for r in results.values()) / len(results)}
+    for case, result in results.items():
+        tag = re.sub(r"[^A-Za-z0-9_.-]+", "_", case).strip("_")
+        values[f"creature_lab/case/{tag}"] = 1.0 if result["passed"] else 0.0
+    writer.scalars(iteration(row["label"], index), values, wall_time=row.get("mtime"))
 
 
 # ---- what the history says ----------------------------------------------------------------------

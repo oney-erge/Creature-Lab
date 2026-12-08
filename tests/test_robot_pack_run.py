@@ -136,7 +136,17 @@ def test_a_check_up_runs_on_a_pack_and_saves_its_results(cache, pack_copy, tmp_p
 
     terrain = {key(t) for t in course(robot_info("stick_biped").height_cm)}
     damage = {"damage_weak_60", "damage_weak_30"} | {f"damage_delay_{d}ms" for d in (20, 40, 60)}
-    assert {c.key for c in result.conditions} == {"grip_0.4", "payload_2kg", *terrain, *damage}
+    from creature_lab.robots.tracking import LABELS
+
+    commands = {f"command_{maneuver}" for maneuver in LABELS}  # turn, sidestep, stop, speed up
+    assert {c.key for c in result.conditions} == {
+        "grip_0.4",
+        "payload_2kg",
+        *terrain,
+        *damage,
+        *commands,
+    }
+    assert all(c.tracking is not None for c in result.conditions if c.key in commands)
     assert (tmp_path / "out" / "checkup.json").is_file()
 
 

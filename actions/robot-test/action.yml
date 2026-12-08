@@ -1,0 +1,65 @@
+name: Creature Lab robot regression test
+description: >-
+  Rerun a saved Creature Lab regression test on a walking-policy checkpoint (.onnx or a PyTorch
+  .pt) in MuJoCo on the CPU, with a job summary and a README badge. Fails the job on a regression.
+author: Oney Erge
+branding:
+  icon: activity
+  color: orange
+inputs:
+  robot:
+    description: A robot from `creature-lab robots list` (for example unitree-g1-29dof), or a pack folder in the repository.
+    required: true
+  test:
+    description: The saved test (`creature-lab robots save-test`), a .test.json file in the repository.
+    required: true
+  candidate:
+    description: The checkpoint this pull request changes (.onnx, or a TorchScript or rsl_rl .pt).
+    required: true
+  reference:
+    description: A policy to compare with (a name from `robots list`); empty compares with the test's own record.
+    required: false
+    default: ""
+  version:
+    description: The Creature Lab version to install from PyPI.
+    required: false
+    default: "0.9.0"
+  accept-license:
+    description: "'true' accepts the robot's license for this run (only where you have read it)."
+    required: false
+    default: "false"
+outputs:
+  exit-code:
+    description: "0 pass, 1 fail or regression, 3 inconclusive, 2 could not run."
+    value: ${{ steps.test.outputs.exit-code }}
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+    - id: test
+      shell: bash
+      env:
+        ROBOT: ${{ inputs.robot }}
+        TEST_FILE: ${{ inputs.test }}
+        CANDIDATE: ${{ inputs.candidate }}
+        REFERENCE: ${{ inputs.reference }}
+        VERSION: ${{ inputs.version }}
+        ACCEPT: ${{ inputs.accept-license }}
+      run: |
+        set -u
+        lab() { uvx --python 3.12 --from "creature-lab[robots]==${VERSION}" creature-lab "$@"; }
+        if [ -d "$ROBOT" ]; then
+          lab robots add "$ROBOT"
+          ROBOT=$(python3 -c "import sys,tomllib;print(tomllib.load(open(sys.argv[1]+'/robot.toml','rb'))['key'])" "$ROBOT")
+        fi
+        lab robots checkpoint add "$ROBOT" "$CANDIDATE" --key candidate --replace
+        args=(robots test "$TEST_FILE" --policy candidate --out result --markdown result/summary.md --badge result/badge.svg)
+        if [ -n "$REFERENCE" ]; then args+=(--against "$REFERENCE"); fi
+        if [ "$ACCEPT" = "true" ]; then args+=(--yes); fi
+        set +e
+        lab "${args[@]}"
+        code=$?
+        set -e
+        if [ -f result/summary.md ]; then cat result/summary.md >> "$GITHUB_STEP_SUMMARY"; fi
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        exit "$code"

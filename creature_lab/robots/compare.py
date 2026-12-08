@@ -415,6 +415,8 @@ def compare_checkups(
             (old_c.outcome, old_c.distance_m),
             (new_c.outcome, new_c.distance_m),
         )
+        if old_c.tracking is not None or new_c.tracking is not None:
+            change = _tracked(new_c.label, old_c, new_c)
         counted = old_c.passes is not None and new_c.passes is not None
         if counted and old_c.runs == new_c.runs:
             change = _counted(change, old_c, new_c)
@@ -443,6 +445,30 @@ def compare_checkups(
         blockers=blockers,
         notes=notes,
     )
+
+
+def _tracking_text(condition) -> str:
+    tracking = condition.tracking
+    if condition.analysis.fell:
+        return "fell"
+    if tracking is None:
+        return "not measured"
+    if tracking.maneuver == "stop_and_go" and tracking.still_mps is not None:
+        stood = "stood" if tracking.passed or tracking.share >= 0.5 else "did not stand"
+        return f"{stood}, walked on at {tracking.share:.0%}"
+    return f"did {tracking.share:.0%} of it"
+
+
+def _tracked(label: str, old, new) -> Change:
+    """A change of command (turn, sidestep, stop and go, speed up): judged on whether it did at
+    least half of what it was asked, with the shares shown."""
+    before, after = _tracking_text(old), _tracking_text(new)
+    verdict: Verdict = "same"
+    if old.passed and not new.passed:
+        verdict = "worse"
+    elif new.passed and not old.passed:
+        verdict = "better"
+    return Change(kind="condition", label=label, before=before, after=after, verdict=verdict)
 
 
 def _counted(change: Change, old, new) -> Change:
