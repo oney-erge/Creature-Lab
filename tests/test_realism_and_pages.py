@@ -112,6 +112,11 @@ def test_the_app_searches_for_the_weakest_point_in_the_background(cache, tmp_pat
     assert status["state"] == "done", status
     assert "Weakest point" in status["summary"] and "<svg" in status["svg"]
     assert status["tests"] == 2
+    # ... and both are among the app's saved tests, to watch and rerun.
+    from creature_lab.web.regression import tests_dir
+
+    names = sorted(p.name for p in tests_dir().glob("*.test.json"))
+    assert len(names) == 2 and "just-under" in names[1] and "just-over" in names[0], names
 
 
 def test_a_failed_search_says_why(tmp_path):

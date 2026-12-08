@@ -97,7 +97,11 @@ class PushMaps:
             safe = re.sub(r"[^a-z0-9_-]+", "-", f"{robot}-{policy}".lower())
             folder = self._root / f"{safe}-{stamp}"
             folder.mkdir(parents=True, exist_ok=True)
-            save_weakest_tests(found, folder)
+            # The two tests also join the app's saved tests, to watch and rerun on a checkpoint.
+            from creature_lab.web.regression import store_text
+
+            for test in save_weakest_tests(found, folder):
+                store_text(test.read_text(encoding="utf-8"))
             atomic_write_text(folder / "push_map.svg", push_map_svg(found))
             atomic_write_text(folder / "push_map.json", json.dumps(found.to_dict(), indent=2))
         except Exception as error:  # a failed search is shown, not raised into the thread

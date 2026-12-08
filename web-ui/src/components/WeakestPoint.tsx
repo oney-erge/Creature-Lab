@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, STATIC } from "../api";
+import { api, STATIC, TESTS_CHANGED } from "../api";
 import { errorText } from "../errors";
 import type { PushMapStatus } from "../types";
 
@@ -27,7 +27,11 @@ export function WeakestPoint({ robot, policy, policyTitle }: { robot: string; po
     const timer = window.setTimeout(() => {
       api
         .weakest(robot, policy)
-        .then(setStatus)
+        .then((next) => {
+          setStatus(next);
+          // The weakest case was just added to the saved tests: the tests panel lists it.
+          if (next.state === "done") window.dispatchEvent(new Event(TESTS_CHANGED));
+        })
         .catch((e) => setError(errorText(e)));
     }, 1500);
     return () => window.clearTimeout(timer);
@@ -58,7 +62,8 @@ export function WeakestPoint({ robot, policy, policyTitle }: { robot: string; po
           )}
           {!!status.tests && !STATIC && (
             <p className="muted small">
-              The weakest case is saved as {status.tests} tests in outputs/weakest/{status.folder}.
+              The weakest case is under Saved tests as {status.tests} regression tests: 10% under its
+              limit (it stands) and 10% over (it falls). Files: outputs/weakest/{status.folder}.
             </p>
           )}
           {!STATIC && (

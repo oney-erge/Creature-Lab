@@ -44,7 +44,8 @@ def _evidence_items(analysis: RunAnalysis) -> list[tuple[str, str, tuple]]:
     rows.append(
         (slide.label, slide.value, overlay.RED if analysis.cause == "slipped" else overlay.TEAL)
     )
-    load = by_label["Servos at their torque limit"]
+    # "Servos at ..." in analyses saved before 0.9.0.
+    load = by_label.get("Motors at their torque limit") or by_label["Servos at their torque limit"]
     rows.append(
         (
             load.label,

@@ -190,7 +190,7 @@ def _blames(cause: str | None, label: str) -> bool:
     return (
         (cause == "pushed" and label == "Balance point vs feet")
         or (cause == "slipped" and label == "Feet slide on the floor")
-        or (cause == "servos_saturated" and label == "Servos at their torque limit")
+        or (cause == "servos_saturated" and label.endswith("at their torque limit"))
     )
 
 
@@ -228,9 +228,14 @@ def _condition_row(condition: ConditionResult) -> str:
         happened = condition.tracking.text + (
             f" {analysis.cause_text}" if analysis.fell and analysis.cause_text else ""
         )
+    measure = f"{condition.relative_distance:.0%} of normal distance"
+    if condition.tracking is not None:  # a turn goes less far by design: say how much it did
+        measure = f"did {condition.tracking.share:.0%} of the command"
+        if not condition.passed and not analysis.fell and condition.passes is None:
+            status = '<span class="fail">partly</span>'
     return (
         f"<tr><td>{_e(condition.label)}</td><td>{status}</td>"
-        f"<td>{condition.relative_distance:.0%}</td><td>{_e(happened)}</td></tr>"
+        f"<td>{measure}</td><td>{_e(happened)}</td></tr>"
     )
 
 
@@ -244,7 +249,7 @@ def _condition_section(results: list[PolicyResult]) -> str:
         title = info.policy(result.checkup.policy).title
         blocks.append(
             f"<div class='card'><h3>{_e(title)}</h3><table><thead><tr><th>Condition</th>"
-            f"<th>Result</th><th>Distance vs normal</th><th>What happened</th></tr></thead>"
+            f"<th>Result</th><th>Measured</th><th>What happened</th></tr></thead>"
             f"<tbody>{rows}</tbody></table></div>"
         )
     return (

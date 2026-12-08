@@ -32,7 +32,10 @@ SATURATED_TIME = (0.05, 0.20)  # share of the run a motor is at 95% of its torqu
 HEAT_RMS = (0.45, 0.65)  # root-mean-square torque as a share of the limit
 NEAR_TOP_SPEED = 0.9  # of the motor's top speed
 SPEED_TIME = (0.01, 0.05)  # share of the run a joint turns faster than that
-IMPACT_WEIGHTS = (2.5, 4.0)  # peak ground force in body weights
+IMPACT_WEIGHTS = (2.5, 4.0)  # ground force of the hardest landings, in body weights
+#: The hardest landings are the top 1% of a run's samples: a single 20 ms sample can spike when
+#: the simulator resolves a foot's contact, so one sample alone is not judged.
+HARD_LANDING_QUANTILE = 99
 CHATTER = (0.12, 0.25)  # root-mean-square change of torque share from one 20 ms step to the next
 GRAVITY = 9.81
 
@@ -126,6 +129,7 @@ def hardware_check(folder: Path) -> HardwareCheck:
         return max(values, key=lambda item: item[0])
 
     end_stop, saturated, heat, chatter, top_speed, impact = [], [], [], [], [], []
+    impact_peaks: list[float] = []
     peaks: list[float] = []
     for run in standing:
         keep = _upright_frames(run)
@@ -157,9 +161,10 @@ def hardware_check(folder: Path) -> HardwareCheck:
             # The first half second is the robot settling onto the floor, not a landing.
             settled = run.time[keep] >= 0.5
             if settled.any():
-                impact.append(
-                    (float(np.nanmax(forces[settled])) / (mass * GRAVITY), title, "the feet")
-                )
+                weight = mass * GRAVITY
+                hard = float(np.nanpercentile(forces[settled], HARD_LANDING_QUANTILE)) / weight
+                impact.append((hard, title, "the feet"))
+                impact_peaks.append(float(np.nanmax(forces[settled])) / weight)
 
     items = result.items
     if end_stop:
@@ -244,21 +249,23 @@ def hardware_check(folder: Path) -> HardwareCheck:
                 "impact",
                 "Landing force",
                 _status(value, IMPACT_WEIGHTS),
-                f"{value:.1f} times its weight",
+                f"{value:.1f} times its weight at its hardest landings (peak "
+                f"{max(impact_peaks):.1f})",
                 where,
-                "walking lands at about 1.5 times body weight; over 2.5 is a hard landing, over "
-                "4 strains legs and feet",
+                "walking lands at about 1.5 times body weight; hardest landings over 2.5 are hard, "
+                "over 4 strain legs and feet (judged on the top 1% of the run, since one 20 ms "
+                "sample can spike as a foot meets the floor)",
             )
         )
     stress_impact = _landing(stressed, mass)
     if stress_impact is not None:
-        value, where = stress_impact
+        value, peak, where = stress_impact
         items.append(
             Item(
                 "impact_under_stress",
                 "Landing force when shoved or on rough ground",
                 "info",
-                f"{value:.1f} times its weight",
+                f"{value:.1f} times its weight at its hardest landings (peak {peak:.1f})",
                 where,
                 "catching a shove or a step takes hard landings; compare policies on it rather "
                 "than judging one",
@@ -281,11 +288,13 @@ def hardware_check(folder: Path) -> HardwareCheck:
 
 
 def _normal(run: RobotRun) -> bool:
-    """A run of normal operation: walking, following commands, carrying a load on a normal floor.
-    Shoves, rough ground, late commands and slippery floors are stress."""
+    """A run of normal operation: walking, following commands, carrying a load on a normal floor,
+    with sensors as noisy as in training. Shoves, rough ground, late commands, slippery floors and
+    a weakened motor are stress (a weak motor at its limit is that test, not a hardware risk)."""
     scenario = run.scenario
     return (
         scenario.push_n == 0
+        and scenario.weak_joint is None
         and scenario.terrain is None
         and scenario.delay_ms == 0
         and scenario.grip >= 0.5
@@ -294,18 +303,21 @@ def _normal(run: RobotRun) -> bool:
     )
 
 
-def _landing(runs: list[RobotRun], mass: float) -> tuple[float, str] | None:
-    peaks = []
+def _landing(runs: list[RobotRun], mass: float) -> tuple[float, float, str] | None:
+    """The hardest landings (top 1%) of the worst run, its single peak, and the run's title."""
+    found = []
     for run in runs:
         keep = _upright_frames(run)
         forces = run.ground_force[keep] if run.ground_force is not None else np.array([])
         settled = run.time[keep] >= 0.5
         if len(forces) and settled.any() and np.isfinite(forces[settled]).any():
-            peaks.append((float(np.nanmax(forces[settled])), run.scenario.title or "a run"))
-    if not peaks or not np.isfinite(mass):
+            hard = float(np.nanpercentile(forces[settled], HARD_LANDING_QUANTILE))
+            found.append((hard, float(np.nanmax(forces[settled])), run.scenario.title or "a run"))
+    if not found or not np.isfinite(mass):
         return None
-    force, where = max(peaks)
-    return force / (mass * GRAVITY), where
+    hard, peak, where = max(found)
+    weight = mass * GRAVITY
+    return hard / weight, peak / weight, where
 
 
 def _cost_of_transport(runs, qpos_index, dof_index, limits, mass) -> float | None:

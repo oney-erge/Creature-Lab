@@ -19,6 +19,7 @@ from creature_lab.robots.checkpoints import (  # noqa: E402
     CheckpointError,
     add_checkpoint,
     checkpoints,
+    key_from_name,
     remove_checkpoint,
 )
 from creature_lab.robots.cli import robots_app  # noqa: E402
@@ -220,6 +221,13 @@ def test_checkpoints_are_named_listed_and_never_replace_the_robots_own(lab):
         add_checkpoint("stick_biped", lab / "pack" / "robot.toml")
     assert set(checkpoints("stick_biped")) == {"lean"}
     assert add_checkpoint("stick_biped", file, key="lean", replace=True)["key"] == "lean"
+    # Named after its file, a checkpoint that shares the robot's own policy's name is numbered.
+    copy = lab / "stand.onnx"
+    copy.write_bytes(file.read_bytes())
+    assert add_checkpoint("stick_biped", copy)["key"] == "stand_2"
+    assert key_from_name("Motion from rl_gym!") == "motion_from_rl_gym"
+    assert key_from_name("2nd try") == "checkpoint_2nd_try"
+    remove_checkpoint("stick_biped", "stand_2")
 
     remove_checkpoint("stick_biped", "lean")
     assert checkpoints("stick_biped") == {}

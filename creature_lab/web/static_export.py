@@ -322,8 +322,9 @@ def _followed_runs(local: _Local, key: str, data: Path) -> None:
     """Training runs followed with ``robots watch`` for this robot, when there are any: the
     summary the panel reads (names and verdicts, no file paths) and each chart."""
     status, body = local.get(f"/api/robots/{key}/watch")
-    if status != 200 or not json.loads(body)["runs"]:
+    if status != 200:
         return
+    # Written even when empty: the page asks for it for every robot, and a 404 is noise.
     _write(data / "robots" / key / "watch.json", body)
     for run in json.loads(body)["runs"]:
         status, chart = local.get(f"/api/watch/{run['name']}/history.svg")

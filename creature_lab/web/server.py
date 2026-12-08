@@ -1046,13 +1046,18 @@ def create_app(
     @app.post("/api/robots/{key}/checkpoints")
     def add_robot_checkpoint(key: str, body: CheckpointRequest) -> dict:
         """Add a policy file of the person's to a robot, so tests can run it."""
-        from creature_lab.robots.checkpoints import CheckpointError, add_checkpoint
+        from creature_lab.robots.checkpoints import CheckpointError, add_checkpoint, key_from_name
 
         _require_robot(key)
         try:
-            entry = add_checkpoint(
-                key, _pack_folder(body.path), key=body.key, title=body.title or None
-            )
+            # The app's name box takes any words: they become the title, and the key is made
+            # from them ("Motion from rl_gym" -> motion_from_rl_gym).
+            name = (body.key or "").strip()
+            title = (body.title or "").strip() or None
+            if name and not re.match(r"^[a-z][a-z0-9_]{0,47}$", name):
+                title = title or name
+                name = key_from_name(name)
+            entry = add_checkpoint(key, _pack_folder(body.path), key=name or None, title=title)
         except CheckpointError as error:
             raise HTTPException(422, str(error)) from error
         load_scene.cache_clear()

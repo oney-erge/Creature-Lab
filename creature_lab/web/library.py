@@ -110,7 +110,7 @@ def _not_stuck_when_standing_is_normal(entries: list[RunEntry]) -> None:
 
 
 def _condition_row(condition, entry, run: str | None) -> dict:
-    """One "floors, batteries and loads" row, judged by the same analysis as its run's own view.
+    """One row of the check-up's list of tests, judged by the same analysis as its run's own view.
 
     The pass recorded in checkup.json is from when the check-up ran. The run itself is analysed
     afresh when the library loads, so a check-up saved before a rule changed (staying up while
@@ -123,8 +123,10 @@ def _condition_row(condition, entry, run: str | None) -> dict:
         return {
             "label": condition.label,
             "passed": tracking.passed,
-            "stalled": not tracking.passed and not analysis.fell,
-            "relativeDistance": round(tracking.share, 2),
+            "stalled": False,
+            "fell": analysis.fell,
+            "relativeDistance": round(condition.relative_distance, 2),
+            "followed": round(tracking.share, 2),
             "verdict": tracking.text,
             "run": run,
         }

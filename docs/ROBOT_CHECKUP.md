@@ -205,7 +205,8 @@ point. It writes `push_map.svg` (a polar chart, the robot walking up the page, e
 side the shove comes from, the weakest in red) and `push_map.json`, and saves the weakest case as
 two regression tests: 10% under the limit (`weakest_holds.test.json`: it stands; a checkpoint that
 falls there regressed) and 10% over (`weakest_falls.test.json`: it falls; a checkpoint that stands
-got stronger). `--motors` also finds, for each motor, the least share of its torque the policy
+got stronger). Searched from the app, both also appear under its saved tests, to watch and to rerun
+on any checkpoint. `--motors` also finds, for each motor, the least share of its torque the policy
 can walk ten seconds with: the motor at the top is the one to oversize or protect. For Unitree's
 G1 policy, about two minutes: its weakest point is 91 N from its left at one moment of the stride
 (it stood 89 N there), while at another moment it takes 262 N from the same side; the knees need at
@@ -248,9 +249,10 @@ uv run creature-lab robots hardware RESULTS
 ```
 
 A policy that stays up in simulation can still be one you would not put on a robot. From a
-check-up's runs of normal walking (the plain walk, the changes of command, the loads; shoves, rough
-ground, late commands and weakened motors are left out), it reports the worst of each, where it
-happened, and a status by a rule of thumb:
+check-up's runs of normal walking (the plain walk, the changes of command, the loads, sensors as
+noisy as in training and floors with at least half their grip; shoves, rough ground, late commands
+and weakened motors are left out), it reports the worst of each, where it happened, and a status by
+a rule of thumb:
 
 | Item | Check from | Risk from |
 | --- | --- | --- |
@@ -259,7 +261,11 @@ happened, and a status by a rule of thumb:
 | Motor heat: root-mean-square torque as a share of the limit | 45% | 65% |
 | Chatter: root-mean-square change of torque share per 20 ms step | 12% | 25% |
 | Time a joint turns above 90% of its motor's top speed (when known) | 1% of the run | 5% |
-| Landing force, in body weights | 2.5 | 4 |
+| Landing force of the hardest landings (the top 1% of the run), in body weights | 2.5 | 4 |
+
+Speed and landing force are judged over time, not by one sample: a foot strike can spin a joint past
+its motor's top speed, or spike the ground force, for a single 20 ms step. The peak is shown beside
+the judged value.
 
 It also reports the landing force when shoved or on rough ground, and the cost of transport
 (mechanical power over weight times speed; lower is better), without a status. The report and the

@@ -83,7 +83,18 @@ comparison called changes that were within the noise. 0.9.0 also carries the fix
   MCAP bag with the new `logs` extra) with the same policy in simulation: motor lag, how much each
   joint moves, where it sits, step rate. `robots export-log` writes the format from a simulation.
 - **Weakest point in the app**, and **a public scoreboard page** (`robots scoreboard`), which the
-  online demo now builds with push maps.
+  online demo now builds with push maps. A search from the app adds its two tests to the saved
+  tests, named "Just under its weakest point" and "Just over its weakest point (it falls)".
+- **From a walkthrough of 0.9.0 in Chrome, on a fresh install.** A command test says how much of
+  the command the robot did ("Partly · Did 39% of what it was asked"), not a distance or "Stuck",
+  in the app and the report. Joint speed and landing force are judged over the run, so a single
+  20 ms spike at a foot strike no longer flags a risk (the peak is still shown); runs with a
+  weakened motor are left out of the hardware check, as documented. A fall long after a shove no
+  longer reads "nothing pushed the robot". The checkpoint name box takes plain words, and a file
+  named like the robot's own policy (Unitree's `motion.pt`) is numbered instead of refused. A
+  small robot's weakest point and push map keep a decimal ("6.2 N, it stood 6.0 N") and its map is
+  drawn to its own scale. The demo's links wrap on a phone, and it no longer asks for a missing
+  file.
 - **MCP tools refuse arguments they do not know** (a misspelt one was silently dropped).
 - **`robots watch`** follows a run's rsl_rl checkpoints (`model_N.pt`) when it exports no ONNX.
 - **Smaller things.** `creature-lab --version`; `robots try --json` for scripts and notebooks;

@@ -30,6 +30,10 @@ export interface ConditionRow {
   /** Did not pass without falling: it stayed up but stopped making headway. */
   stalled?: boolean;
   relativeDistance: number;
+  /** For a change of command (turn, step sideways, stop and go): the share of it the robot did. */
+  followed?: number | null;
+  /** For a change of command: whether it fell doing it. */
+  fell?: boolean;
   verdict: string;
   run: string | null;
 }

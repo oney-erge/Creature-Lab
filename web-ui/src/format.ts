@@ -9,9 +9,22 @@ export function outcomeTone(outcome: Outcome, stalled = false): Tone {
 }
 
 /** A condition's status chip: "Pass", "Stuck" (stayed up, went nowhere) or "Fail" (fell). */
-export function conditionStatus(row: { passed: boolean; stalled?: boolean }): { label: string; tone: string } {
+export function conditionStatus(row: {
+  passed: boolean;
+  stalled?: boolean;
+  followed?: number | null;
+  fell?: boolean;
+}): { label: string; tone: string } {
   if (row.passed) return { label: "Pass", tone: "pass" };
+  // A change of command it did only part of, without falling: not stuck, just short of it.
+  if (row.followed != null && !row.fell) return { label: "Partly", tone: "stuck" };
   return row.stalled ? { label: "Stuck", tone: "stuck" } : { label: "Fail", tone: "fail" };
+}
+
+/** What a row of the check-up's tests measured: how much of a command it did, or how far it went. */
+export function conditionMeasure(row: { followed?: number | null; relativeDistance: number }): string {
+  if (row.followed != null) return `Did ${Math.round(row.followed * 100)}% of what it was asked`;
+  return `${Math.round(row.relativeDistance * 100)}% of normal distance`;
 }
 
 export type Dot = "up" | "got" | "down";

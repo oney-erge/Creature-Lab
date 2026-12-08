@@ -57,12 +57,17 @@ def sha256_of(path: Path) -> str:
     return digest.hexdigest()
 
 
-def default_key(file: Path) -> str:
-    """A policy key from a file name: ``model_1500.onnx`` -> ``model_1500``."""
-    key = re.sub(r"[^a-z0-9_]+", "_", Path(file).stem.lower()).strip("_")
+def key_from_name(name: str) -> str:
+    """A policy key from a typed name: ``"Motion from rl_gym"`` -> ``motion_from_rl_gym``."""
+    key = re.sub(r"[^a-z0-9_]+", "_", name.lower()).strip("_")
     if not key or not key[0].isalpha():
         key = f"checkpoint_{key}".rstrip("_")
     return key[:48]
+
+
+def default_key(file: Path) -> str:
+    """A policy key from a file name: ``model_1500.onnx`` -> ``model_1500``."""
+    return key_from_name(Path(file).stem)
 
 
 def health(entry: dict) -> tuple[str, str]:
@@ -134,6 +139,13 @@ def add_checkpoint(
         )
     registry = _read()
     own = {p.key for p in info.policies} - set(registry.get(robot, {}))
+    if key is None and name in own:
+        # Named after its file, it may share a name with the robot's own policy (Unitree's G1
+        # walks with motion.pt, and so does a copy of it): number it instead of refusing.
+        base, number = name[:45], 2
+        while f"{base}_{number}" in own or f"{base}_{number}" in registry.get(robot, {}):
+            number += 1
+        name = f"{base}_{number}"
     if name in own:
         raise CheckpointError(f"{info.title} already has a policy named {name}: pick another name")
     if name in registry.get(robot, {}) and not replace:

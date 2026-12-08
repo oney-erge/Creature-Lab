@@ -34,6 +34,9 @@ declare global {
 }
 
 /** True in an exported copy, which reads recorded files and cannot run anything new. */
+/** Sent when tests were added outside the tests panel (a weakest-point search), so it lists them. */
+export const TESTS_CHANGED = "creature-lab:tests-changed";
+
 export const STATIC = typeof window !== "undefined" && window.CREATURE_LAB_STATIC === true;
 
 /**

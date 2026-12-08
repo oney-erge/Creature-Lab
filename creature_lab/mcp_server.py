@@ -622,8 +622,9 @@ class Tools:
 
     def find_weakest_point(self, robot: str, policy: str | None = None) -> dict:
         """The smallest shove that topples the policy, searched in eight directions at four
-        moments of the stride (a push-recovery map; a minute or two), with the weakest case saved
-        as two regression tests (just under the limit: it stands; just over: it falls)."""
+        moments of the stride, eight from each side (a push-recovery map; a couple of minutes),
+        with the weakest case saved as two regression tests (just under the limit: it stands;
+        just over: it falls)."""
         from creature_lab.robots.catalog import robot_info
         from creature_lab.robots.weakest import push_map, push_map_svg, save_weakest_tests
         from creature_lab.sandbox import robot_key

@@ -37,6 +37,13 @@ and gives the answers with the data behind them:
 - the case that broke is kept as a small file and rerun on the next checkpoint, locally or in CI
   (the automated tests that run on each code change).
 
+I built Creature Lab because I want to work more on physical things and maybe start building some
+robotic parts. I am slowly putting together a sandbox to simulate different things, and Creature Lab
+is one part of it, next to [Agent Gymnasium](https://github.com/oney-erge/AgentGymnasium) (LLM
+agents that build, simulate and improve physical designs) and
+[Text2Model Forge](https://github.com/oney-erge/text2model-forge) (3D models from text or reference
+images).
+
 ## Quick Start
 
 ```bash

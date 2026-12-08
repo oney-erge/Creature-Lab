@@ -1664,7 +1664,8 @@ code {
 }
 .static-links {
   display: flex;
-  gap: 16px;
+  flex-wrap: wrap; /* four links do not fit a phone's width on one line */
+  gap: 4px 16px;
 }
 
 /* ---- live play ---- */

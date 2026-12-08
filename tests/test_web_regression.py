@@ -155,6 +155,17 @@ def test_a_test_for_an_unknown_policy_says_what_to_choose_and_a_bad_checkpoint_i
     assert wrong.status_code == 422 and ".onnx, .pt" in wrong.json()["detail"]
 
 
+def test_the_apps_name_box_takes_plain_words(client, results):
+    added = client.post(
+        "/api/robots/stick_biped/checkpoints",
+        json={"path": str(results / "lean.onnx"), "key": "Lean from run 3"},
+    )
+
+    assert added.status_code == 200, added.text
+    assert added.json()["policy"] == "lean_from_run_3"
+    assert added.json()["title"] == "Lean from run 3"
+
+
 def test_saving_and_running_need_the_guard_header(client):
     run = _ok_run(client)
     bare = TestClient(client.app, base_url="http://localhost:8080")  # no X-Creature-Lab header

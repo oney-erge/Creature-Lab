@@ -88,8 +88,10 @@ build editor.
   ([guide](REGRESSION_TESTS.md)).
 - **How it walks, and the weakest point.** Under the check-up's summary: each foot's time on the
   ground, step rate, clearance and slip, with the footfall pattern; and *Find the weakest point*,
-  which searches for the smallest toppling shove in the background (a couple of minutes) and draws
-  the push map.
+  which searches for the smallest toppling shove in the background (a couple of minutes), draws
+  the push map and adds the weakest case to the saved tests (just under the limit and just over).
+- **Commands.** The list of tests marks a turn, a sidestep or a stop the robot did only part of as
+  *Partly*, with how much of it it did.
 - **Ready for hardware?** Under the check-up's summary: from its normal walking, joints at their
   end stops, motors at their torque limit, motor heat, chatter, joint speed and landing force,
   each OK, Check or Risk (hover for the rule of thumb), and the cost of transport
