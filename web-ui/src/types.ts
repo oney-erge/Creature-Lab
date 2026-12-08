@@ -49,6 +49,32 @@ export interface PolicySummary {
   trainNext?: TrainAdvice[];
   /** Ready for hardware? (hardware.py); absent in older exports. */
   hardware?: HardwareReport | null;
+  /** How its feet walk (gait.py); absent in older exports. */
+  gait?: GaitReport | null;
+}
+
+/** How the feet walk in the plain walk (gait.py). */
+export interface GaitReport {
+  summary: string;
+  pattern: string;
+  feet: {
+    name: string;
+    duty: number;
+    steps_per_s: number;
+    clearance_cm: number | null;
+    slip_mps: number;
+  }[];
+}
+
+/** The push map of a policy: the smallest toppling shove by direction (weakest.py). */
+export interface PushMapStatus {
+  state: "none" | "running" | "done" | "failed" | "busy";
+  progress?: number;
+  message?: string;
+  summary?: string;
+  svg?: string | null;
+  tests?: number;
+  folder?: string;
 }
 
 /** What a policy's normal walking would ask of the real joints, motors and feet. */

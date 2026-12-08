@@ -31,6 +31,7 @@ from creature_lab.web.creatures import (
 from creature_lab.web.jobs import Jobs, RecoveryError, known_robot
 from creature_lab.web.library import Library
 from creature_lab.web.live import LiveError, LiveRunner, save_pose
+from creature_lab.web.pushmaps import PushMaps
 from creature_lab.web.scene import load_scene, overlay_payload
 from creature_lab.web.thumbs import Thumbnails, pick_time
 from creature_lab.web.whatif import (
@@ -223,6 +224,7 @@ def create_app(
     app = FastAPI(title="Creature Lab", version=VERSION, docs_url=None, redoc_url=None)
     library = Library(checkup_root)
     jobs = jobs or Jobs(checkup_root)
+    pushmaps = PushMaps(checkup_root.parent / "weakest")
     live = LiveRunner()
     designer = designer or Designer()
     thumbnails = thumbnails or Thumbnails()
@@ -790,6 +792,30 @@ def create_app(
             return jobs.start_download(key).snapshot()
         except RecoveryError as exc:
             raise HTTPException(503, str(exc)) from exc
+
+    def _require_policy(key: str, policy: str) -> None:
+        _require_robot(key)
+        try:
+            robot_info(key).policy(policy)
+        except KeyError as error:
+            raise HTTPException(404, str(error.args[0])) from error
+
+    @app.get("/api/robots/{key}/weakest/{policy}")
+    def weakest(key: str, policy: str) -> dict:
+        """The push map of a policy: found on disk, being searched, or not made yet."""
+        _require_policy(key, policy)
+        return pushmaps.status(key, policy)
+
+    @app.post("/api/robots/{key}/weakest/{policy}")
+    def find_weakest(key: str, policy: str) -> dict:
+        """Search for the smallest toppling shove (about a minute, in the background)."""
+        _require_installed(key)
+        _require_policy(key, policy)
+        if missing_extra():
+            raise HTTPException(409, f"missing packages: {', '.join(missing_extra())}")
+        if robot_info(key).base == "fixed":
+            raise HTTPException(409, "an arm is bolted down: it is not shoved over")
+        return pushmaps.start(key, policy)
 
     @app.post("/api/robots/{key}/checkup")
     def checkup(key: str, body: CheckupRequest | None = None) -> dict:

@@ -106,10 +106,12 @@ class Microduck(MujocoRobot):
         command[:3] = self.command_at(time_s)  # forward, left, turn
         observation = np.concatenate(
             [
-                gyro.astype(np.float32),
-                self._projected_gravity(),
-                data.qpos[self._qadr].astype(np.float32) - self.policy.default_pose,
-                data.qvel[self._dadr].astype(np.float32),
+                (gyro + self.noise("base_ang_vel", 3)).astype(np.float32),
+                (self._projected_gravity() + self.noise("projected_gravity", 3)).astype(np.float32),
+                (
+                    data.qpos[self._qadr] - self.policy.default_pose + self.noise("joint_pos", 14)
+                ).astype(np.float32),
+                (data.qvel[self._dadr] + self.noise("joint_vel", 14)).astype(np.float32),
                 self._last_action,
                 command,
             ]

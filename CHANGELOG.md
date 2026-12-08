@@ -72,6 +72,19 @@ comparison called changes that were within the noise. 0.9.0 also carries the fix
   rate and cases as TensorBoard scalars (written without TensorBoard; real TensorBoard reads
   them). A reusable GitHub Action, `oney-erge/Creature-Lab/actions/robot-test`, runs a saved test
   on a pull request's checkpoint. The MCP server gains `find_weakest_point` and `hardware_check`.
+- **How it walks.** `robots gait`, the report and the app: each foot's time on the ground, step
+  rate, swing clearance, slip and peak force, left-right symmetry and the footfall pattern. Runs
+  record each foot's force, slip and height, and the angles the policy asked for.
+- **Real sensors and motors.** Check-ups add sensor noise at training levels (and twice it) and,
+  where the motors' top speeds are known, a DC torque-speed line with a mid-strength shove
+  (`Scenario.sensor_noise`, `motor_curve`). The Unitree packs carry Unitree's own speed limits;
+  `import` reads a URDF's. Train next covers both.
+- **Sim versus real.** `robots real-log LOG --robot R` compares a robot's log (CSV, NPZ, or a ROS 2
+  MCAP bag with the new `logs` extra) with the same policy in simulation: motor lag, how much each
+  joint moves, where it sits, step rate. `robots export-log` writes the format from a simulation.
+- **Weakest point in the app**, and **a public scoreboard page** (`robots scoreboard`), which the
+  online demo now builds with push maps.
+- **MCP tools refuse arguments they do not know** (a misspelt one was silently dropped).
 - **`robots watch`** follows a run's rsl_rl checkpoints (`model_N.pt`) when it exports no ONNX.
 - **Smaller things.** `creature-lab --version`; `robots try --json` for scripts and notebooks;
   `--help` leads with the app and the robots; robot names in errors are spelled as commands take

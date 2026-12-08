@@ -420,6 +420,7 @@ class Library:
                     ],
                     "trainNext": _train_next(checkup, checkup_file.parent),
                     "hardware": _hardware(checkup_file.parent),
+                    "gait": _gait(checkup_file.parent),
                 }
             )
         policies.sort(key=lambda p: p["getsUp"])  # the policy that stays down first
@@ -450,3 +451,14 @@ def _hardware(folder: Path) -> dict | None:
         except (FileNotFoundError, ValueError, KeyError):
             _HARDWARE_CACHE[key] = None
     return _HARDWARE_CACHE[key]
+
+
+def _gait(folder: Path) -> dict | None:
+    """How the feet walk in the plain walk (``gait.py``); None when it cannot be measured."""
+    from creature_lab.robots.gait import gait_of
+
+    try:
+        gait = gait_of(folder)
+    except (FileNotFoundError, ValueError, KeyError):
+        return None
+    return None if gait.missing else gait.to_dict()

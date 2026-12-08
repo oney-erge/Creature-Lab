@@ -25,6 +25,18 @@ _SOLE_DIRECTIONS = 16
 _EDGE_NORMAL_Z = math.cos(math.radians(45.0))
 
 
+#: Uniform sensor noise (plus or minus), as Isaac Lab's and legged_gym's walking recipes add
+#: it in training: m/s, rad/s, parts of gravity's direction, rad, rad/s, m.
+SENSOR_NOISE = {
+    "base_lin_vel": 0.1,
+    "base_ang_vel": 0.2,
+    "projected_gravity": 0.05,
+    "joint_pos": 0.01,
+    "joint_vel": 1.5,
+    "height_scan": 0.1,
+}
+
+
 class MujocoRobot(ABC):
     """One robot, one policy, one scenario. Subclasses wire the observation and actuators."""
 
@@ -94,9 +106,35 @@ class MujocoRobot(ABC):
         elif physics == "elliptic_friction":
             model.opt.cone = mujoco.mjtCone.mjCONE_ELLIPTIC
 
+    def noise(self, kind: str, size: int) -> np.ndarray:
+        """What to add to a sensor's raw reading this step (zeros with perfect sensors)."""
+        level = self.scenario.sensor_noise
+        if level == 0 or kind not in SENSOR_NOISE:
+            return np.zeros(size)
+        spread = level * SENSOR_NOISE[kind]
+        out = self._noise_rng.uniform(-spread, spread, size)
+        if kind == "base_ang_vel":  # a gyro also reads a little off, the same way all run
+            out = out + self._gyro_bias[:size]
+        return out
+
+    def limit_motors(self) -> None:
+        """Give each motor only the torque it has at its present speed (call before a physics
+        step): the DC motor line from full torque at rest to none at the top speed, as Isaac Lab's
+        ``DCMotor`` computes it with the stall torque equal to the torque limit."""
+        model, data = self.model, self.data
+        velocity = data.qvel[self._curve_dof]
+        stall = self._curve_limit
+        top = np.minimum(stall * (1.0 - velocity / self._curve_speed), stall)
+        bottom = np.maximum(stall * (-1.0 - velocity / self._curve_speed), -stall)
+        top = np.maximum(top, bottom)
+        model.jnt_actfrcrange[self._curve_joint, 0] = bottom
+        model.jnt_actfrcrange[self._curve_joint, 1] = top
+
     def finish_setup(self) -> None:
         """Apply the scenario's world changes; call once after the model is compiled."""
         model, scenario = self.model, self.scenario
+        self._noise_rng = np.random.default_rng([scenario.seed or 0, 0xA11CE])
+        self._gyro_bias = scenario.sensor_noise * self._noise_rng.uniform(-0.05, 0.05, 3)
         if scenario.physics is not None:
             self._other_physics(scenario.physics)
         model.geom_friction[:, 0] *= scenario.grip
@@ -124,6 +162,24 @@ class MujocoRobot(ABC):
             limit = float(self.torque_limits()[self._weak_index]) * scenario.weak_strength
             model.jnt_actfrclimited[joint] = 1
             model.jnt_actfrcrange[joint] = (-limit, limit)
+        if scenario.motor_curve:
+            speeds = self.velocity_limits()
+            if speeds is None:
+                raise ValueError(
+                    f"{scenario.robot}: the motors' top speeds are not known, so the torque-speed "
+                    "curve cannot be applied (add velocity_limit to the joints in robot.toml)"
+                )
+            joints = [
+                mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, n) for n in self.joint_names
+            ]
+            self._curve_joint = np.array(joints)
+            self._curve_dof = model.jnt_dofadr[self._curve_joint]
+            self._curve_speed = np.asarray(speeds, dtype=np.float64)
+            limits = np.array(self.torque_limits(), dtype=np.float64)
+            if self._weak_index is not None:
+                limits[self._weak_index] *= scenario.weak_strength
+            self._curve_limit = limits
+            model.jnt_actfrclimited[self._curve_joint] = 1
 
 
 def _convex_hull(points: np.ndarray) -> np.ndarray:
@@ -210,6 +266,86 @@ def _ground_contacts(robot: MujocoRobot) -> tuple[np.ndarray, float, float, floa
     return outline, slide, (lowest if points else math.nan), edge
 
 
+def _height_m(robot: MujocoRobot) -> float | None:
+    """The robot's listed height, for judging how high its feet clear."""
+    from creature_lab.robots.catalog import robot_info
+
+    try:
+        return robot_info(robot.scenario.robot).height_cm / 100.0
+    except KeyError:
+        return None
+
+
+def _lowest(model, data, geoms: np.ndarray) -> float:
+    """The lowest point of these geoms now, from their bounding boxes."""
+    rotation = data.geom_xmat[geoms].reshape(-1, 3, 3)[:, 2, :]
+    centre = model.geom_aabb[geoms, :3]
+    half = model.geom_aabb[geoms, 3:]
+    low = data.geom_xpos[geoms, 2] + np.sum(rotation * centre, axis=1)
+    return float(np.min(low - np.sum(np.abs(rotation) * half, axis=1)))
+
+
+def _find_feet(robot: MujocoRobot) -> list[tuple[str, np.ndarray]]:
+    """The robot's feet: the bodies (name, collision geoms) that reach the ground in the pose it
+    starts in. Nothing for a robot bolted down."""
+    model, data = robot.model, robot.data
+    bodies: dict[int, list[int]] = {}
+    for geom in range(model.ngeom):
+        body = int(model.geom_bodyid[geom])
+        collides = model.geom_contype[geom] or model.geom_conaffinity[geom]
+        if body == 0 or body == robot.trunk or not collides or geom in robot._ground:
+            continue
+        bodies.setdefault(body, []).append(geom)
+    if not bodies or int(model.body_jntnum[robot.trunk]) == 0:
+        return []
+    lows = {b: _lowest(model, data, np.array(g)) for b, g in bodies.items()}
+    floor = min(lows.values())
+    height = float(data.xpos[robot.trunk, 2]) - floor
+    near = {b for b in bodies if lows[b] <= floor + max(0.015, 0.06 * height)}
+
+    def ancestors(body: int):
+        while body > 0:
+            body = int(model.body_parentid[body])
+            yield body
+
+    # A shin's shape can reach near the floor too: the foot is the end of that chain.
+    above_a_foot = {a for b in near for a in ancestors(b)}
+    return [
+        (mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_BODY, b) or f"body {b}", np.array(bodies[b]))
+        for b in sorted(near - above_a_foot)
+    ][:8]
+
+
+def _foot_state(robot: MujocoRobot, feet: list[tuple[str, np.ndarray]]) -> np.ndarray:
+    """Per foot: ground force (N), slip speed of its touching points (m/s), x, y, lowest z."""
+    model, data = robot.model, robot.data
+    out = np.zeros((len(feet), 5))
+    owner = {int(geom): index for index, (_, geoms) in enumerate(feet) for geom in geoms}
+    velocity = np.zeros(6)
+    for index in range(data.ncon):
+        contact = data.contact[index]
+        first, second = int(contact.geom1), int(contact.geom2)
+        if (first in robot._ground) == (second in robot._ground):
+            continue
+        geom = second if first in robot._ground else first
+        foot = owner.get(geom)
+        if foot is None:
+            continue
+        mujoco.mj_contactForce(model, data, index, robot._contact_buffer)
+        force = float(robot._contact_buffer[0])
+        if force < _MIN_CONTACT_N:
+            continue
+        out[foot, 0] += force
+        mujoco.mj_objectVelocity(model, data, mujoco.mjtObj.mjOBJ_GEOM, geom, velocity, 0)
+        point = velocity[3:] + np.cross(velocity[:3], contact.pos - data.geom_xpos[geom])
+        out[foot, 1] = max(out[foot, 1], math.hypot(point[0], point[1]))
+    for index, (_, geoms) in enumerate(feet):
+        body = int(model.geom_bodyid[geoms[0]])
+        out[index, 2:4] = data.xpos[body, :2]
+        out[index, 4] = _lowest(model, data, geoms)
+    return out
+
+
 def _joint_facts(robot: MujocoRobot) -> dict:
     """What a run needs to judge the driven joints against the hardware (``hardware.py``):
     where each joint sits in the state arrays, its range, its torque and speed limits."""
@@ -288,6 +424,8 @@ def run_robot(robot: MujocoRobot) -> RobotRun:
     }
     support, slide_speed, push_force, lowest_z, edge_force = [], [], [], [], []
     push_force_x, commands, ground_force = [], [], []
+    targets, feet_rows = [], []
+    feet = _find_feet(robot)
     push_on = scenario.push_at_s
     push_off = scenario.push_at_s + scenario.push_for_s
     # Late commands: the motors hold their starting targets until the first command arrives.
@@ -295,6 +433,7 @@ def run_robot(robot: MujocoRobot) -> RobotRun:
     for step in range(steps):
         time_s = step / CONTROL_HZ
         robot.control(time_s)
+        targets.append(np.array(robot._target, dtype=np.float64))
         if in_flight:
             in_flight.append(robot._target.copy())
             robot._target = in_flight.popleft()
@@ -306,6 +445,8 @@ def run_robot(robot: MujocoRobot) -> RobotRun:
         data.xfrc_applied[robot.loaded, 1] = force
         sandbox.before_physics(time_s)
         for _ in range(robot.substeps):
+            if scenario.motor_curve:
+                robot.limit_motors()
             robot.physics_step()
         data.xfrc_applied[robot.loaded, :2] = 0.0
         sandbox.after_physics()
@@ -330,6 +471,7 @@ def run_robot(robot: MujocoRobot) -> RobotRun:
         edge_force.append(edge)
         commands.append(robot.command_at(time_s))
         ground_force.append(_ground_force(robot))
+        feet_rows.append(_foot_state(robot, feet))
     return RobotRun(
         scenario=scenario,
         joint_names=robot.joint_names,
@@ -342,6 +484,8 @@ def run_robot(robot: MujocoRobot) -> RobotRun:
         edge_force=np.array(edge_force),
         command=np.array(commands),
         ground_force=np.array(ground_force),
+        target=np.array(targets),
+        feet=np.array(feet_rows).reshape(steps, len(feet), 5),
         provenance={
             "creature_lab": VERSION,
             "mujoco": mujoco.__version__,
@@ -351,6 +495,8 @@ def run_robot(robot: MujocoRobot) -> RobotRun:
             "initial_state_sha256": start,
             "mass_kg": round(float(sum(model.body_mass)), 3),
             **_joint_facts(robot),
+            "feet": [name for name, _ in feet],
+            "height_m": _height_m(robot),
             **robot.provenance(),
             **({"plugins": sandbox.records} if sandbox.records else {}),
         },

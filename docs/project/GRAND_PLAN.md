@@ -829,9 +829,19 @@ The owner asked to build the gaps and the differentiators before the release. Bu
 | The app takes a training run | *Add your own robot*: model plus an Isaac Lab run or a deploy config | Server test |
 | Robustness where people look | `robots watch --tensorboard`, `actions/robot-test` | Real TensorBoard reads the scalars; zizmor clean |
 
-Not built yet, in order: gait quality per foot (clearance, symmetry, contact timing), motor
-torque-speed curves and sensor profiles per robot, a real robot's log beside the simulation, a
-public page of published policies' check-ups, and the push map in the app.
+Then the rest of that list (branch `agent/real-world`, not released):
+
+| Item | Built | Checked on |
+| --- | --- | --- |
+| Gait quality | `gait.py`, `robots gait`, report, app | Unitree's G1: even alternating steps; the mjlab G1: shuffles and is lopsided; the Isaac Lab Go2: a trot |
+| Real sensors and motors | `Scenario.sensor_noise`, `motor_curve`; speed limits for the Unitree robots, URDF imports and Isaac Lab runs; Train next | At 400 N with real motors the small-shove G1 policy fails and the strong-shove one stands |
+| Sim versus real | `reallog.py`, `robots real-log` and `export-log`; CSV, NPZ, MCAP (`logs` extra) | A simulated log with 40 ms delay reads as 46 ms behind; **no log from a physical robot yet** |
+| The push map in the app | `web/pushmaps.py`, a card with *Find the weakest point* | Chrome, tests |
+| A public page of policies | `scoreboard.py`, `robots scoreboard`; the demo build publishes it | Local demo rebuild |
+| MCP unknown arguments | refused | test |
+
+Not built: an mjlab training task written from an imported robot, a better assumed standing pose on
+import, and the separate world-and-terrain sandbox repository.
 
 #### What would set it apart next (after the launch, by pilot demand)
 

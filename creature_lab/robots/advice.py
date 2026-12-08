@@ -66,6 +66,8 @@ def train_next(checkup: Checkup) -> list[Advice]:
         _payload(checkup),
         _terrain(checkup),
         _commands(checkup),
+        _sensors(checkup),
+        _motor_limits(checkup),
     ):
         if item is not None:
             out.append(item)
@@ -347,5 +349,47 @@ def _commands(checkup: Checkup) -> Advice | None:
             "rel_standing_envs",
             "legged_gym": "commands.ranges: lin_vel_x, lin_vel_y, ang_vel_yaw (standing still is "
             "not built in: zero small commands in _resample_commands)",
+        },
+    )
+
+
+def _sensors(checkup: Checkup) -> Advice | None:
+    failing = next((c for c in _conditions(checkup, "sensors_") if _failed(c)), None)
+    if failing is None:
+        return None
+    return Advice(
+        "sensors",
+        "Sensor noise in training",
+        f"With {failing.label.lower()} it failed{_counted(failing)}.",
+        "Train with noise on every sensor reading, a little stronger than what it failed with "
+        "(a real IMU and encoders are noisy and slightly biased).",
+        {
+            "mjlab": "the policy observation group's enable_corruption = True, and each term's "
+            "noise (Unoise ranges)",
+            "Isaac Lab": "observations.policy.enable_corruption = True, and each term's noise "
+            "(n_min, n_max)",
+            "legged_gym": "noise.add_noise = True; raise noise.noise_level or noise.noise_scales",
+        },
+    )
+
+
+def _motor_limits(checkup: Checkup) -> Advice | None:
+    failing = next((c for c in _conditions(checkup, "motors_") if _failed(c)), None)
+    if failing is None:
+        return None
+    # Only when it stood the same shove with ideal motors: then it is the motors' doing.
+    row = next((r for r in checkup.shoves if f"{r.force_n:g} N shove" in failing.label), None)
+    if row is not None and row.stayed_up < row.total:
+        return None
+    return Advice(
+        "motors",
+        "Real motor limits in training",
+        f"It stood that shove with ideal motors but not with motors that lose torque as they "
+        f"speed up{_counted(failing)}.",
+        "Train with a DC motor model (torque falling to zero at the motor's top speed).",
+        {
+            "mjlab": "DcMotorActuatorCfg actuators with saturation_effort and velocity_limit",
+            "Isaac Lab": "DCMotorCfg actuators with saturation_effort and velocity_limit",
+            "legged_gym": "not built in: limit the torques by joint speed in _compute_torques",
         },
     )

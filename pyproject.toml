@@ -74,6 +74,11 @@ robots = [
     "pillow>=10.0",  # overlays and animated WebP
     "pyyaml>=6.0",  # reads an Isaac Lab run's params/env.yaml (`robots init --isaaclab`)
 ]
+logs = [
+    # `creature-lab robots real-log robot.mcap`: ROS 2 bags in MCAP form. CSV and NPZ logs need nothing.
+    "mcap>=1.1",
+    "mcap-ros2-support>=0.5",
+]
 web = [
     # `creature-lab app`: the browser app (React front end in web-ui/, built into
     # creature_lab/web/static). Needs the `robots` extra too for the real robots.

@@ -159,6 +159,10 @@ def _export(
                 data / "robots" / key / "mesh" / f"{mesh['id']}.bin",
                 fetch(f"/api/robots/{key}/mesh/{mesh['id']}"),
             )
+        for policy in robot.get("policies", []):
+            found = json.loads(fetch(f"/api/robots/{key}/weakest/{policy['key']}"))
+            if found.get("state") == "done":
+                _write(data / "robots" / key / f"weakest-{policy['key']}.json", json.dumps(found))
         runs = json.loads(fetch(f"/api/robots/{key}/runs"))
         all_runs[key] = runs["runs"]
         _write(data / "robots" / key / "runs.json", json.dumps(runs))

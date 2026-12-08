@@ -39,7 +39,12 @@ uv run creature-lab mcp
   searches eight directions and four moments of the stride for the smallest shove that topples it,
   writes a push map and two regression tests (`--motors`: each motor's least share of torque,
   `--max N`, `--out`). `robots hardware <results>` says whether its normal walking is ready for
-  hardware (`--json`, `--fail-on-risk`). `robots physics-check
+  hardware (`--json`, `--fail-on-risk`). `robots gait <results>` says how each foot walks.
+  `robots real-log <log> --robot R` compares your robot's log (CSV, NPZ or MCAP) with the
+  simulation (`--policy`, `--joint-topic`, `--target-topic`, `--imu-topic`, `--command-topic`,
+  `--json`); `robots export-log <run>` writes a run in the CSV form. `robots scoreboard
+  <folders> --out page.html` writes a page comparing every checked policy (`--maps` for the
+  push maps). `robots physics-check
   <results>` reruns a check-up's saved runs with the physics step halved, softer and stiffer
   contacts and elliptic friction cones, and marks the verdicts that change as fragile (`--json`,
   `--fail-on-fragile`). `robots train-next <results>`

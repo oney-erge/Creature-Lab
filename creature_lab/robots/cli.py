@@ -1038,6 +1038,178 @@ def weakest_command(
         console.print(f"Test: [bold]{test}[/bold]")
 
 
+@robots_app.command("scoreboard")
+def scoreboard_command(
+    results: Annotated[
+        list[Path], typer.Argument(help="Folders holding check-ups (such as outputs/checkup).")
+    ],
+    out: Annotated[Path, typer.Option("--out", help="The page to write.")] = Path(
+        "scoreboard.html"
+    ),
+    maps: Annotated[
+        Path | None,
+        typer.Option("--maps", help="Where `robots weakest` wrote its maps (outputs/weakest)."),
+    ] = Path("outputs") / "weakest",
+) -> None:
+    """Write a public page of checked policies: one row per robot and policy, from the newest
+    check-up of each, with push maps where `robots weakest` made them. Reads saved results only."""
+    from creature_lab.robots.scoreboard import write_scoreboard
+
+    try:
+        count = write_scoreboard(results, out, maps)
+    except FileNotFoundError as error:
+        console.print(f"[red]error:[/red] {escape(str(error))}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Page: [bold]{out}[/bold] ({count} policies)")
+
+
+@robots_app.command("export-log")
+def export_log_command(
+    run_folder: Annotated[Path, typer.Argument(help="A saved run (robot_run.json).")],
+    out: Annotated[Path, typer.Option("--out", help="Where to write the CSV.")] = Path("log.csv"),
+) -> None:
+    """Write a saved simulation run as a robot log (CSV): the format `real-log` reads, as a
+    template for your robot's logger."""
+    from creature_lab.robots.reallog import LogError, log_from_run, write_csv
+    from creature_lab.robots.types import RobotRun
+
+    try:
+        path = write_csv(log_from_run(RobotRun.read(run_folder)), out)
+    except (LogError, FileNotFoundError) as error:
+        console.print(f"[red]error:[/red] {escape(str(error))}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Log: [bold]{path}[/bold]")
+
+
+@robots_app.command("real-log")
+def real_log_command(
+    log: Annotated[Path, typer.Argument(help="Your robot's log: .csv, .npz or .mcap (ROS 2).")],
+    robot: Annotated[str, typer.Option("--robot", help="The robot it was recorded on.")],
+    policy: Annotated[
+        str | None, typer.Option("--policy", help="The policy it ran (default: the robot's own).")
+    ] = None,
+    json_out: Annotated[
+        Path | None, typer.Option("--json", help="Also write the comparison as JSON.")
+    ] = None,
+    joint_topic: Annotated[
+        str, typer.Option("--joint-topic", help="MCAP: the JointState topic.")
+    ] = "/joint_states",
+    target_topic: Annotated[
+        str | None,
+        typer.Option("--target-topic", help="MCAP: the JointState topic of the asked angles."),
+    ] = None,
+    imu_topic: Annotated[str, typer.Option("--imu-topic", help="MCAP: the Imu topic.")] = "/imu",
+    command_topic: Annotated[
+        str, typer.Option("--command-topic", help="MCAP: the Twist command topic.")
+    ] = "/cmd_vel",
+    yes: Annotated[bool, typer.Option("--yes", help="Accept the license notice.")] = False,
+) -> None:
+    """Sim versus real: compare your robot's recorded log with the same policy in simulation,
+    given the log's commands. Says where they differ: how far behind their targets the motors run,
+    how much each joint moves, where it sits, how often it steps."""
+    from creature_lab.robots.analysis import joint_text
+    from creature_lab.robots.reallog import (
+        LogError,
+        compare_logs,
+        log_from_run,
+        read_log,
+        simulate_like,
+    )
+
+    key = _robot_arg(robot)
+    info = robot_info(key)
+    _require_extra()
+    _ensure_downloaded(key, yes)
+    chosen = policy or info.default_policy
+    try:
+        info.policy(chosen)
+        real = read_log(
+            log,
+            joint_topic=joint_topic,
+            target_topic=target_topic,
+            imu_topic=imu_topic,
+            command_topic=command_topic,
+        )
+        sim = log_from_run(simulate_like(real, key, chosen)).resampled()
+        gap = compare_logs(real, sim, key, chosen)
+    except KeyError as error:
+        console.print(f"[red]{escape(str(error.args[0]))}[/red]")
+        raise typer.Exit(code=2) from error
+    except LogError as error:
+        console.print(f"[red]error:[/red] {escape(str(error))}")
+        raise typer.Exit(code=2) from error
+    table = Table(title=f"{info.title}: your log and the simulation ({gap.seconds:g} s)")
+    for column in ("Joint", "Moves (real, sim)", "Sits off by", "Lag ms (real, sim)"):
+        table.add_column(column)
+
+    def lag(value: float | None) -> str:
+        return "-" if value is None else f"{value:.0f}"
+
+    for joint in gap.joints:
+        table.add_row(
+            joint_text(joint.joint),
+            f"{joint.real_range:.2f}, {joint.sim_range:.2f} rad",
+            f"{joint.offset:+.3f} rad",
+            f"{lag(joint.real_lag_ms)}, {lag(joint.sim_lag_ms)}",
+        )
+    console.print(table)
+    for finding in gap.findings or [gap.summary]:
+        console.print(f"- {escape(finding)}")
+    for missing in gap.missing:
+        console.print(f"[dim]The log has no {escape(missing)}.[/dim]")
+    if json_out is not None:
+        json_out.parent.mkdir(parents=True, exist_ok=True)
+        json_out.write_text(json.dumps(gap.to_dict(), indent=2) + chr(10), encoding="utf-8")
+        console.print(f"JSON: {json_out}")
+
+
+@robots_app.command("gait")
+def gait_command(
+    results: Annotated[
+        Path, typer.Argument(help="A check-up folder (or one holding policies), or a run folder.")
+    ],
+    policy: Annotated[
+        str | None, typer.Option("--policy", help="The policy, when the folder holds several.")
+    ] = None,
+    json_out: Annotated[
+        Path | None, typer.Option("--json", help="Also write the result as JSON.")
+    ] = None,
+) -> None:
+    """Gait quality: how each foot walks (time on the ground, steps a second, swing clearance,
+    slip, left-right symmetry, the footfall pattern). Reads saved results only."""
+    from creature_lab.robots.compare import CompareError, find_checkup
+    from creature_lab.robots.gait import gait_of
+
+    try:
+        folder = (
+            results if (results / "robot_run.json").is_file() else find_checkup(results, policy)
+        )
+        gait = gait_of(folder)
+    except (CompareError, FileNotFoundError) as error:
+        console.print(f"[red]error:[/red] {escape(str(error))}")
+        raise typer.Exit(code=2) from error
+    if not gait.missing:
+        table = Table(title=f"{gait.robot.replace('_', ' ')} · {gait.policy}: gait")
+        for column in ("Foot", "On ground", "Steps/s", "Clears", "Slips", "Peak force", "Phase"):
+            table.add_column(column)
+        for foot in gait.feet:
+            table.add_row(
+                foot.name,
+                f"{foot.duty:.0%}",
+                f"{foot.steps_per_s:.2f}",
+                "never lifts" if foot.clearance_cm is None else f"{foot.clearance_cm:g} cm",
+                f"{foot.slip_mps:.2f} m/s",
+                f"{foot.peak_force_weights:.1f} x weight",
+                "-" if foot.phase is None else f"{foot.phase:.2f}",
+            )
+        console.print(table)
+    console.print(escape(gait.summary))
+    if json_out is not None:
+        json_out.parent.mkdir(parents=True, exist_ok=True)
+        json_out.write_text(json.dumps(gait.to_dict(), indent=2) + chr(10), encoding="utf-8")
+        console.print(f"JSON: {json_out}")
+
+
 @robots_app.command("hardware")
 def hardware_command(
     results: Annotated[

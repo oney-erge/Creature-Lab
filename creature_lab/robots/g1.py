@@ -73,11 +73,11 @@ class UnitreeG1(MujocoRobot):
         command = self.command_at(time_s) * _COMMAND_SCALE
         observation = np.concatenate(
             [
-                data.qvel[3:6] * _ANG_VEL_SCALE,
-                self._gravity(),
+                (data.qvel[3:6] + self.noise("base_ang_vel", 3)) * _ANG_VEL_SCALE,
+                self._gravity() + self.noise("projected_gravity", 3),
                 command,
-                data.qpos[7:19] - _DEFAULT,
-                data.qvel[6:18] * _DOF_VEL_SCALE,
+                data.qpos[7:19] - _DEFAULT + self.noise("joint_pos", 12),
+                (data.qvel[6:18] + self.noise("joint_vel", 12)) * _DOF_VEL_SCALE,
                 self._action,
                 [np.sin(2 * np.pi * phase), np.cos(2 * np.pi * phase)],
             ]
@@ -96,6 +96,15 @@ class UnitreeG1(MujocoRobot):
 
     def torque_limits(self) -> np.ndarray:
         return self._limit
+
+    def velocity_limits(self) -> np.ndarray:
+        """Top speeds from Unitree's own URDF for the G1 (unitree_rl_gym, g1_12dof.urdf)."""
+        speeds = {"hip_pitch": 32, "hip_roll": 20, "hip_yaw": 32, "knee": 20}
+        speeds.update({"ankle_pitch": 37, "ankle_roll": 37})
+        return np.array(
+            [speeds[n.split("_", 1)[1].removesuffix("_joint")] for n in self.joint_names],
+            dtype=np.float64,
+        )
 
     def provenance(self) -> dict:
         info = robot_info("unitree_g1")

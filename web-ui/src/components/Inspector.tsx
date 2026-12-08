@@ -1,5 +1,7 @@
 import { compareSentence, conditionStatus, did, dotLabel, dotsFor, limitText, outcomeLabel, outcomeTone, severity, totals, whatIfSentence } from "../format";
+import { Gait } from "./Gait";
 import { HardwareCheck } from "./HardwareCheck";
+import { WeakestPoint } from "./WeakestPoint";
 import { TrainNext } from "./TrainNext";
 import type {
   CheckupSummary,
@@ -325,6 +327,10 @@ export function Inspector({
       )}
       {policy?.hardware && policy.hardware.items.length > 0 && (
         <HardwareCheck report={policy.hardware} policyTitle={policy.title} />
+      )}
+      {policy?.gait && <Gait gait={policy.gait} policyTitle={policy.title} />}
+      {policy && robot.base !== "fixed" && (
+        <WeakestPoint robot={robot.key} policy={policy.policy} policyTitle={policy.title} />
       )}
 
       {run && (

@@ -280,6 +280,7 @@ def _normal(run: RobotRun) -> bool:
         and scenario.terrain is None
         and scenario.delay_ms == 0
         and scenario.grip >= 0.5
+        and scenario.sensor_noise <= 1.0
         and not scenario.disturbances
     )
 

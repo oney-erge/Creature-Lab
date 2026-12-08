@@ -39,6 +39,13 @@ jobs:
           for robot in unitree_g1 unitree_g1_29dof unitree_h1; do
             uv run creature-lab robots checkup "$robot" --yes
           done
+      - name: Find each policy's weakest point
+        # The push maps shown in the demo and on the scoreboard page (about a minute each).
+        run: |
+          uv run creature-lab robots weakest unitree_g1 --yes
+          uv run creature-lab robots weakest unitree_g1_29dof --policy standard --yes
+          uv run creature-lab robots weakest unitree_g1_29dof --policy shoved --yes
+          uv run creature-lab robots weakest unitree_h1 --yes
       - name: Add the followed training run
         # A real G1 training run, every 50th checkpoint tested by `robots watch` (made on a GPU,
         # so it is checked in rather than rerun here): the export finds it beside the check-ups.
@@ -50,6 +57,8 @@ jobs:
           uv run creature-lab app --checkups outputs/checkup --export-static _site \
             --robot unitree_g1 --robot unitree_g1_29dof --robot unitree_h1
           touch _site/.nojekyll
+          uv run creature-lab robots scoreboard outputs/checkup --maps outputs/weakest \
+            --out _site/scoreboard.html
       - name: The first screen in a real browser (desktop, phone, no WebGL)
         # A visitor lands on one recorded crash test: its sentence, stills and numbers must read at
         # a phone's width and with WebGL off, and nothing may scroll sideways.

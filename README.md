@@ -27,9 +27,9 @@ reward curve does not say which. Creature Lab answers the questions you have bef
 on a robot: **what can't it survive, why, does it do what it is told, would it hurt the hardware,
 and what should I train next?** It runs the old and the new policy through the same cases in
 MuJoCo (shoves at every moment of the stride, stairs, ramps, rough ground, slippery floors, weak
-motors, late commands, loads, turns, sidesteps and stops), explains every fall from the recorded
-evidence, and keeps the case that broke as a small file you rerun on the next checkpoint. It runs
-on a laptop CPU: a full check-up of a humanoid takes under a minute.
+motors, late commands, loads, noisy sensors, turns, sidesteps and stops), explains every fall from
+the recorded evidence, and keeps the case that broke as a small file you rerun on the next checkpoint. It runs
+on a laptop CPU: a full check-up of a humanoid takes under a minute per policy.
 
 ## Quick start
 
@@ -73,6 +73,10 @@ validate` catches an ONNX export whose memory was lost.
 - **Its weakest point**: `robots weakest` searches eight directions and four moments of the stride
   for the smallest shove that topples it, draws a push-recovery map, finds the motor it can least
   afford to lose, and saves the weakest case as two regression tests.
+- **How it walks**: for each foot, time on the ground, step rate, swing clearance, slip and
+  left-right symmetry, and the footfall pattern (a trot, alternating steps, a limp).
+- **Real sensors and motors**: every check-up adds sensor noise at training levels and motors that
+  lose torque as they speed up (top speeds from Unitree's files, your URDF or your Isaac Lab run).
 - **Ready for hardware?** From its normal walking: joints at their end stops, motors at their
   torque limit, motor heat, chatter, joint speed against the motor's top speed, landing force and
   the cost of transport, each ok, check or risk (`robots hardware`, the report and the app).
@@ -89,10 +93,14 @@ validate` catches an ONNX export whose memory was lost.
 - **What to train next**: each kind of failure becomes the training setting to change (held
   pushes, foot friction, motor strength, command delay, loads, terrain), named for mjlab, Isaac
   Lab and legged_gym (`robots train-next`, the report and the app).
+- **Sim versus real**: `robots real-log` puts your robot's log (CSV, NPZ or a ROS 2 MCAP bag)
+  beside the same policy in simulation and says where they differ: how far behind their targets the
+  motors run, how much each joint moves, where it sits, how often it steps.
 - **Follow a training run**: `robots watch` tests every checkpoint a run writes and says which to
   keep (it is often not the last one), and `--tensorboard` puts robustness beside the reward curve.
 - **Poke at it in the app**: side-by-side replays with the moment the two runs part pinned,
-  one-click "what if" (harder, gentler, ice, a load), and *Play live*, where you drag the robot.
+  one-click "what if" (harder, gentler, ice, a load), the push map, and *Play live*, where you
+  drag the robot. `robots scoreboard` writes a page comparing every policy you checked.
 - **Your own tests**: a few lines of Python make a disturbance, a technique wrapped around the
   policy or a fall rule, used everywhere ([sandbox](https://github.com/oney-erge/Creature-Lab/blob/main/docs/SANDBOX.md),
   [Colab notebook](https://github.com/oney-erge/Creature-Lab/blob/main/examples/sandbox.ipynb)). `creature-lab mcp` lets an AI assistant run it all.
@@ -118,7 +126,8 @@ repository's height-scan policy, which sees the ground ahead, crossed stepping s
 
 It is a simulation (MuJoCo, on the CPU), not the hardware: use it to compare policies and
 conditions, and as a first screen before hardware, not as a guarantee that a real robot stands.
-Control runs at 50 Hz. Actuators are PD loops with torque limits (no motor curves yet). More in
+Control runs at 50 Hz. Motors are PD loops with torque limits and, when asked, a DC torque-speed
+line (no friction, backlash or thermal model). More in
 [Known issues](https://github.com/oney-erge/Creature-Lab/blob/main/docs/KNOWN_ISSUES.md).
 
 ## Documentation

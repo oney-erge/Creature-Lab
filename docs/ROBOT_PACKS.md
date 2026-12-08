@@ -185,6 +185,10 @@ List the terms in the order your policy was trained on. `scale` is one number or
 The policy's input size must equal the total. `validate` shows the layout and the two numbers when
 they disagree.
 
+A joint can also say its motor's top speed, `velocity_limit = 30` (rad/s), which the
+torque-speed test and the hardware check use; `import` reads it from a URDF's
+`<limit velocity>`, and `init --isaaclab` from the run's actuator groups.
+
 Any term can also say how it was shaped in training: `history = N` stacks its last N control steps,
 oldest first (the history starts filled with the first step, as Isaac Lab's and mjlab's do);
 `offset` is subtracted and `clip = [low, high]` applied before the scale (Isaac Lab's height scan

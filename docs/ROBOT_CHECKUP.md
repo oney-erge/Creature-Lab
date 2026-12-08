@@ -31,6 +31,9 @@ Add `--film` for a 1080p film of the same results (about 5 minutes to encode).
 | `creature-lab robots validate FOLDER` | Check your own robot and policy, then walk it for ten seconds |
 | `creature-lab robots add FOLDER` / `remove ROBOT` | Add or forget your own robot (see [Bring your own robot](ROBOT_PACKS.md)) |
 | `creature-lab robots physics-check RESULTS` | Rerun the saved runs under other physics settings; say which verdicts change |
+| `creature-lab robots gait RESULTS` | How each foot walks: time down, step rate, clearance, slip, pattern |
+| `creature-lab robots real-log LOG --robot R` | Your robot's log beside the simulation |
+| `creature-lab robots scoreboard FOLDERS` | A page comparing every policy checked, with push maps |
 | `creature-lab robots weakest ROBOT` | The smallest shove that topples it, by direction and moment: a push map and two tests |
 | `creature-lab robots hardware RESULTS` | Ready for hardware? End stops, torque, heat, chatter, speed, landing force |
 | `creature-lab robots train-next RESULTS` | What the failures suggest changing in training, with the setting in mjlab, Isaac Lab and legged_gym |
@@ -118,7 +121,14 @@ run `creature-lab robots fetch ...` in a terminal, which shows the license first
    cost distance: the table shows it beside the baseline.
 5. **Conditions.** Floor grip at 0.5×, 0.3× and 0.15× normal; a weak battery (Microduck); a
    carried load (G1).
-6. **Following commands.** Two seconds into a walk the command changes: turn left or right at
+6. **Real sensors and motors.** Sensor noise at the levels Isaac Lab's and legged_gym's walking
+   recipes train with (plus or minus 0.2 rad/s on the gyro with a small bias, 0.01 rad on joint
+   angles, 1.5 rad/s on joint speeds, 0.05 on the gravity direction, 0.1 m/s on the trunk speed),
+   then twice that; and motors that give less torque the faster they turn (a DC motor's line to
+   zero at the top speed, as Isaac Lab's `DCMotor` computes it), with a mid-strength shove. The
+   motor test needs the joints' top speeds (`velocity_limit`; the Unitree robots' come from
+   Unitree's URDF, an imported URDF and an Isaac Lab run give theirs).
+7. **Following commands.** Two seconds into a walk the command changes: turn left or right at
    0.5 rad/s while walking, step sideways at 60% of the walking speed, stop for three seconds and
    walk on, or speed up to 1.6 times the walking speed. Each run is scored on how much of it the
    robot did, measured from the trunk after a second to settle: it passes when it stays up and does
@@ -171,6 +181,8 @@ change to try in training, most basic first:
 | late commands | a random command delay 20 ms past the one it failed at | the actuator's `delay_min_lag`/`delay_max_lag` | `DelayedPDActuatorCfg` | not built in |
 | a load | added trunk mass a quarter past the load it failed with | an event with `dr.body_mass` | `events.add_base_mass` | `domain_rand.added_mass_range` |
 | stairs, ramps, rough ground, stones | a terrain curriculum, and a height scan to see the ground | the rough-terrain task, `height_scan` | `ROUGH_TERRAINS_CFG`, a height scanner | `mesh_type = 'trimesh'`, `measure_heights` |
+| sensor noise | noise on every reading | `enable_corruption` and the terms' noise | `observations.policy.enable_corruption`, the terms' noise | `noise.add_noise`, `noise.noise_scales` |
+| a shove it stands only with ideal motors | a DC motor model | `DcMotorActuatorCfg` | `DCMotorCfg` | not built in |
 | turns, sidesteps, stops, speed-ups | wider command ranges, and some robots told to stand | `commands["twist"]` ranges and `rel_standing_envs` | `commands.base_velocity` ranges and `rel_standing_envs` | `commands.ranges` (standing still is not built in) |
 
 The values are starting points. A shove here is a force held on the trunk for 0.2 s. The usual
@@ -197,6 +209,36 @@ can walk ten seconds with: the motor at the top is the one to oversize or protec
 G1 policy, a minute and a half on a laptop: its weakest point is 101 N from its left at one moment
 of the stride (it stood 98 N there); the knees need at least 17 to 20% of their torque, the ankles
 5%.
+
+## How it walks
+
+```bash
+uv run creature-lab robots gait RESULTS
+```
+
+A policy can pass every test and still walk badly. From the plain walk, for each foot: the share of
+the time on the ground, steps a second, how high it clears in swing, how fast it slides while
+loaded, its peak force and when it lands within the first foot's stride, with the footfall pattern
+(alternating steps, a trot, a pace, a bound, a limp). Three rules of thumb flag what is worth a
+look: a foot clearing less than 2.5% of the robot's height (shuffling), sliding faster than 0.1 m/s
+while loaded, or left and right differing by more than 20%. The report and the app show it.
+
+## Sim versus real
+
+```bash
+uv run creature-lab robots export-log RUN_FOLDER --out template.csv   # the format, from a simulation
+uv run creature-lab robots real-log my_robot.csv --robot my-robot --policy my_policy
+uv run creature-lab robots real-log bag.mcap --robot my-robot --target-topic /joint_commands
+```
+
+Your robot's log goes beside the same policy in simulation, given the log's walking commands. It
+needs `time` and `pos.<joint>`; with the asked angles (`target.<joint>`) it measures how far behind
+them each motor runs, real against simulated. CSV and NPZ need nothing extra; a ROS 2 bag in MCAP
+form needs `pip install "creature-lab[logs]"` (`sensor_msgs/JointState`, `Imu` and `Twist`). The
+two are compared in what training can change, not frame by frame (a walk drifts out of phase): lag
+behind targets, how much each joint moves, where it sits, the step rate. A log exported from a G1
+simulated with 40 ms command delay is read as running 46 ms behind the plain simulation, with the
+advice to check up with `--delay 40`.
 
 ## Ready for hardware?
 

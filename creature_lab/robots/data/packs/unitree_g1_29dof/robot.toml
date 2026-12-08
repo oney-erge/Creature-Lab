@@ -25,35 +25,35 @@ credit = "Unitree G1 model: Unitree Robotics, BSD 3-Clause · mjlab: Apache-2.0"
 non_commercial = false
 
 [joints]
-left_hip_pitch_joint = { default = -0.312, action_scale = 0.547546 }
-left_hip_roll_joint = { default = 0.0, action_scale = 0.350661 }
-left_hip_yaw_joint = { default = 0.0, action_scale = 0.547546 }
-left_knee_joint = { default = 0.669, action_scale = 0.350661 }
-left_ankle_pitch_joint = { default = -0.363, action_scale = 0.438577 }
-left_ankle_roll_joint = { default = 0.0, action_scale = 0.438577 }
-right_hip_pitch_joint = { default = -0.312, action_scale = 0.547546 }
-right_hip_roll_joint = { default = 0.0, action_scale = 0.350661 }
-right_hip_yaw_joint = { default = 0.0, action_scale = 0.547546 }
-right_knee_joint = { default = 0.669, action_scale = 0.350661 }
-right_ankle_pitch_joint = { default = -0.363, action_scale = 0.438577 }
-right_ankle_roll_joint = { default = 0.0, action_scale = 0.438577 }
-waist_yaw_joint = { default = 0.0, action_scale = 0.547546 }
-waist_roll_joint = { default = 0.0, action_scale = 0.438577 }
-waist_pitch_joint = { default = 0.0, action_scale = 0.438577 }
-left_shoulder_pitch_joint = { default = 0.2, action_scale = 0.438577 }
-left_shoulder_roll_joint = { default = 0.2, action_scale = 0.438577 }
-left_shoulder_yaw_joint = { default = 0.0, action_scale = 0.438577 }
-left_elbow_joint = { default = 0.6, action_scale = 0.438577 }
-left_wrist_roll_joint = { default = 0.0, action_scale = 0.438577 }
-left_wrist_pitch_joint = { default = 0.0, action_scale = 0.0745009 }
-left_wrist_yaw_joint = { default = 0.0, action_scale = 0.0745009 }
-right_shoulder_pitch_joint = { default = 0.2, action_scale = 0.438577 }
-right_shoulder_roll_joint = { default = -0.2, action_scale = 0.438577 }
-right_shoulder_yaw_joint = { default = 0.0, action_scale = 0.438577 }
-right_elbow_joint = { default = 0.6, action_scale = 0.438577 }
-right_wrist_roll_joint = { default = 0.0, action_scale = 0.438577 }
-right_wrist_pitch_joint = { default = 0.0, action_scale = 0.0745009 }
-right_wrist_yaw_joint = { default = 0.0, action_scale = 0.0745009 }
+left_hip_pitch_joint = { default = -0.312, action_scale = 0.547546, velocity_limit = 32 }
+left_hip_roll_joint = { default = 0.0, action_scale = 0.350661, velocity_limit = 20 }
+left_hip_yaw_joint = { default = 0.0, action_scale = 0.547546, velocity_limit = 32 }
+left_knee_joint = { default = 0.669, action_scale = 0.350661, velocity_limit = 20 }
+left_ankle_pitch_joint = { default = -0.363, action_scale = 0.438577, velocity_limit = 37 }
+left_ankle_roll_joint = { default = 0.0, action_scale = 0.438577, velocity_limit = 37 }
+right_hip_pitch_joint = { default = -0.312, action_scale = 0.547546, velocity_limit = 32 }
+right_hip_roll_joint = { default = 0.0, action_scale = 0.350661, velocity_limit = 20 }
+right_hip_yaw_joint = { default = 0.0, action_scale = 0.547546, velocity_limit = 32 }
+right_knee_joint = { default = 0.669, action_scale = 0.350661, velocity_limit = 20 }
+right_ankle_pitch_joint = { default = -0.363, action_scale = 0.438577, velocity_limit = 37 }
+right_ankle_roll_joint = { default = 0.0, action_scale = 0.438577, velocity_limit = 37 }
+waist_yaw_joint = { default = 0.0, action_scale = 0.547546, velocity_limit = 32 }
+waist_roll_joint = { default = 0.0, action_scale = 0.438577, velocity_limit = 37 }
+waist_pitch_joint = { default = 0.0, action_scale = 0.438577, velocity_limit = 37 }
+left_shoulder_pitch_joint = { default = 0.2, action_scale = 0.438577, velocity_limit = 37 }
+left_shoulder_roll_joint = { default = 0.2, action_scale = 0.438577, velocity_limit = 37 }
+left_shoulder_yaw_joint = { default = 0.0, action_scale = 0.438577, velocity_limit = 37 }
+left_elbow_joint = { default = 0.6, action_scale = 0.438577, velocity_limit = 37 }
+left_wrist_roll_joint = { default = 0.0, action_scale = 0.438577, velocity_limit = 37 }
+left_wrist_pitch_joint = { default = 0.0, action_scale = 0.0745009, velocity_limit = 22 }
+left_wrist_yaw_joint = { default = 0.0, action_scale = 0.0745009, velocity_limit = 22 }
+right_shoulder_pitch_joint = { default = 0.2, action_scale = 0.438577, velocity_limit = 37 }
+right_shoulder_roll_joint = { default = -0.2, action_scale = 0.438577, velocity_limit = 37 }
+right_shoulder_yaw_joint = { default = 0.0, action_scale = 0.438577, velocity_limit = 37 }
+right_elbow_joint = { default = 0.6, action_scale = 0.438577, velocity_limit = 37 }
+right_wrist_roll_joint = { default = 0.0, action_scale = 0.438577, velocity_limit = 37 }
+right_wrist_pitch_joint = { default = 0.0, action_scale = 0.0745009, velocity_limit = 22 }
+right_wrist_yaw_joint = { default = 0.0, action_scale = 0.0745009, velocity_limit = 22 }
 
 [[observation]]
 term = "sensor"

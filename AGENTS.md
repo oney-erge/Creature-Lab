@@ -136,6 +136,10 @@ uv run creature-lab validate examples/tripod.json --task examples/crawl_forward.
   `tensorboard.py` writes TensorBoard event files by hand (no TensorBoard dependency). The
   reusable GitHub Action lives in `actions/robot-test/` and is audited by zizmor with the
   workflows.
+- `creature_lab/robots/gait.py` and `reallog.py` (numpy only) read what runs record (feet,
+  targets) and a real robot's log (CSV, NPZ, MCAP behind the `logs` extra); `scoreboard.py`
+  writes a self-contained page from saved check-ups; `web/pushmaps.py` searches push maps in
+  a thread for the app. A log or policy file is data: parse it, never run it.
 - `creature_lab/robots/advice.py` (no simulator: it reads `checkup.json` only) turns a check-up's
   failures into what to change in training, named for mjlab, Isaac Lab and legged_gym. Check a
   framework's setting names against its source before adding or renaming one.

@@ -11,10 +11,11 @@ already shipped.
 | --- | --- | --- |
 | History stacked by a custom policy class | Open | Observation history in Isaac Lab and mjlab (`history_length` per term or group) is wired; a policy whose own network stacks past steps (`history_length` in `agent.yaml`, as NaVILA's Go2 policy does) is named as unsupported, since the order it stacks them in is its own. |
 | Observation noise from training | Accepted | Policies run without the noise they were trained with; the sandbox's noise techniques add it when wanted. |
+| Motor friction, backlash and heat are not modelled | Accepted | The torque-speed line is a DC motor's with the stall torque equal to the torque limit (conservative for a motor whose stall torque is higher). Heat is estimated from the average torque, not simulated. |
+| Sim versus real compares how they move, not frame by frame | Accepted | It has been checked against simulated logs with a known delay, not against a log from a physical robot yet. |
 | Motor models beyond PD with a torque limit | Accepted | A DCMotor's torque-speed curve and an actuator's command delay are noted in the drafted `robot.toml`, not modelled; the check-up's late-command tests add delays. Learned actuator networks are named as unsupported. |
 | MuJoCo on the CPU only, at 50 Hz control | Accepted | `robots physics-check` reruns cases with other MuJoCo settings (physics step, contact stiffness, friction cones), not other engines. `physics_dt` must divide 0.02 s. |
 | An imported robot's standing pose is assumed | Open | `robots import` starts every joint at zero, or mid-range where zero is outside its range, so a quadruped such as the Go2 crouches. Set the real pose in `robot.toml`, or with *Play live*'s *Save this pose*; `init --isaaclab` and `--deploy` write the trained pose. |
-| MCP tools ignore arguments they do not know | Open | A misspelt argument (`force_n` for `push_n`) runs the case without it instead of failing. |
 | Microduck's meshes are CC BY-NC-SA | Accepted | They are downloaded to your machine and never bundled; pictures and videos of them must carry the credit and stay non-commercial. |
 
 ## The app and the classic lab
