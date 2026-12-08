@@ -54,6 +54,8 @@ class Gait:
     flight: float = 0.0
     pattern: str = ""
     notes: list[str] = field(default_factory=list)
+    #: The same findings in a word or two each, for a table.
+    faults: list[str] = field(default_factory=list)
     missing: str = ""
 
     @property
@@ -213,12 +215,14 @@ def _flag(gait: Gait, height_m: float) -> None:
     if height_m and lifted:
         low = min(lifted, key=lambda f: f.clearance_cm)
         if low.clearance_cm < 100 * LOW_CLEARANCE * height_m:
+            gait.faults.append("shuffles")
             gait.notes.append(
                 f"It shuffles: the {low.name} clears only {low.clearance_cm:g} cm, so a small bump "
                 "can catch it."
             )
     slipper = max(gait.feet, key=lambda f: f.slip_mps)
     if slipper.slip_mps > SLIPPING:
+        gait.faults.append("feet slide")
         gait.notes.append(f"The {slipper.name} slides while loaded ({slipper.slip_mps:.2f} m/s).")
     by_name = {f.name: f for f in gait.feet}
     for left in [n for n in by_name if "left" in n]:
@@ -232,6 +236,7 @@ def _flag(gait: Gait, height_m: float) -> None:
         ):
             mean = (x + y) / 2
             if mean and abs(x - y) / mean > LOPSIDED:
+                gait.faults.append("lopsided")
                 gait.notes.append(
                     f"Lopsided: {left} and {right} differ by {abs(x - y) / mean:.0%} in {what}."
                 )

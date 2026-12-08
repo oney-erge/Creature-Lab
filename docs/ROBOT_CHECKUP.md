@@ -198,17 +198,18 @@ uv run creature-lab robots weakest unitree-g1 --motors
 ```
 
 The check-up's shoves are a ladder; `robots weakest` searches instead. For eight directions (every
-45°) at four moments of the stride, it halves the gap between a shove the robot stands and one that
-topples it until they are within 4%: that is its limit there. The smallest limit is its weakest
+45°) at four moments of the stride (eight from each side, the moments the check-up's side shoves
+use), it halves the gap between a shove the robot stands and one that topples it until they are
+within 4%: that is its limit there. The smallest limit is its weakest
 point. It writes `push_map.svg` (a polar chart, the robot walking up the page, each wedge on the
 side the shove comes from, the weakest in red) and `push_map.json`, and saves the weakest case as
 two regression tests: 10% under the limit (`weakest_holds.test.json`: it stands; a checkpoint that
 falls there regressed) and 10% over (`weakest_falls.test.json`: it falls; a checkpoint that stands
 got stronger). `--motors` also finds, for each motor, the least share of its torque the policy
 can walk ten seconds with: the motor at the top is the one to oversize or protect. For Unitree's
-G1 policy, a minute and a half on a laptop: its weakest point is 101 N from its left at one moment
-of the stride (it stood 98 N there); the knees need at least 17 to 20% of their torque, the ankles
-5%.
+G1 policy, about two minutes: its weakest point is 91 N from its left at one moment of the stride
+(it stood 89 N there), while at another moment it takes 262 N from the same side; the knees need at
+least 17 to 20% of their torque, the ankles 5%.
 
 ## How it walks
 
@@ -257,7 +258,7 @@ happened, and a status by a rule of thumb:
 | A motor at 95% of its torque limit or more | 5% of the run | 20% |
 | Motor heat: root-mean-square torque as a share of the limit | 45% | 65% |
 | Chatter: root-mean-square change of torque share per 20 ms step | 12% | 25% |
-| Joint speed against the motor's top speed (when known) | 90% | 100% |
+| Time a joint turns above 90% of its motor's top speed (when known) | 1% of the run | 5% |
 | Landing force, in body weights | 2.5 | 4 |
 
 It also reports the landing force when shoved or on rough ground, and the cost of transport

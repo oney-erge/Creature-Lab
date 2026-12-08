@@ -808,7 +808,7 @@ def create_app(
 
     @app.post("/api/robots/{key}/weakest/{policy}")
     def find_weakest(key: str, policy: str) -> dict:
-        """Search for the smallest toppling shove (about a minute, in the background)."""
+        """Search for the smallest toppling shove (a couple of minutes, in the background)."""
         _require_installed(key)
         _require_policy(key, policy)
         if missing_extra():

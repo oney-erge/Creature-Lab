@@ -4,7 +4,7 @@ import { errorText } from "../errors";
 import type { PushMapStatus } from "../types";
 
 /** The smallest shove that topples the policy, by direction (weakest.py): shows the push map when
- * there is one, and searches for it on request (about a minute). */
+ * there is one, and searches for it on request (a couple of minutes). */
 export function WeakestPoint({ robot, policy, policyTitle }: { robot: string; policy: string; policyTitle: string }) {
   const [status, setStatus] = useState<PushMapStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -71,7 +71,8 @@ export function WeakestPoint({ robot, policy, policyTitle }: { robot: string; po
       {status.state === "none" && (
         <>
           <p className="muted small">
-            The smallest shove that topples it, from eight directions at four moments of its stride. About a minute.
+            The smallest shove that topples it, from eight directions at several moments of its stride. A couple of
+            minutes.
           </p>
           <button type="button" className="ghost" onClick={search}>
             Find the weakest point

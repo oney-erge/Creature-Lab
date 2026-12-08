@@ -49,6 +49,7 @@ def test_shuffling_and_a_limp_are_said():
     gait = measure_gait(_walking_run([0.0, 0.5], [0.012, 0.05]))
     text = " ".join(gait.notes)
     assert "shuffles" in text and "Lopsided" in text
+    assert gait.faults == ["shuffles", "lopsided"]
 
 
 def test_a_trot_is_named():

@@ -4,13 +4,14 @@
 HTML page: how hard a shove each policy takes, its weakest point (when ``robots weakest`` was run),
 uneven ground, other stresses, commands followed, real sensors and motors, ready for hardware, and
 how it walks. Every number is from a saved run that anyone can reproduce with the command shown.
-It is a simulation, and the page says so: a table to compare policies, not a certification.
+It is a simulation, and the page says that it does not certify any robot.
 """
 
 from __future__ import annotations
 
 import html
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -33,7 +34,7 @@ h1{margin:0 0 .25rem}a{color:#fdba74}.muted{color:#94a3b8}
 .wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:900px}
 th,td{padding:.5rem .6rem;border-bottom:1px solid #334155;text-align:left;vertical-align:top}
 thead th{color:#94a3b8;font-weight:600}.ok{color:#4ade80}.check{color:#facc15}.risk{color:#f87171}
-.maps{display:flex;flex-wrap:wrap;gap:1rem;margin:1rem 0}figure{margin:0;width:280px}
+.maps{display:flex;flex-wrap:wrap;gap:1rem;margin:1rem 0}figure{margin:0;width:min(100%,34rem)}
 figure img{width:100%;border-radius:.6rem}
 code{background:#1e293b;padding:.1rem .3rem;border-radius:.3rem}
 """
@@ -110,7 +111,7 @@ def _hardware_cell(folder: Path) -> str:
     if check.missing or not check.items:
         return "-"
     word, tone = (
-        ("Not ready", "risk")
+        ("A risk flagged", "risk")
         if "risk" in statuses
         else ("Worth a look", "check")
         if "check" in statuses
@@ -126,7 +127,7 @@ def _gait_cell(folder: Path) -> str:
         gait = gait_of(folder)
     except (FileNotFoundError, ValueError, KeyError):
         return "-"
-    return "-" if gait.missing else _e(gait.pattern)
+    return "-" if gait.missing else _e(", ".join([gait.pattern, *gait.faults]))
 
 
 def scoreboard_html(rows: list[Row], push_root: Path | None = None) -> str:
@@ -139,9 +140,10 @@ def scoreboard_html(rows: list[Row], push_root: Path | None = None) -> str:
         limit = checkup.never_falls_up_to_n
         shoves = "none" if limit is None else f"up to {limit:g} N"
         weakest = maps.get((row.robot, row.policy))
-        weak_text = (
-            _e(weakest[0].split(" (")[0].removeprefix("Weakest point: ")) if weakest else "-"
-        )
+        weak_text = "-"
+        if weakest:  # "101 N from its left", without the moment within the stride
+            words = weakest[0].split(" (")[0].removeprefix("Weakest point: ")
+            weak_text = _e(re.sub(r" at [0-9.]+ s$", "", words))
         body_rows.append(
             f"<tr><td>{_e(info.title)}<br><span class='muted'>{_e(policy.title)}</span></td>"
             f"<td>{_e(shoves)}</td><td>{weak_text}</td>"
@@ -165,11 +167,12 @@ def scoreboard_html(rows: list[Row], push_root: Path | None = None) -> str:
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
         f"<title>Creature Lab: walking policies, checked</title><style>{_CSS}</style></head><body>"
         "<main><h1>Walking policies, checked</h1>"
-        "<p class='muted'>The same crash tests on each policy, in simulation (MuJoCo). A table to "
-        "compare policies and to see what each cannot do, not a certification of any robot. "
+        "<p class='muted'>The same crash tests were run on each policy in simulation (MuJoCo), to "
+        "compare policies and see what each cannot do yet. Note that a simulation does not certify "
+        "any robot, and a policy trained only on flat ground is expected to fail on uneven ground. "
         f"Creature Lab {_e(VERSION)}.</p>"
         "<div class='wrap'><table><thead><tr><th>Robot and policy</th><th>Side shoves it never "
-        f"falls to</th><th>Weakest point</th>{heads}<th>Ready for hardware?</th><th>Gait</th>"
+        f"falls to</th><th>Weakest point</th>{heads}<th>Hardware readiness</th><th>Gait</th>"
         f"</tr></thead><tbody>{''.join(body_rows)}</tbody></table></div>"
         + (f"<h2>Push maps</h2><div class='maps'>{''.join(figures)}</div>" if figures else "")
         + '<h2>Reproduce it</h2><p><code>pip install "creature-lab[app]"</code>, then '

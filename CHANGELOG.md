@@ -55,7 +55,7 @@ comparison called changes that were within the noise. 0.9.0 also carries the fix
   --maneuver`. Unitree's G1 and H1 policies follow turns at 87 to 94%; the 29-joint G1's mjlab
   policies at 13 to 39%.
 - **The weakest point.** `robots weakest ROBOT` searches eight directions and four moments of the
-  stride for the smallest shove that topples the policy, draws a push-recovery map
+  stride (eight from each side) for the smallest shove that topples the policy, draws a push-recovery map
   (`push_map.svg`), saves the weakest case as two regression tests, and with `--motors` finds the
   least share of each motor's torque it can walk with.
 - **Ready for hardware?** `robots hardware RESULTS`, the report and the app judge a check-up's

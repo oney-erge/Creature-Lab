@@ -20,7 +20,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90 # check-ups, push maps, the export and the browser pass
     env:
       MUJOCO_GL: osmesa # card pictures are rendered on the CPU
       PYOPENGL_PLATFORM: osmesa
@@ -40,7 +40,7 @@ jobs:
             uv run creature-lab robots checkup "$robot" --yes
           done
       - name: Find each policy's weakest point
-        # The push maps shown in the demo and on the scoreboard page (about a minute each).
+        # The push maps shown in the demo and on the scoreboard page (a couple of minutes each).
         run: |
           uv run creature-lab robots weakest unitree_g1 --yes
           uv run creature-lab robots weakest unitree_g1_29dof --policy standard --yes

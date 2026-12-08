@@ -977,7 +977,7 @@ def weakest_command(
     yes: Annotated[bool, typer.Option("--yes", help="Accept the license notice.")] = False,
 ) -> None:
     """Find the weakest point: the smallest shove that topples the policy, from eight directions
-    at four moments of the stride (a push-recovery map), saved as two regression tests. With
+    at four moments of the stride (eight from each side), as a push map and two tests. With
     --motors, the least share of each motor's torque it can walk with."""
     from creature_lab.robots.analysis import joint_text
     from creature_lab.robots.weakest import (
@@ -1009,14 +1009,17 @@ def weakest_command(
         title=f"{info.title} · {info.policy(chosen).title}: smallest shove that topples it"
     )
     table.add_column("Shoved")
-    for phase_at in sorted({cell.push_at_s for cell in found.cells}):
-        table.add_column(f"at {phase_at:.2f} s", justify="right")
+    moments = sorted({cell.push_at_s for cell in found.cells})
+    for phase_at in moments:
+        table.add_column(f"{phase_at:.1f} s", justify="right")
     for angle in sorted({cell.angle_deg for cell in found.cells}):
+        at = {c.push_at_s: c for c in found.cells if c.angle_deg == angle}
         row = [direction_words(angle)]
-        for cell in sorted(
-            (c for c in found.cells if c.angle_deg == angle), key=lambda c: c.push_at_s
-        ):
-            row.append("none" if cell.fell_n is None else f"{cell.fell_n:.0f} N")
+        for moment in moments:
+            cell = at.get(moment)
+            row.append(
+                "" if cell is None else "none" if cell.fell_n is None else f"{cell.fell_n:.0f} N"
+            )
         table.add_row(*row)
     console.print(table)
     console.print(escape(found.summary()))

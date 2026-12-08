@@ -251,7 +251,7 @@ def test_the_weakest_point_is_found_and_kept_as_two_tests(cache, tmp_path):
     _registered_example(tmp_path)
     found = push_map("stick_biped", "stand", max_n=80.0, directions=(0, 90), phases=1)
 
-    assert len(found.cells) == 2
+    assert len(found.cells) == 3  # one from behind, two from the side
     weakest = found.weakest
     assert weakest is not None and 0 < weakest.stood_n < weakest.fell_n <= 80.0
     assert weakest.fell_n - weakest.stood_n <= 0.05 * weakest.fell_n  # halved down to ~4%

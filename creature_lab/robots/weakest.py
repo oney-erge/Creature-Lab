@@ -22,7 +22,8 @@ from pathlib import Path
 
 #: Directions searched, in degrees: 0 pushes the robot the way it walks, 90 to its left.
 DIRECTIONS = tuple(range(0, 360, 45))
-#: Moments of the stride searched for each direction.
+#: Moments of the stride searched for each direction; the sideways ones get twice as many, so
+#: the search covers every moment the check-up's side shoves use.
 PHASES = 4
 #: Stop halving when the gap is under this share of the limit.
 RESOLUTION = 0.04
@@ -139,8 +140,9 @@ def push_map(
 
     for angle in directions:
         say(f"shoves {direction_words(angle)}")
-        for phase in range(phases):
-            at = round(PUSH_AT_S + phase * info.gait_period_s / phases, 3)
+        moments = 2 * phases if angle in (90, 270) else phases
+        for phase in range(moments):
+            at = round(PUSH_AT_S + phase * info.gait_period_s / moments, 3)
             if not falls(top, angle, at):
                 result.cells.append(Cell(angle, at, top, None))
                 continue

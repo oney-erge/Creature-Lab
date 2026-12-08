@@ -1,7 +1,7 @@
 """Push-recovery maps for the app: find them on disk, or search for one in a background thread.
 
-A search takes about a minute and can simply be run again, so it is not one of the durable jobs in
-``jobs.py``: if the server stops, nothing is left half done. Results are the same files
+A search takes a couple of minutes and can simply be run again, so it is not one of the durable
+jobs in ``jobs.py``: if the server stops, nothing is left half done. Results are the same files
 ``creature-lab robots weakest`` writes (``outputs/weakest/*/push_map.json``), so a map made in the
 terminal shows in the app and the other way round. One search runs at a time.
 """

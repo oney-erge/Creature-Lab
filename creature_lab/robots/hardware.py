@@ -6,8 +6,8 @@ can, land hard, chatter the motors, or load a motor so steadily that it would ov
 ``hardware_check`` reads every run a check-up saved that did not fall (a fall's numbers are the
 fall's) and reports the worst of each, where it happened, and a plain status:
 
-- ``ok``, ``check`` (worth a look before hardware) or ``risk`` (likely to hurt a robot), by rules of
-  thumb stated with each item;
+- ``ok``, ``check`` (worth a look before hardware) or ``risk`` (fix or explain it first), by rules
+  of thumb stated with each item;
 - ``info`` for what has no threshold here: the cost of transport (lower is better), and a joint's
   peak speed when the motor's top speed is not known.
 
@@ -30,7 +30,8 @@ END_STOP_SHARE = 0.02
 LIMIT_TIME = (0.01, 0.10)  # share of the run a joint sits at an end stop
 SATURATED_TIME = (0.05, 0.20)  # share of the run a motor is at 95% of its torque or more
 HEAT_RMS = (0.45, 0.65)  # root-mean-square torque as a share of the limit
-SPEED_SHARE = (0.9, 1.0)  # peak speed as a share of the motor's top speed
+NEAR_TOP_SPEED = 0.9  # of the motor's top speed
+SPEED_TIME = (0.01, 0.05)  # share of the run a joint turns faster than that
 IMPACT_WEIGHTS = (2.5, 4.0)  # peak ground force in body weights
 CHATTER = (0.12, 0.25)  # root-mean-square change of torque share from one 20 ms step to the next
 GRAVITY = 9.81
@@ -63,7 +64,7 @@ class HardwareCheck:
         if self.missing:
             return "Not enough recorded: " + self.missing
         if "risk" in statuses:
-            return "Not ready: something here would likely hurt a robot."
+            return "A risk is flagged: look at it before hardware."
         if "check" in statuses:
             return "Worth a look before hardware."
         return "Nothing here stands out."
@@ -125,6 +126,7 @@ def hardware_check(folder: Path) -> HardwareCheck:
         return max(values, key=lambda item: item[0])
 
     end_stop, saturated, heat, chatter, top_speed, impact = [], [], [], [], [], []
+    peaks: list[float] = []
     for run in standing:
         keep = _upright_frames(run)
         title = run.scenario.title or "a run"
@@ -142,8 +144,14 @@ def hardware_check(folder: Path) -> HardwareCheck:
             steps = np.diff(run.load[keep][:, j])
             chatter.append((float(np.sqrt(np.mean(steps**2))) if len(steps) else 0.0, title, name))
             peak = float(np.max(np.abs(dq[:, j]))) if len(dq) else 0.0
-            share = peak / speeds[j] if speeds else float("nan")
-            top_speed.append((share if speeds else peak, title, name))
+            if speeds:
+                # A foot strike can spin a joint faster than its motor drives it for an instant,
+                # so what counts is how long it stays near the motor's top speed.
+                fast = np.abs(dq[:, j]) >= NEAR_TOP_SPEED * speeds[j]
+                top_speed.append((float(np.mean(fast)), title, name))
+                peaks.append(peak / speeds[j])
+            else:
+                top_speed.append((peak, title, name))
         forces = run.ground_force[keep] if run.ground_force is not None else np.array([])
         if len(forces) and np.isfinite(forces).any() and np.isfinite(mass):
             # The first half second is the robot settling onto the floor, not a landing.
@@ -209,11 +217,12 @@ def hardware_check(folder: Path) -> HardwareCheck:
             Item(
                 "speed",
                 "Joint speed against the motor's top speed",
-                _status(value, SPEED_SHARE),
-                f"{value:.0%} of the top speed",
+                _status(value, SPEED_TIME),
+                f"near the top speed {value:.1%} of the time (peak {max(peaks):.0%})",
                 f"{joint_text(joint)}, {where}",
-                "over 90% of the motor's top speed leaves no headroom; the real motor's torque "
-                "falls as it nears it",
+                "a joint above 90% of its motor's top speed over 1% of the run has no headroom; "
+                "over 5% the policy asks more speed than the motor has (a short peak at a foot "
+                "strike is normal)",
             )
         )
     else:

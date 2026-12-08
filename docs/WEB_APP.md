@@ -88,7 +88,7 @@ build editor.
   ([guide](REGRESSION_TESTS.md)).
 - **How it walks, and the weakest point.** Under the check-up's summary: each foot's time on the
   ground, step rate, clearance and slip, with the footfall pattern; and *Find the weakest point*,
-  which searches for the smallest toppling shove in the background (about a minute) and draws
+  which searches for the smallest toppling shove in the background (a couple of minutes) and draws
   the push map.
 - **Ready for hardware?** Under the check-up's summary: from its normal walking, joints at their
   end stops, motors at their torque limit, motor heat, chatter, joint speed and landing force,

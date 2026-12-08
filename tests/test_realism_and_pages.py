@@ -139,6 +139,6 @@ def test_the_scoreboard_lists_each_checked_policy(cache, tmp_path):
     assert write_scoreboard([tmp_path / "results"], page) == 1
     text = page.read_text(encoding="utf-8")
     assert "Stick biped" in text and "Commands followed" in text
-    assert "not a certification" in text
+    assert "does not certify" in text
     with pytest.raises(FileNotFoundError):
         write_scoreboard([tmp_path / "empty"], page)
