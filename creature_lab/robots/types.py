@@ -79,6 +79,12 @@ class Scenario(StrictModel):
     #: policy meets the same random disturbances; unset, the seed follows the whole scenario, as
     #: it did before this field existed.
     seed: int | None = Field(default=None, ge=0, le=2**53)
+    #: A repeat of the same test from a slightly different start: every actuated joint starts up
+    #: to this many radians off its default (seeded from the case and ``repeat``), so the robot
+    #: meets the step, the ice or the weak motor at another moment of its stride. 0 is the nominal
+    #: run. ``checkup --repeats`` uses it to turn a single run into a count.
+    start_noise_rad: float = Field(default=0.0, ge=0.0, le=0.3)
+    repeat: int = Field(default=0, ge=0, le=999)
     title: str = ""
 
     def case_seed(self) -> int:
@@ -135,6 +141,8 @@ _ADDED = {
     "techniques": [],
     "seed": None,
     "push_angle_deg": None,
+    "start_noise_rad": 0.0,
+    "repeat": 0,
 }
 
 

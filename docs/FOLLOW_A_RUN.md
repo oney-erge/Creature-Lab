@@ -9,7 +9,9 @@ uv run creature-lab robots watch logs/rsl_rl/g1/2026-12-06_10-00-00 \
   --robot unitree-g1-29dof --against standard --tests tests/robot
 ```
 
-It looks in the run folder for exported policies (`.onnx`, up to two folders down), adds each new
+It looks in the run folder for exported policies (`.onnx`, up to two folders down; in a run that
+exports none, as legged_gym, unitree_rl_gym and Isaac Lab runs with rsl_rl, its training checkpoints
+`model_<iteration>.pt`, read without PyTorch), adds each new
 one to the robot as a checkpoint (nothing is copied; a file already tested, by hash, is not run
 again) and runs it through the same cases as the baseline you name with `--against`:
 
@@ -70,8 +72,9 @@ and the online demo shows it under *Checkpoints over training*.
 
 ## Limits
 
-- It reads `.onnx` files only (a `.pt` checkpoint needs exporting by your training framework).
-  mjlab's velocity runner exports the policy at every checkpoint save (every 50 iterations) over
+- An exported `.onnx` wins over the run's `.pt` checkpoints, so an mjlab run is followed by its
+  export. A training checkpoint does not save the actor's activation: ELU, rsl_rl's default, is
+  assumed. mjlab's velocity runner exports the policy at every checkpoint save (every 50 iterations) over
   one file, `<run>/<run>.onnx`: run `robots watch --follow` on the run folder while it trains and
   each version is tested as it appears (it is labelled by the newest `model_<n>.pt` beside it), or
   keep every version with [`copy_exports.py`](../scripts/mjlab_g1/README.md) and watch that folder.

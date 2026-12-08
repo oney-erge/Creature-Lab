@@ -120,6 +120,14 @@ uv run creature-lab validate examples/tripod.json --task examples/crawl_forward.
 - `creature_lab/robots/watch.py` follows a training run: it only reads the run folder, adds each
   exported checkpoint through `checkpoints.py`, runs a fixed suite built from `recipe.py` tests and
   keeps `history.json`, `report.md` and `history.svg` in its own output folder.
+- `creature_lab/robots/torchfile.py` reads a PyTorch `.pt` policy (a TorchScript export or an
+  rsl_rl checkpoint) without PyTorch; `policies.TorchPolicy` runs it in numpy. A policy file is
+  data like a model file: its pickle's names become inert records and are never looked up or
+  called; only tensor bytes are read. Keep it that way (no `torch.load`, no `pickle.load` on a
+  person's file).
+- `creature_lab/robots/advice.py` (no simulator: it reads `checkup.json` only) turns a check-up's
+  failures into what to change in training, named for mjlab, Isaac Lab and legged_gym. Check a
+  framework's setting names against its source before adding or renaming one.
 - `creature_lab/mcp_server.py` serves the robots and plug-ins to AI assistants (optional `mcp`
   extra, stdio). stdout is the protocol, so it never prints; its tools are plain functions on
   `Tools` (tested without MCP). It never accepts a robot's license for a person:

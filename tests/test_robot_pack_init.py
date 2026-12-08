@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from pack_helpers import copy_example, make_policy_module
 from typer.testing import CliRunner
@@ -196,15 +198,33 @@ def test_init_reads_the_newest_policy_a_training_run_exported(folder, tmp_path):
     assert [p.key for p in load_pack(folder).spec.policies] == ["policy"]
 
 
-def test_a_run_with_only_a_checkpoint_says_to_export_it(folder, tmp_path):
+def test_a_run_with_only_a_checkpoint_uses_its_newest_one(folder, tmp_path):
+    """legged_gym and Isaac Lab write model_<iteration>.pt and no export: the newest is used,
+    read without PyTorch."""
+    import shutil
+
     run = tmp_path / "run"
     run.mkdir()
-    (run / "model_300.pt").write_bytes(b"x")
+    for step in (50, 300):
+        shutil.copy(
+            Path(__file__).parent / "data" / "torch" / "mlp_jit.pt", run / f"model_{step}.pt"
+        )
 
     result = runner.invoke(app, ["robots", "init", str(folder), "--run", str(run), "--force"])
 
+    assert result.exit_code == 0, result.stdout
+    assert (folder / "model_300.pt").is_file()
+    assert 'file = "model_300.pt"' in (folder / "robot.toml").read_text(encoding="utf-8")
+
+
+def test_a_folder_that_is_not_a_run_says_so(folder, tmp_path):
+    empty = tmp_path / "run"
+    empty.mkdir()
+
+    result = runner.invoke(app, ["robots", "init", str(folder), "--run", str(empty), "--force"])
+
     assert result.exit_code == 1
-    assert "no exported policy" in " ".join(result.stdout.split())
+    assert "no policy (.onnx, .npz or .pt)" in " ".join(result.stdout.split())
     assert (
         runner.invoke(app, ["robots", "init", str(folder), "--run", str(tmp_path / "no")]).exit_code
         == 1

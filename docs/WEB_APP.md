@@ -81,7 +81,13 @@ build editor.
   numbers, timeline and measurements stay.
 - **Regression tests.** *Save as regression test* keeps the replay you are watching as a file
   (the exact case, a pass rule, what the run did); saved tests rerun on any policy, or a
-  checkpoint you add, and say pass, fixed, regression or inconclusive ([guide](REGRESSION_TESTS.md)).
+  checkpoint you add (an `.onnx`, or a PyTorch `.pt` from legged_gym, unitree_rl_gym, Isaac Lab or
+  mjlab, read without PyTorch), and say pass, fixed, regression or inconclusive
+  ([guide](REGRESSION_TESTS.md)).
+- **Train next.** Under the check-up's summary, what its failures suggest changing in training
+  (bigger pushes, slipperier floors, weaker motors, command delays, loads, terrain), with a
+  starting value and the setting to change in the framework you pick: mjlab, Isaac Lab or
+  legged_gym ([guide](ROBOT_CHECKUP.md#train-next)).
 - **Prove a fix.** At the end of the panel, pick a technique and *Run the check-up with it*: the
   whole check-up runs again with the technique wrapped around the policy (as long as a check-up
   takes), and the panel says which tests got better or worse than the plain check-up. The main

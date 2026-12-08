@@ -37,6 +37,9 @@ class Change(StrictModel):
     verdict: Verdict
     #: Why the verdict is what it is, when the two columns do not say it alone.
     note: str = ""
+    #: Fisher's exact test on the two counts (stayed up, or passed, out of the runs): the chance
+    #: of a difference this large if nothing had changed. None for a test run once on each side.
+    p_value: float | None = None
 
 
 class Comparison(StrictModel):
@@ -97,9 +100,30 @@ class Comparison(StrictModel):
             head = "No change"
         extra = f", {unsure} inconclusive" if unsure else ""
         text = f"{head} ({same} unchanged{extra} of {len(self.changes)} compared)."
+        moved = [c for c in self.changes if c.verdict in ("worse", "better")]
+        if moved:
+            firm = [c for c in moved if c.p_value is not None and c.p_value < ALPHA]
+            single = [c for c in moved if c.p_value is None]
+            text += (
+                f" Beyond chance (p < {ALPHA:g}): {len(firm)} of the {len(moved)} change(s)"
+                if len(moved) > 1
+                else f" Beyond chance (p < {ALPHA:g}): {'yes' if firm else 'no'}"
+            )
+            if single:
+                text += (
+                    f"; {len(single)} rest on one run each (check up with --repeats 5 to judge "
+                    "them)"
+                )
+            text += "."
         if self.status == "inconclusive":
-            gaps = len(self.skipped) + unsure
-            text += f" Inconclusive: {gaps} case(s) could not be compared fairly."
+            thin = [c for c in self.inconclusive if "in one run each" in c.note]
+            unfair = len(self.skipped) + len(self.inconclusive) - len(thin)
+            parts = []
+            if unfair:
+                parts.append(f"{unfair} case(s) could not be compared fairly")
+            if thin:
+                parts.append(f"{len(thin)} rest on one run each (check up both with --repeats 5)")
+            text += " Inconclusive: " + "; ".join(parts) + "."
         return text
 
     def to_markdown(self) -> str:
@@ -164,6 +188,14 @@ def _row_cost(row: ShoveRow) -> int:
 
 def _row_text(row: ShoveRow) -> str:
     return f"{row.stayed_up} up, {row.got_up} got up, {row.stayed_down} stayed down"
+
+
+#: The p-value below which a change is called beyond chance.
+ALPHA = 0.05
+
+
+def _chance(p: float) -> str:
+    return f"p = {p:.2f}" + (", within noise" if p >= ALPHA else "")
 
 
 def fisher_exact(up_a: int, n_a: int, up_b: int, n_b: int) -> float:
@@ -290,7 +322,12 @@ def _blockers_and_notes(
 
 
 def compare_checkups(
-    before: Checkup, after: Checkup, *, tolerance: int = 0, allow_legacy: bool = False
+    before: Checkup,
+    after: Checkup,
+    *,
+    tolerance: int = 0,
+    allow_legacy: bool = False,
+    alpha: float | None = None,
 ) -> Comparison:
     """Compare two check-ups of one robot.
 
@@ -298,7 +335,9 @@ def compare_checkups(
     when it is not, ``blockers`` says why and ``status`` is ``inconclusive``. A shove strength
     gets worse when its cost rises by more than ``tolerance`` (a shove that leaves the robot on
     the floor costs 2, one it recovers from costs 1). A grip, battery, payload or terrain test
-    has one of three endings (walked, stalled, fell) and gets worse when the ending does.
+    has one of three endings (walked, stalled, fell) and gets worse when the ending does; run
+    several times (``--repeats``), it gets worse when fewer runs pass. With ``alpha``, only a
+    change beyond chance (Fisher's exact test, p below ``alpha``) is called better or worse.
     """
     if before.robot != after.robot:
         raise CompareError(f"different robots: {before.robot} and {after.robot}")
@@ -331,11 +370,12 @@ def compare_checkups(
         delta = _row_cost(new) - _row_cost(old)
         verdict: Verdict = "worse" if delta > tolerance else "better" if delta < 0 else "same"
         note = ""
+        p_value = None
         if old.stayed_up != new.stayed_up:
-            p = fisher_exact(old.stayed_up, old.total, new.stayed_up, new.total)
+            p_value = fisher_exact(old.stayed_up, old.total, new.stayed_up, new.total)
             note = (
                 f"({old.stayed_up}/{old.total} up before, {new.stayed_up}/{new.total} after; "
-                f"p = {p:.2f})"
+                f"{_chance(p_value)})"
             )
         if old.median_recovery_s is not None and new.median_recovery_s is not None:
             if abs(new.median_recovery_s - old.median_recovery_s) >= 0.5:
@@ -352,6 +392,7 @@ def compare_checkups(
                 after=_row_text(new),
                 verdict=verdict,
                 note=note,
+                p_value=p_value,
             )
         )
 
@@ -374,6 +415,11 @@ def compare_checkups(
             (old_c.outcome, old_c.distance_m),
             (new_c.outcome, new_c.distance_m),
         )
+        counted = old_c.passes is not None and new_c.passes is not None
+        if counted and old_c.runs == new_c.runs:
+            change = _counted(change, old_c, new_c)
+        elif change.verdict in ("worse", "better"):
+            change = change.model_copy(update={"note": f"{change.note} (one run each)".strip()})
         if key.startswith("damage_weak") and weak_differs:
             # Each policy weakened its own hardest-working motor: not the same test.
             assert before.inputs is not None and after.inputs is not None
@@ -386,6 +432,8 @@ def compare_checkups(
             )
         changes.append(change)
 
+    if alpha is not None:
+        changes = [_judged(change, alpha) for change in changes]
     return Comparison(
         robot=before.robot,
         before_policy=before.policy,
@@ -397,6 +445,50 @@ def compare_checkups(
     )
 
 
+def _counted(change: Change, old, new) -> Change:
+    """A test run several times on each side (``checkup --repeats``) is judged on how many runs
+    passed, with Fisher's exact test, rather than on the one nominal run."""
+    n = old.runs
+    before = f"{change.before}; {old.passes}/{n} passed"
+    after = f"{change.after}; {new.passes}/{n} passed"
+    if old.passes == new.passes:
+        return change.model_copy(
+            update={"before": before, "after": after, "verdict": "same", "note": ""}
+        )
+    p = fisher_exact(old.passes, n, new.passes, n)
+    return change.model_copy(
+        update={
+            "before": before,
+            "after": after,
+            "verdict": "worse" if new.passes < old.passes else "better",
+            "note": f"({_chance(p)})",
+            "p_value": p,
+        }
+    )
+
+
+def _judged(change: Change, alpha: float) -> Change:
+    """With ``--alpha``: a change is only called when it is beyond chance. One within the noise
+    counts as the same; one that rests on a single run each is inconclusive."""
+    if change.verdict not in ("worse", "better"):
+        return change
+    if change.p_value is None:
+        if change.kind == "baseline":
+            return change
+        return change.model_copy(
+            update={
+                "verdict": "inconclusive",
+                "note": f"{change.verdict}, but in one run each: check up with --repeats 5 to "
+                "judge it",
+            }
+        )
+    if change.p_value >= alpha:
+        return change.model_copy(
+            update={"verdict": "same", "note": f"{change.verdict} {change.note}".strip()}
+        )
+    return change
+
+
 def compare_folders(
     before: Path,
     after: Path,
@@ -406,11 +498,14 @@ def compare_folders(
     after_policy: str | None = None,
     tolerance: int = 0,
     allow_legacy: bool = False,
+    alpha: float | None = None,
 ) -> Comparison:
     """Read two result folders and compare them (see ``find_checkup`` for the folder rules)."""
     left = read_checkup(find_checkup(before, before_policy or policy))
     right = read_checkup(find_checkup(after, after_policy or policy))
-    return compare_checkups(left, right, tolerance=tolerance, allow_legacy=allow_legacy)
+    return compare_checkups(
+        left, right, tolerance=tolerance, allow_legacy=allow_legacy, alpha=alpha
+    )
 
 
 def write_json(comparison: Comparison, destination: Path) -> Path:

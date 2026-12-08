@@ -1,5 +1,47 @@
 # Changelog
 
+## Unreleased
+
+From persona tests of 0.8.1 with real robot files (Unitree's own unitree_rl_gym: the Go2's URDF
+with Collada meshes, the G1 and Unitree's pretrained `motion.pt`): the hard part of bringing a
+policy is getting it in, a check-up stopped at why it fell instead of what to train next, and a
+comparison called changes that were within the noise.
+
+- **PyTorch policies, read without PyTorch.** A `.pt` (a TorchScript export from legged_gym,
+  unitree_rl_gym or Isaac Lab, or an rsl_rl training checkpoint such as `model_1500.pt`) runs in
+  numpy: linear layers with their activations, an LSTM or GRU memory and an observation
+  normalizer. The file is read, never run (no name in its pickle is ever looked up). Unitree's
+  own G1 `motion.pt` gives exactly the actions of the policy Creature Lab ships.
+- **Your policy on the built-in Unitree G1.** `robots checkpoint add unitree-g1 motion.pt` (and the
+  app's *Add a checkpoint*) now works for the G1, as it already did for the H1, H1-2 and the
+  29-joint G1; a file of the wrong shape is refused with the sizes.
+- **A unitree_rl_gym deploy config drafts the whole pack.** `robots init --deploy
+  deploy/deploy_mujoco/configs/g1.yaml` reads the model, policy, gains, default pose, scales and
+  observation layout. `init` picks the robot file a scene includes (a scene's floor failed
+  validation), and `--run` uses a run's newest `.pt` when it exports nothing.
+- **ONNX exports that lose their memory are caught.** A straight `torch.onnx.export` of a recurrent
+  policy freezes its LSTM's memory: it walks for a few seconds and falls. `validate`,
+  `checkpoint add` and the doctor now name it, and a recurrent export that carries its memory
+  (`obs, h_in, c_in -> actions, h_out, c_out`, as Isaac Lab writes) runs. `validate`'s trial walk
+  is ten seconds, as long as the check-up's baseline (two seconds let that policy through).
+- **Train next.** The report, the app (under the check-up, with a framework picker) and
+  `robots train-next RESULTS` turn each kind of failure into a change to try in training (bigger
+  pushes, slipperier floors, weaker motors, command delays, loads, terrain), with a starting value
+  and the setting in mjlab, Isaac Lab and legged_gym. `run_checkup` (MCP) returns it too.
+- **Real change or chance.** Every changed row of a comparison carries Fisher's exact test ("p =
+  0.47, within noise"), a change that rests on one run each says so, and the summary counts the
+  changes beyond chance. `checkup --phases N` shoves each strength N times; `--repeats N` runs every
+  terrain, motor, floor and load test N times from slightly different starts (seeded, the same for
+  every policy); `compare --alpha 0.05` calls only changes beyond chance.
+- **`robots watch`** follows a run's rsl_rl checkpoints (`model_N.pt`) when it exports no ONNX.
+- **Smaller things.** `creature-lab --version`; `robots try --json` for scripts and notebooks;
+  `--help` leads with the app and the robots; robot names in errors are spelled as commands take
+  them; an unknown policy is no longer printed in quotes; a check-up says where its results show
+  in the app; a standing reference reads "It stayed on its feet." (it said "went -0.0 m"); the
+  sample no longer calls itself the stick biped; a newly added robot's camera is framed once its
+  size is known (it could start inside the robot); the online demo says what a policy is and how
+  hard its shove is, with a link to the 1-minute tour.
+
 ## 0.8.1 (2026-12-07)
 
 Fixes from an exploratory test of 0.8.0 in Chrome: a first-time visitor, a normal user and one

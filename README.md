@@ -44,14 +44,24 @@ creature-lab robots test tests/robot/shove_400N.test.json --policy candidate --a
 - **A policy that will not walk?** `creature-lab robots doctor my-robot` names the one setting that
   is wrong (joint order, gravity, a scale...), and `robots validate --trace` compares it with a
   recording from your training environment.
+- **Trained with unitree_rl_gym, legged_gym, Isaac Lab or mjlab?** A checkpoint is an `.onnx` or
+  a PyTorch `.pt` (a TorchScript export or an rsl_rl `model_1500.pt`, read without PyTorch):
+  `creature-lab robots checkpoint add unitree-g1 logs/.../policy_1.pt`. For a robot of your own,
+  `robots init --deploy deploy/deploy_mujoco/configs/g1.yaml` drafts the whole pack from
+  unitree_rl_gym's deploy config.
+- **What to train next?** The report, the app and `creature-lab robots train-next RESULTS` turn each
+  kind of failure into the training setting to change (pushes, foot friction, motor strength,
+  command delay, loads, terrain), named for mjlab, Isaac Lab and legged_gym.
 - **A training run?** `creature-lab robots watch RUN --robot R --against BASELINE` tests every
-  checkpoint it exports and says which to keep.
+  checkpoint it exports (or its `model_N.pt` checkpoints) and says which to keep.
 - **In CI:** [a pull-request workflow](examples/ci/robot-regression.yml) with a job summary and a
   badge. Guides: [save a failure as a test](docs/REGRESSION_TESTS.md),
   [follow a training run](docs/FOLLOW_A_RUN.md), [robot packs and the doctor](docs/ROBOT_PACKS.md).
 
 Comparisons say when they are not fair: a different commanded speed, model or weakened motor makes
-a comparison **inconclusive** with the reason, instead of a verdict. Across the G1's 400 to 700 N
+a comparison **inconclusive** with the reason, instead of a verdict. They also say when a change is
+within the noise: every changed row carries its p-value, and with `checkup --phases 16 --repeats 5`
+and `compare --alpha 0.05` only changes beyond chance count. Across the G1's 400 to 700 N
 shoves, 12 of 24 stay up with the strong-shove policy and 3 of 24 with the small-shove one.
 
 Creature Lab runs published robots with their **real trained walking policies**. It shoves them at

@@ -152,7 +152,7 @@ def test_a_test_for_an_unknown_policy_says_what_to_choose_and_a_bad_checkpoint_i
 
     assert unknown.status_code == 422 and "choose one of" in unknown.json()["detail"]
     assert missing.status_code == 422
-    assert wrong.status_code == 422 and ".onnx or .npz" in wrong.json()["detail"]
+    assert wrong.status_code == 422 and ".onnx, .pt" in wrong.json()["detail"]
 
 
 def test_saving_and_running_need_the_guard_header(client):
@@ -176,11 +176,9 @@ def test_a_saved_test_can_be_removed_with_its_runs_and_robots_say_if_they_take_c
     assert client.delete(f"/api/tests/{name}").status_code == 404
     robots = {r["key"]: r for r in client.get("/api/robots").json()["robots"]}
     assert robots["stick_biped"]["acceptsCheckpoints"] is True
-    assert all(
-        r["acceptsCheckpoints"] is False
-        for k, r in robots.items()
-        if k in ("microduck", "unitree_g1")
-    )
+    # The G1's own policy came from unitree_rl_gym, so a policy trained there goes in too.
+    assert robots["unitree_g1"]["acceptsCheckpoints"] is True
+    assert robots["microduck"]["acceptsCheckpoints"] is False
 
 
 def test_the_sample_runs_from_the_app_and_gives_a_first_visit_something_to_replay(

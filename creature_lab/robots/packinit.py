@@ -83,14 +83,15 @@ def read_policy(path: Path) -> Metadata:
 
 
 def find_exported_policy(run: Path) -> Path:
-    """The newest exported policy (.onnx, else .npz) in a training run's folder, looking up to
-    two folders down (mjlab writes ``<run>.onnx`` beside its checkpoints). A checkpoint
-    (``model_1500.pt``) is not a policy file: it is exported first, by the training framework."""
+    """The newest policy in a training run's folder, looking up to two folders down: an exported
+    ``.onnx`` (mjlab writes ``<run>.onnx`` beside its checkpoints) or ``.npz``, else a PyTorch
+    ``.pt`` (legged_gym's ``exported/policies/policy_1.pt``, or the newest rsl_rl checkpoint,
+    ``model_1500.pt``)."""
     run = Path(run).expanduser()
     if not run.is_dir():
         raise ValueError(f"{run} is not a folder")
     found: list[Path] = []
-    for suffix in (".onnx", ".npz"):
+    for suffix in (".onnx", ".npz", ".pt"):
         found = [
             path
             for pattern in (f"*{suffix}", f"*/*{suffix}", f"*/*/*{suffix}")
@@ -101,10 +102,195 @@ def find_exported_policy(run: Path) -> Path:
             break
     if not found:
         raise ValueError(
-            f"no exported policy (.onnx or .npz) in {run}: mjlab writes one when training ends; "
-            "otherwise export the checkpoint with your training framework's play or export step"
+            f"no policy (.onnx, .npz or .pt) in {run}: is it the run's folder? (legged_gym and "
+            "Isaac Lab write model_<iteration>.pt there, mjlab an .onnx when training ends)"
         )
-    return max(found, key=lambda path: path.stat().st_mtime)
+    return max(found, key=lambda path: (path.stat().st_mtime, _iteration(path)))
+
+
+def _iteration(path: Path) -> int:
+    """``model_1500.pt`` -> 1500, so the latest checkpoint wins a tie in modification time."""
+    match = re.search(r"(\d+)$", path.stem)
+    return int(match.group(1)) if match else -1
+
+
+def robot_model(models: list[Path]) -> Path | None:
+    """The robot's own file among MuJoCo files where a scene includes it (unitree_rl_gym's
+    ``scene.xml`` includes ``g1_12dof.xml`` and adds a floor, which a pack must not have)."""
+    import xml.etree.ElementTree as ElementTree
+
+    included: set[Path] = set()
+    for path in models:
+        try:
+            root = ElementTree.parse(path).getroot()
+        except (ElementTree.ParseError, OSError):
+            continue
+        for include in root.iter("include"):
+            name = include.get("file")
+            if name:
+                included.add((path.parent / name).resolve())
+    robots = [path for path in models if path.resolve() in included]
+    return robots[0] if len(robots) == 1 else None
+
+
+@dataclass
+class DeployConfig:
+    """A unitree_rl_gym ``deploy/deploy_mujoco/configs/<robot>.yaml``: gains, default pose,
+    scales and sizes, and where its MuJoCo model and policy are."""
+
+    path: Path
+    model: Path | None
+    policy: Path | None
+    kps: list[float]
+    kds: list[float]
+    default_angles: list[float]
+    action_scale: float
+    ang_vel_scale: float
+    dof_pos_scale: float
+    dof_vel_scale: float
+    cmd_scale: list[float]
+    command: float
+    num_obs: int
+    num_actions: int
+    physics_dt: float
+    control_dt: float
+
+
+def read_deploy_config(path: Path) -> DeployConfig:
+    """Read a unitree_rl_gym deploy config. ``{LEGGED_GYM_ROOT_DIR}`` in its paths is the
+    repository the config sits in (``deploy/deploy_mujoco/configs/`` is three folders down)."""
+    path = Path(path).expanduser().resolve()
+    try:
+        data = _flat_yaml(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise PackError([f"{path.name} could not be read: {error}"]) from error
+    if not isinstance(data, dict):
+        raise PackError([f"{path.name} is not a deploy config (a YAML mapping)"])
+    wanted = ("kps", "kds", "default_angles", "num_obs", "num_actions")
+    absent = [name for name in wanted if name not in data]
+    if absent:
+        raise PackError(
+            [f"{path.name} has no {', '.join(absent)}: not a unitree_rl_gym deploy_mujoco config"]
+        )
+    root = path.parents[3] if len(path.parents) > 3 else path.parent
+
+    def where(key: str) -> Path | None:
+        text = data.get(key)
+        if not isinstance(text, str):
+            return None
+        return Path(text.replace("{LEGGED_GYM_ROOT_DIR}", str(root))).expanduser()
+
+    def numbers(key: str, size: int) -> list[float]:
+        values = [float(v) for v in data.get(key) or []]
+        if len(values) != size:
+            raise PackError([f"{path.name}: {key} has {len(values)} numbers, not {size}"])
+        return values
+
+    actions = int(data["num_actions"])
+    sim_dt = float(data.get("simulation_dt", 0.002))
+    command = data.get("cmd_init") or [0.5, 0.0, 0.0]
+    return DeployConfig(
+        path=path,
+        model=where("xml_path"),
+        policy=where("policy_path"),
+        kps=numbers("kps", actions),
+        kds=numbers("kds", actions),
+        default_angles=numbers("default_angles", actions),
+        action_scale=float(data.get("action_scale", 0.25)),
+        ang_vel_scale=float(data.get("ang_vel_scale", 0.25)),
+        dof_pos_scale=float(data.get("dof_pos_scale", 1.0)),
+        dof_vel_scale=float(data.get("dof_vel_scale", 0.05)),
+        cmd_scale=[float(v) for v in data.get("cmd_scale", [2.0, 2.0, 0.25])],
+        command=float(command[0]),
+        num_obs=int(data["num_obs"]),
+        num_actions=actions,
+        physics_dt=sim_dt,
+        control_dt=sim_dt * int(data.get("control_decimation", 10)),
+    )
+
+
+def _flat_yaml(text: str) -> dict[str, Any]:
+    """A flat YAML mapping, as unitree_rl_gym's deploy configs are written: ``key: value`` lines,
+    where a value is a number, a quoted or bare string, or a ``[...]`` list that may run over
+    several lines. Comments start with ``#``. (No YAML library is needed for this.)"""
+    import json
+
+    out: dict[str, Any] = {}
+    pending: tuple[str, str] | None = None
+    for raw in text.splitlines():
+        line = re.sub(r"\s+#.*$|^#.*$", "", raw).rstrip()
+        if pending is not None:
+            key, value = pending[0], f"{pending[1]} {line.strip()}"
+        elif not line.strip():
+            continue
+        else:
+            match = re.match(r"^([A-Za-z_][\w]*)\s*:\s*(.*)$", line)
+            if match is None:
+                raise ValueError(f"cannot read the line {raw.strip()!r}")
+            key, value = match.group(1), match.group(2).strip()
+        if value.count("[") > value.count("]"):
+            pending = (key, value)
+            continue
+        pending = None
+        out[key] = _yaml_value(value, json)
+    if pending is not None:
+        raise ValueError(f"{pending[0]}: a list with no closing ]")
+    return out
+
+
+def _yaml_value(value: str, json: Any) -> Any:
+    if value.startswith("["):
+        return [_yaml_value(part.strip(), json) for part in value[1:-1].split(",") if part.strip()]
+    if value[:1] in "\"'" and value[-1:] == value[:1]:
+        return value[1:-1]
+    try:
+        return json.loads(value.lower() if value.lower() in ("true", "false") else value)
+    except ValueError:
+        return value
+
+
+def _deploy_observation_lines(config: DeployConfig, todo: list[str]) -> list[str]:
+    """The observation layout unitree_rl_gym's ``deploy_mujoco.py`` builds, chosen by size:
+    ``9 + 3n + 2`` (angular velocity, gravity, command, joints, velocities, last action, a stride
+    clock), ``9 + 3n`` (no clock) or ``12 + 3n`` (legged_gym's, which starts with the trunk's
+    velocity)."""
+    n = config.num_actions
+    terms: list[tuple[str, list[str]]] = []
+    if config.num_obs in (9 + 3 * n + 2, 9 + 3 * n):
+        pass
+    elif config.num_obs == 12 + 3 * n:
+        terms.append(("base_lin_vel", ["scale = 2"]))
+        todo.append("base_lin_vel scale 2 is legged_gym's default (obs_scales.lin_vel); check it")
+    else:
+        todo.append(
+            f"list the observation terms: {config.num_obs} numbers is not one of the layouts "
+            f"unitree_rl_gym's deploy_mujoco.py builds for {n} joints ({9 + 3 * n + 2}, "
+            f"{9 + 3 * n} or {12 + 3 * n})"
+        )
+        return [
+            "# TODO: [[observation]] entries, one per term, in the order the policy was trained on"
+        ]
+    terms += [
+        ("base_ang_vel", [f"scale = {_fmt(config.ang_vel_scale)}"]),
+        ("projected_gravity", []),
+        ("command", [f"scale = [{', '.join(_fmt(v) for v in config.cmd_scale)}]"]),
+        (
+            "joint_pos",
+            [] if config.dof_pos_scale == 1 else [f"scale = {_fmt(config.dof_pos_scale)}"],
+        ),
+        ("joint_vel", [f"scale = {_fmt(config.dof_vel_scale)}"]),
+        ("last_action", []),
+    ]
+    if config.num_obs == 9 + 3 * n + 2:
+        terms.append(("gait_phase", [f"period_s = {_DEFAULT_GAIT_S}"]))
+        todo.append(
+            f"gait_phase period_s = {_DEFAULT_GAIT_S} is deploy_mujoco.py's stride clock "
+            "(not in the config); change it if your policy was trained with another"
+        )
+    out: list[str] = []
+    for term, extra in terms:
+        out += ["[[observation]]", f'term = "{term}"', *extra, ""]
+    return out[:-1]
 
 
 def _fmt(value: float) -> str:
@@ -174,8 +360,10 @@ def draft_pack(
     *,
     key: str | None = None,
     title: str | None = None,
+    deploy: DeployConfig | None = None,
 ) -> str:
-    """The text of a draft ``robot.toml`` for ``model_path`` and its policies.
+    """The text of a draft ``robot.toml`` for ``model_path`` and its policies. A unitree_rl_gym
+    ``deploy`` config gives the gains, default pose, scales and observation layout.
 
     Paths in the file are written relative to the model's folder, so the model and the policies
     must sit in (or below) the folder the file is saved in.
@@ -210,7 +398,7 @@ def draft_pack(
     ]
     ordered = meta.joint_names if meta and meta.joint_names else actuated
     todo: list[str] = []
-    if not (meta and meta.joint_names):
+    if deploy is None and not (meta and meta.joint_names):
         todo.append("joints follow the model's actuator order; reorder them to your policy's order")
 
     # How the model's actuators work: position servos hold their own gains.
@@ -219,6 +407,15 @@ def draft_pack(
         and np.all(model.actuator_biastype == mujoco.mjtBias.mjBIAS_AFFINE)
     )
     actuator = "position" if servo else "pd"
+    if deploy is not None:
+        actuator = "pd"  # deploy_mujoco.py computes the torque from kps and kds itself
+        if len(actuated) != deploy.num_actions:
+            raise PackError(
+                [
+                    f"{model_path.name} has {len(actuated)} motors and {deploy.path.name} "
+                    f"{deploy.num_actions} actions: is it the model the config names?"
+                ]
+            )
 
     lines = [
         "# Draft written by `creature-lab robots init`. Fix every line that says TODO, then run:",
@@ -233,20 +430,29 @@ def draft_pack(
         "",
         f'model = "{model_path.name}"',
         f'trunk = "{trunk}"',
-        f"physics_dt = {_fmt(model.opt.timestep)}",
+        f"physics_dt = {_fmt(deploy.physics_dt if deploy else model.opt.timestep)}",
         f'actuator = "{actuator}"',
     ]
-    scales = meta.action_scale if meta else []
+    if deploy is not None and abs(deploy.control_dt - 0.02) > 1e-9:
+        todo.append(
+            f"the policy runs every {deploy.control_dt * 1000:g} ms in {deploy.path.name}; "
+            "Creature Lab controls every 20 ms (50 Hz)"
+        )
+    scales = [deploy.action_scale] if deploy else meta.action_scale if meta else []
     # One number for every joint is written once; different ones go on their joints.
     per_joint_scale = len(scales) == len(ordered) > 1 and len(set(scales)) > 1
     if scales and not per_joint_scale:
-        lines.append(f"action_scale = {_fmt(meta.action_scale[0])}")
+        lines.append(f"action_scale = {_fmt(scales[0])}")
     elif not per_joint_scale:
         lines.append("action_scale = 0.25  # TODO: target pose = default + action x this")
-    lines += [
-        f"walk_command = {_DEFAULT_COMMAND}  # TODO: the forward speed the policy was trained for",
-        f"gait_period_s = {_DEFAULT_GAIT_S}  # TODO: seconds per stride",
-    ]
+    if deploy is not None:
+        lines += [f"walk_command = {_fmt(deploy.command)}", f"gait_period_s = {_DEFAULT_GAIT_S}"]
+    else:
+        lines += [
+            f"walk_command = {_DEFAULT_COMMAND}"
+            "  # TODO: the forward speed the policy was trained for",
+            f"gait_period_s = {_DEFAULT_GAIT_S}  # TODO: seconds per stride",
+        ]
     key_z = None
     if model.nkey > 0:
         root_q = int(model.jnt_qposadr[model.body_jntadr[root]])
@@ -274,11 +480,17 @@ def draft_pack(
     }
     for index, name in enumerate(ordered):
         default = (
-            meta.default_pos[index] if meta and meta.default_pos else qpos_default.get(name, 0.0)
+            deploy.default_angles[index]
+            if deploy
+            else meta.default_pos[index]
+            if meta and meta.default_pos
+            else qpos_default.get(name, 0.0)
         )
         fields = [f"default = {_fmt(default)}"]
         if actuator == "pd":
-            if meta and meta.stiffness and meta.damping:
+            if deploy is not None:
+                fields += [f"kp = {_fmt(deploy.kps[index])}", f"kd = {_fmt(deploy.kds[index])}"]
+            elif meta and meta.stiffness and meta.damping:
                 fields += [
                     f"kp = {_fmt(meta.stiffness[index])}",
                     f"kd = {_fmt(meta.damping[index])}",
@@ -290,7 +502,9 @@ def draft_pack(
         lines.append(f"{name} = {{ {', '.join(fields)} }}")
 
     lines += ["", "# How the policy's input is put together, in order."]
-    if meta and meta.observation_names:
+    if deploy is not None:
+        lines += _deploy_observation_lines(deploy, todo)
+    elif meta and meta.observation_names:
         lines += _observation_lines(model, meta, len(ordered), todo)
     else:
         todo.append("list the policy's observation terms (see docs/ROBOT_PACKS.md)")
@@ -306,7 +520,11 @@ def draft_pack(
             "[[policies]]",
             f'key = "{stem}"',
             f'title = "{title}"',
-            'summary = "TODO: how this policy was trained"',
+            (
+                f'summary = "Trained with unitree_rl_gym; settings from {deploy.path.name}."'
+                if deploy
+                else 'summary = "TODO: how this policy was trained"'
+            ),
             f'file = "{relative}"',
         ]
     if todo:

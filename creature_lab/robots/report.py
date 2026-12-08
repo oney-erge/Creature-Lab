@@ -215,6 +215,10 @@ def _condition_row(condition: ConditionResult) -> str:
     status = (
         '<span class="pass">pass</span>' if condition.passed else '<span class="fail">fail</span>'
     )
+    if condition.passes is not None:  # run several times (--repeats): how many passed
+        tone = "pass" if condition.passes == condition.runs else "fail"
+        status = f'<span class="{tone}">{condition.passes}/{condition.runs} passed</span>'
+
     analysis = condition.analysis
     # A fall says why: the cause sentence follows the verdict.
     happened = " ".join(
@@ -240,6 +244,41 @@ def _condition_section(results: list[PolicyResult]) -> str:
             f"<tbody>{rows}</tbody></table></div>"
         )
     return "<h2>Uneven ground, bad floors, weak batteries and heavy loads</h2>" + "".join(blocks)
+
+
+def _train_next_section(results: list[PolicyResult]) -> str:
+    """What to change in training, from each policy's failures (``advice.py``)."""
+    from creature_lab.robots.advice import FRAMEWORKS, mass_from_runs, train_next
+
+    info = robot_info(results[0].checkup.robot)
+    blocks = []
+    for result in results:
+        checkup = result.checkup
+        if checkup.mass_kg is None:
+            checkup = checkup.model_copy(update={"mass_kg": mass_from_runs(result.folder)})
+        items = train_next(checkup)
+        if not items:
+            continue
+        rows = []
+        for item in items:
+            where = "".join(
+                f"<li><strong>{_e(name)}</strong>: <code>{_e(item.settings[name])}</code></li>"
+                for name in FRAMEWORKS
+                if name in item.settings
+            )
+            rows.append(
+                f"<li><strong>{_e(item.title)}.</strong> {_e(item.evidence)} {_e(item.change)}"
+                f"<ul class='muted'>{where}</ul></li>"
+            )
+        title = info.policy(checkup.policy).title
+        blocks.append(f"<div class='card'><h3>{_e(title)}</h3><ol>{''.join(rows)}</ol></div>")
+    if not blocks:
+        return ""
+    return (
+        "<h2>Train next</h2><p class='muted'>What its failures suggest changing in training, "
+        "with a starting value and the setting in mjlab, Isaac Lab and legged_gym. Starting "
+        "points, not answers: train, check up the new policy, and compare.</p>" + "".join(blocks)
+    )
 
 
 def _provenance_section(results: list[PolicyResult]) -> str:
@@ -300,7 +339,7 @@ def write_report(
 <h1>{_e(headline)}</h1><p class="lede">{_e(subline)}</p>
 <div class="grid" style="margin-top:1.2em">{"".join(kpis)}</div>
 {video}{_shove_section(results)}{_fall_section(results, story_force)}
-{_condition_section(results)}{_provenance_section(results)}
+{_condition_section(results)}{_train_next_section(results)}{_provenance_section(results)}
 <footer><p>{_e(info.credit)}.</p><p>{_e(info.license_notice)}</p>
 <p><strong>Simulation, not hardware.</strong> These results describe the simulated robot and
 policy only.</p></footer></main>"""

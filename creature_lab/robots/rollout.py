@@ -190,6 +190,24 @@ def initial_state_hash(qpos: np.ndarray, qvel: np.ndarray) -> str:
     return hashlib.sha256(state.astype("<f8").tobytes()).hexdigest()
 
 
+def _jitter_start(robot: MujocoRobot) -> None:
+    """Move every actuated joint up to ``start_noise_rad`` off its starting angle, seeded from
+    the case and the repeat number, so a repeat is reproducible and every policy gets the same."""
+    scenario, model, data = robot.scenario, robot.model, robot.data
+    rng = np.random.default_rng([scenario.seed or 0, scenario.repeat, 0x5EED])
+    for name in robot.joint_names:
+        joint = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, name)
+        if joint < 0:
+            continue
+        address = int(model.jnt_qposadr[joint])
+        low, high = model.jnt_range[joint] if model.jnt_limited[joint] else (-np.inf, np.inf)
+        moved = data.qpos[address] + rng.uniform(
+            -scenario.start_noise_rad, scenario.start_noise_rad
+        )
+        data.qpos[address] = float(np.clip(moved, low, high))
+    mujoco.mj_forward(model, data)
+
+
 def run_robot(robot: MujocoRobot) -> RobotRun:
     """Roll the scenario out at 50 Hz and return the recorded run."""
     from creature_lab.robots import plugins
@@ -197,6 +215,8 @@ def run_robot(robot: MujocoRobot) -> RobotRun:
     scenario, model, data = robot.scenario, robot.model, robot.data
     # Techniques wrap the policy and disturbances get their one-time setup, before the first step.
     sandbox = plugins.start(robot)
+    if scenario.start_noise_rad > 0:
+        _jitter_start(robot)
     start = initial_state_hash(data.qpos, data.qvel)
     steps = int(round(scenario.seconds * CONTROL_HZ))
     columns: dict[str, list] = {

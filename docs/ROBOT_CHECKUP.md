@@ -28,8 +28,9 @@ Add `--film` for a 1080p film of the same results (about 5 minutes to encode).
 | `creature-lab robots fetch ROBOT` | Download a robot's files, verified against pinned SHA-256 hashes |
 | `creature-lab robots checkup ROBOT` | Run every test, write the HTML report (`--film` for the video) |
 | `creature-lab robots init FOLDER` | Draft `robot.toml` from your model and policy (see [Bring your own robot](ROBOT_PACKS.md)) |
-| `creature-lab robots validate FOLDER` | Check your own robot and policy, then walk it for two seconds |
+| `creature-lab robots validate FOLDER` | Check your own robot and policy, then walk it for ten seconds |
 | `creature-lab robots add FOLDER` / `remove ROBOT` | Add or forget your own robot (see [Bring your own robot](ROBOT_PACKS.md)) |
+| `creature-lab robots train-next RESULTS` | What the failures suggest changing in training, with the setting in mjlab, Isaac Lab and legged_gym |
 | `creature-lab robots film RESULTS` | Encode the film for an existing results folder |
 | `creature-lab robots loop RESULTS` | The short side-by-side README loop (animated WebP) |
 
@@ -146,6 +147,27 @@ policy falls a little more often, but never stays down, because it gets back up.
 slippery floor (0.15× grip) *both* fail, and the report says that no policy swap fixes that:
 the feet need grip. Re-run it to see the current numbers on your machine.
 
+## Train next
+
+The report, the app and `creature-lab robots train-next RESULTS` turn each kind of failure into a
+change to try in training, most basic first:
+
+| It failed | Try in training | mjlab | Isaac Lab | legged_gym, unitree_rl_gym |
+| --- | --- | --- | --- | --- |
+| the plain walk | fix it first (the doctor), or train longer | | | |
+| shoves | pushes held like the check-up's: forces up to a quarter past the one it fell to, held 0.1 to 0.3 s | an `mdp.apply_body_impulse` event (`force_range`, `duration_s`) | an interval event with `apply_external_force_torque`, cleared after the push | not built in (`max_push_vel_xy` only sets the speed) |
+| a slippery floor | foot friction down to a little below the grip it fell at | `events["foot_friction"]` `ranges` | `events.physics_material` friction ranges | `domain_rand.friction_range` |
+| a weak motor | torque limits down to a little below the share it failed at | an event with `dr.effort_limits` | an event that scales `effort_limit` | not built in |
+| late commands | a random command delay 20 ms past the one it failed at | the actuator's `delay_min_lag`/`delay_max_lag` | `DelayedPDActuatorCfg` | not built in |
+| a load | added trunk mass a quarter past the load it failed with | an event with `dr.body_mass` | `events.add_base_mass` | `domain_rand.added_mass_range` |
+| stairs, ramps, rough ground, stones | a terrain curriculum, and a height scan to see the ground | the rough-terrain task, `height_scan` | `ROUGH_TERRAINS_CFG`, a height scanner | `mesh_type = 'trimesh'`, `measure_heights` |
+
+The values are starting points. A shove here is a force held on the trunk for 0.2 s. The usual
+training push sets the trunk's speed at once instead, and a policy trained only with those can
+fall to a held push far smaller: Unitree's G1 policy was trained with pushes of up to 1.5 m/s and
+starts to fall at a 100 N shove, about 0.6 m/s of the same body's speed. Train, check up the new
+policy, and compare: the strength where it starts to fall should move up.
+
 ## Did a change make it more robust?
 
 `robots compare` reads two saved check-ups (no simulator needed) and says, test by test, what got
@@ -181,6 +203,32 @@ A comparison says so when it is not. It is **inconclusive**, with the reason, wh
 
 Every random disturbance is seeded from the case itself (not the policy, the techniques or the
 title), so each policy meets the same ones.
+
+### Is it a real change, or chance?
+
+A shove strength is eight shoves; a terrain, motor, floor or load test is one run. A difference of
+one or two shoves, or one run that ended the other way, can be chance: the robot met the step or
+the shove at another moment of its stride. Every changed shove row shows Fisher's exact test on the
+two counts ("7/8 up before, 5/8 after; p = 0.57, within noise"), a change that rests on one run
+each says so, and the summary ends with how many changes are beyond chance (p < 0.05).
+
+To make every row a count that can be tested:
+
+```bash
+uv run creature-lab robots checkup unitree-g1-29dof --phases 16 --repeats 5 --out new
+uv run creature-lab robots compare baseline new --alpha 0.05 --fail-on-regression
+```
+
+`--phases 16` shoves each strength sixteen times across the stride (front and back get half as
+many). `--repeats 5` runs every terrain, motor, floor and load test five times, each repeat from a
+slightly different start (every joint up to 0.05 rad off, seeded, so every policy gets the same
+five starts); the nominal run comes first and is the one shown. With `--alpha 0.05`, `compare` only
+calls a change better or worse when it is beyond chance: one within the noise counts as the same,
+and one that rests on a single run each is inconclusive. Both check-ups need the same `--phases`
+and `--repeats`. On the G1 (29 joints) this takes about two minutes per policy on a laptop CPU. A
+noisy-gyro technique on that G1 changed ten rows of a plain comparison; with 16 phases and 5
+repeats, two were beyond chance: the 300 N shove (16/16 up, then 11/16; p = 0.04) and the ankle at
+30% strength (5/5 passed, then 0/5; p = 0.01).
 
 `--fail-on-regression` is for a training pipeline: it exits **0** for a pass, **1** when a fair
 comparison found a test that got worse, **3** when the comparison is inconclusive, and **2** when

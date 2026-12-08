@@ -102,8 +102,12 @@ export function Stage({ source, run, playback, follower = false, label }: Props)
     (async () => {
       try {
         const description = await subject.scene();
-        const reframe = framedFor.current !== (subject.cameraKey ?? subject.key);
-        framedFor.current = subject.cameraKey ?? subject.key;
+        // Reframe for a new robot, and for the same robot once its size is known: a robot added a
+        // moment ago can arrive before its height does, and a camera framed for the wrong size
+        // ends up inside it.
+        const frameKey = `${subject.cameraKey ?? subject.key}@${subject.heightCm}`;
+        const reframe = framedFor.current !== frameKey;
+        framedFor.current = frameKey;
         needFrame.current = reframe;
         await view.current?.loadRobot(
           subject.key,

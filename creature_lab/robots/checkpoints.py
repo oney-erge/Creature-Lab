@@ -18,7 +18,6 @@ from creature_lab.io_utils import atomic_write_text
 from creature_lab.robots.fetch import cache_root
 
 _KEY = re.compile(r"^[a-z][a-z0-9_]{0,47}$")
-_SUFFIXES = (".onnx", ".npz")
 
 
 class CheckpointError(ValueError):
@@ -94,18 +93,40 @@ def add_checkpoint(
     """Add ``file`` as a policy of ``robot``. ``like`` names a policy of the robot whose own
     observation list this checkpoint also uses (when it differs from the pack's)."""
     from creature_lab.robots.catalog import robot_info
+    from creature_lab.robots.policies import POLICY_SUFFIXES, load_policy, memory_warning
 
     path = Path(file).expanduser()
     if not path.is_file():
         raise CheckpointError(f"{path} is not a file")
-    if path.suffix.lower() not in _SUFFIXES:
-        raise CheckpointError(f"{path.name}: a checkpoint is an .onnx or .npz file")
-    info = robot_info(robot)
-    if not info.pack:
+    if path.suffix.lower() not in POLICY_SUFFIXES:
         raise CheckpointError(
-            f"{info.title} has no robot pack to add a policy to: checkpoints are for robots "
-            "whose policy is a file (the G1 packs and the robots you add)"
+            f"{path.name}: a checkpoint is a policy file: .onnx, .pt (a TorchScript export or an "
+            "rsl_rl training checkpoint such as model_1500.pt) or .npz"
         )
+    info = robot_info(robot)
+    if not info.accepts_checkpoints:
+        raise CheckpointError(
+            f"{info.title} runs a policy built into Creature Lab that cannot be swapped for a "
+            "file. Checkpoints can be added to the Unitree G1, H1 and H1-2, the G1 (29 joints) "
+            "and the robots you add."
+        )
+    try:
+        loaded = load_policy(path)
+    except RuntimeError:
+        # The runtime for this kind of file is not installed here (onnxruntime): it cannot be
+        # checked now, and the run that uses it will say what to install.
+        loaded = None
+    except (ValueError, OSError) as error:
+        raise CheckpointError(f"{path.name} cannot be run: {error}") from error
+    want = _fixed_sizes(info)
+    if want is not None and loaded is not None:
+        sizes = (getattr(loaded, "obs_len", None), getattr(loaded, "action_len", None))
+        if any(have is not None and have != need for have, need in zip(sizes, want, strict=True)):
+            raise CheckpointError(
+                f"{path.name} reads {sizes[0]} numbers and outputs {sizes[1]}; {info.title}'s "
+                f"policy reads {want[0]} and outputs {want[1]} (its inputs are fixed: see "
+                "docs/ROBOT_PACKS.md to make a pack with your own)"
+            )
     name = key or default_key(path)
     if not _KEY.match(name):
         raise CheckpointError(
@@ -127,7 +148,14 @@ def add_checkpoint(
     }
     registry.setdefault(robot, {})[name] = entry
     _write(registry)
-    return {"key": name, **entry}
+    notes = [memory_warning(path), *(f"assumed: {a}" for a in getattr(loaded, "assumed", []))]
+    source = getattr(loaded, "source", "")
+    return {"key": name, **entry, "source": source, "notes": [n for n in notes if n]}
+
+
+def _fixed_sizes(info) -> tuple[int, int] | None:
+    """The observation and action sizes a hand-written adapter's policy must have."""
+    return (47, 12) if info.key == "unitree_g1" else None
 
 
 def remove_checkpoint(robot: str, key: str) -> None:
@@ -167,3 +195,20 @@ def with_checkpoints(spec):
             )
         )
     return spec.model_copy(update={"policies": [*spec.policies, *extra]})
+
+
+def info_with_checkpoints(info):
+    """A hand-written adapter's catalog entry (``RobotInfo``) with its added checkpoints listed as
+    policies, as packs get them from ``with_checkpoints``."""
+    from dataclasses import replace
+
+    from creature_lab.robots.catalog import PolicyInfo
+
+    added = checkpoints(info.key)
+    taken = {policy.key for policy in info.policies}
+    extra = tuple(
+        PolicyInfo(key, entry["title"], "A checkpoint you added.", entry["file"])
+        for key, entry in added.items()
+        if key not in taken
+    )
+    return replace(info, policies=info.policies + extra) if extra else info

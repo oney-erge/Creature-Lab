@@ -161,7 +161,7 @@ export const api = {
   runTest: (file: string, policy: string, against: string | null) =>
     postJSON<TestResult>(`/api/tests/${encodeURIComponent(file)}/run`, { policy, against }),
   addCheckpoint: (robot: string, path: string, key: string) =>
-    postJSON<{ policy: string; title: string }>(`/api/robots/${robot}/checkpoints`, { path, key: key || null }),
+    postJSON<{ policy: string; title: string; source?: string; notes?: string[] }>(`/api/robots/${robot}/checkpoints`, { path, key: key || null }),
   job: (id: string) => getJSON<Job>(`/api/jobs/${id}`),
   cancelJob: (id: string) => postJSON<Job>(`/api/jobs/${id}/cancel`),
   acknowledgeInterruption: (id: string) =>

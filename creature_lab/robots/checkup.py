@@ -25,6 +25,8 @@ from creature_lab.schema.base import StrictModel
 SHOVE_PHASES = 8
 #: Shoves per strength from the front and from behind, across one stride, at two of the strengths.
 DIRECTION_PHASES = 4
+#: How far a repeat's start is moved (``--repeats``): every joint up to this many radians.
+START_NOISE_RAD = 0.05
 #: The directions besides the side: where the force points, in degrees (0 is the way it walks).
 DIRECTIONS = {"forward": 0.0, "backward": 180.0}
 #: Shares of its torque the weakened motor keeps, and the command delays tried (ms).
@@ -78,6 +80,11 @@ class ConditionResult(StrictModel):
     relative_distance: float
     analysis: RunAnalysis
     run: str
+    #: How many times the test ran (``checkup --repeats``): the nominal run, then repeats from
+    #: slightly different starts. ``passed``, ``distance_m`` and ``analysis`` are the nominal
+    #: run's; ``passes`` counts the runs that passed.
+    runs: int = 1
+    passes: int | None = None
 
     @property
     def outcome(self) -> Literal["walked", "stalled", "fell"]:
@@ -114,6 +121,10 @@ class CheckupInputs(StrictModel):
     #: The version of the rules that judge a run (a fall, a stall, a pass). None: saved before
     #: it was recorded.
     rule_version: int | None = None
+    #: Runs per grip, terrain, motor and load test (``--repeats``), and how far each repeat's
+    #: start was moved.
+    repeats: int = 1
+    start_noise_rad: float = 0.0
 
 
 def robot_fingerprint(robot: str) -> str | None:
@@ -184,6 +195,8 @@ class Checkup(StrictModel):
     #: Sandbox plug-ins every test in this check-up ran with (none for a plain check-up).
     disturbances: list[PluginUse] = Field(default_factory=list)
     techniques: list[PluginUse] = Field(default_factory=list)
+    #: The robot's total mass in the baseline run (kg): turns a shove into a change of speed.
+    mass_kg: float | None = None
 
     @property
     def never_falls_up_to_n(self) -> float | None:
@@ -221,8 +234,16 @@ def run_checkup(
     disturbances: Sequence[PluginUse] = (),
     techniques: Sequence[PluginUse] = (),
     weak_joint_name: str | None = None,
+    phases: int = SHOVE_PHASES,
+    repeats: int = 1,
 ) -> Checkup:
     """Run the full check-up and save its featured runs plus ``checkup.json`` under ``out_dir``.
+
+    ``phases`` is how many side shoves each strength gets (spread across the stride; front and
+    back get half as many, at least four). ``repeats`` runs every grip, terrain, motor and load
+    test that many times, each repeat from a slightly different start (``start_noise_rad``), so a
+    change between two check-ups can be told from chance; the nominal run comes first and is the
+    one shown.
 
     ``disturbances`` and ``techniques`` (sandbox plug-ins) apply to every test, so the result
     compares with a plain check-up of the same policy (``robots compare``).
@@ -305,34 +326,47 @@ def run_checkup(
             **outcomes,
         )
 
-    shoves = [shove_row(force, "side", SHOVE_PHASES) for force in levels.shoves_n]
+    if not 1 <= phases <= 64 or not 1 <= repeats <= 50:
+        raise ValueError("phases is 1 to 64 and repeats 1 to 50")
+    shoves = [shove_row(force, "side", phases) for force in levels.shoves_n]
     # From the front and from behind at two strengths: a robot that takes a side shove is not
     # always steady when pushed along its own line of travel. Kept apart from ``shoves`` (the
     # side ladder that the card, the report and "never falls up to" are about).
     along = [
-        shove_row(force, direction, DIRECTION_PHASES)
+        shove_row(force, direction, max(DIRECTION_PHASES, phases // 2))
         for direction in DIRECTIONS
         for force in levels.shoves_n[1::2]
     ]
 
     conditions = []
 
+    def passes(result: RunAnalysis) -> bool:
+        # Staying up is not enough: a robot stuck at the foot of a ramp did not pass it.
+        # Unless going nowhere is what its own walk does (a stand-still policy).
+        return not result.fell and not (result.stalled and not baseline.stalled)
+
     def condition(key: str, label: str, **changes) -> None:
         say(label)
         run = run_scenario(base(title=label, **changes))
         result = analyze(run)
         reference = baseline.distance_m or 1.0
+        count = int(passes(result))
+        for repeat in range(1, repeats):
+            again = run_scenario(
+                base(title=label, start_noise_rad=START_NOISE_RAD, repeat=repeat, **changes)
+            )
+            count += int(passes(analyze(again)))
         conditions.append(
             ConditionResult(
                 key=key,
                 label=label,
-                # Staying up is not enough: a robot stuck at the foot of a ramp did not pass it.
-                # Unless going nowhere is what its own walk does (a stand-still policy).
-                passed=not result.fell and not (result.stalled and not baseline.stalled),
+                passed=passes(result),
                 distance_m=result.distance_m,
                 relative_distance=result.distance_m / reference,
                 analysis=result,
                 run=_save(run, out_dir, key),
+                runs=repeats,
+                passes=count if repeats > 1 else None,
             )
         )
 
@@ -377,7 +411,11 @@ def run_checkup(
             weak_joint=hardest,
             **timing_and_start(baseline_run),
             rule_version=RULE_VERSION,
+            shove_phases=phases,
+            repeats=repeats,
+            start_noise_rad=START_NOISE_RAD if repeats > 1 else 0.0,
         ),
+        mass_kg=baseline_run.provenance.get("mass_kg"),
         **sandbox,
     )
     atomic_write_text(out_dir / "checkup.json", result.model_dump_json(indent=2) + "\n")
@@ -386,6 +424,8 @@ def run_checkup(
 
 #: What makes two saved runs "the same test" (the app pairs runs on the same fields).
 TWIN_FIELDS = (
+    "start_noise_rad",
+    "repeat",
     "push_n",
     "push_side",
     "push_angle_deg",
@@ -404,7 +444,7 @@ TWIN_FIELDS = (
 
 
 #: What a field means when a run was saved before the field existed.
-_SAVED_BEFORE = {"disturbances": [], "techniques": []}
+_SAVED_BEFORE = {"disturbances": [], "techniques": [], "start_noise_rad": 0.0, "repeat": 0}
 
 
 def twin_key(scenario: dict) -> tuple[str, ...]:

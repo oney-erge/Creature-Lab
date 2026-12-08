@@ -336,6 +336,7 @@ class Library:
         return entry, RobotRun.read(entry.folder)
 
     # ---- results summary -----------------------------------------------------------------
+
     def checkup_summary(self, robot: str) -> dict | None:
         """Per policy: baseline verdict, shove results and conditions, linked to run ids."""
         folder = self.newest_folder(robot)
@@ -378,7 +379,17 @@ class Library:
                         _condition_row(c, entries.get((policy, c.run)), run_id(c.run))
                         for c in checkup.conditions
                     ],
+                    "trainNext": _train_next(checkup, checkup_file.parent),
                 }
             )
         policies.sort(key=lambda p: p["getsUp"])  # the policy that stays down first
         return {"robot": robot, "folder": folder.name, "policies": policies}
+
+
+def _train_next(checkup: Checkup, folder: Path) -> list[dict]:
+    """What the check-up's failures suggest changing in training (``advice.py``)."""
+    from creature_lab.robots.advice import mass_from_runs, train_next
+
+    if checkup.mass_kg is None:
+        checkup = checkup.model_copy(update={"mass_kg": mass_from_runs(folder)})
+    return [item.to_dict() for item in train_next(checkup)]

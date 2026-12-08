@@ -45,6 +45,17 @@ export interface PolicySummary {
   neverStaysDownUpTo: number | null;
   shoves: ShoveRow[];
   conditions: ConditionRow[];
+  /** What its failures suggest changing in training (advice.py); absent in older exports. */
+  trainNext?: TrainAdvice[];
+}
+
+/** One change to try in training, with the setting per framework. */
+export interface TrainAdvice {
+  key: string;
+  title: string;
+  evidence: string;
+  change: string;
+  settings: Record<string, string>;
 }
 
 export interface CheckupSummary {
