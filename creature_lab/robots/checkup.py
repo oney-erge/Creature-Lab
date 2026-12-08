@@ -424,6 +424,7 @@ def run_checkup(
 
 #: What makes two saved runs "the same test" (the app pairs runs on the same fields).
 TWIN_FIELDS = (
+    "physics",
     "start_noise_rad",
     "repeat",
     "push_n",
@@ -444,7 +445,13 @@ TWIN_FIELDS = (
 
 
 #: What a field means when a run was saved before the field existed.
-_SAVED_BEFORE = {"disturbances": [], "techniques": [], "start_noise_rad": 0.0, "repeat": 0}
+_SAVED_BEFORE = {
+    "disturbances": [],
+    "techniques": [],
+    "start_noise_rad": 0.0,
+    "repeat": 0,
+    "physics": None,
+}
 
 
 def twin_key(scenario: dict) -> tuple[str, ...]:

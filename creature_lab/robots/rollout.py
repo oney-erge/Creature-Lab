@@ -68,9 +68,27 @@ class MujocoRobot(ABC):
         """The body that carries a payload and takes a shove (see ``load_body``)."""
         return self.trunk if self.load_body is None else self.load_body
 
+    def _other_physics(self, physics: str) -> None:
+        """Simulate the same test another reasonable way (``physics.py``): a verdict that changes
+        with this says more about the simulation than about the policy."""
+        model = self.model
+        if physics == "half_step":
+            model.opt.timestep /= 2
+            self.substeps = 2 * self.substeps  # the policy still acts every 20 ms
+        elif physics == "soft_contacts":
+            model.geom_solref[:, 0] *= 1.5
+        elif physics == "stiff_contacts":
+            model.geom_solref[:, 0] = np.maximum(
+                model.geom_solref[:, 0] / 1.5, 2 * model.opt.timestep
+            )
+        elif physics == "elliptic_friction":
+            model.opt.cone = mujoco.mjtCone.mjCONE_ELLIPTIC
+
     def finish_setup(self) -> None:
         """Apply the scenario's world changes; call once after the model is compiled."""
         model, scenario = self.model, self.scenario
+        if scenario.physics is not None:
+            self._other_physics(scenario.physics)
         model.geom_friction[:, 0] *= scenario.grip
         if scenario.payload_kg:
             model.body_mass[self.loaded] += scenario.payload_kg

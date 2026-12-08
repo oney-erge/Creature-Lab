@@ -74,6 +74,8 @@ class PackRobot(MujocoRobot):
             ]
         )
         self._position_servos = spec.actuator == "position"
+        if not self._position_servos:
+            _servos_to_motors(model, self._act, self._limit)
         # One number for the whole robot keeps the arithmetic of a plain scalar; per-joint scales
         # are float32 like the policy's own output.
         self._scale: float | np.ndarray = (
@@ -269,6 +271,24 @@ def _actuator_of(model: mujoco.MjModel, joint: int, name: str) -> int:
         ):
             return index
     raise PackError([f"joints.{name}: the model has no actuator on this joint"])
+
+
+def _servos_to_motors(model: mujoco.MjModel, actuators: np.ndarray, limits: np.ndarray) -> None:
+    """With ``actuator = "pd"`` Creature Lab computes each joint's torque, so an actuator the model
+    declares as a position servo (an imported robot's are) becomes a plain motor, in memory only:
+    its control is the torque, held within the joint's torque limit."""
+    for actuator, limit in zip(actuators, limits, strict=True):
+        if model.actuator_biastype[actuator] == mujoco.mjtBias.mjBIAS_NONE:
+            continue
+        model.actuator_gaintype[actuator] = mujoco.mjtGain.mjGAIN_FIXED
+        model.actuator_gainprm[actuator, :] = 0.0
+        model.actuator_gainprm[actuator, 0] = 1.0
+        model.actuator_biastype[actuator] = mujoco.mjtBias.mjBIAS_NONE
+        model.actuator_biasprm[actuator, :] = 0.0
+        model.actuator_ctrllimited[actuator] = 1
+        model.actuator_ctrlrange[actuator] = (-float(limit), float(limit))
+        if model.actuator_forcelimited[actuator]:
+            model.actuator_forcerange[actuator] = (-float(limit), float(limit))
 
 
 def _torque_limit(

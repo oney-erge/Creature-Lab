@@ -48,7 +48,8 @@ creature-lab robots test tests/robot/shove_400N.test.json --policy candidate --a
   a PyTorch `.pt` (a TorchScript export or an rsl_rl `model_1500.pt`, read without PyTorch):
   `creature-lab robots checkpoint add unitree-g1 logs/.../policy_1.pt`. For a robot of your own,
   `robots init --deploy deploy/deploy_mujoco/configs/g1.yaml` drafts the whole pack from
-  unitree_rl_gym's deploy config.
+  unitree_rl_gym's deploy config, and `robots init FOLDER --isaaclab RUN` from an Isaac Lab run
+  (its observations, gains, default pose and Isaac Lab's joint order).
 - **What to train next?** The report, the app and `creature-lab robots train-next RESULTS` turn each
   kind of failure into the training setting to change (pushes, foot friction, motor strength,
   command delay, loads, terrain), named for mjlab, Isaac Lab and legged_gym.

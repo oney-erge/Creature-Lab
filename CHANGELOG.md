@@ -33,6 +33,19 @@ comparison called changes that were within the noise.
   changes beyond chance. `checkup --phases N` shoves each strength N times; `--repeats N` runs every
   terrain, motor, floor and load test N times from slightly different starts (seeded, the same for
   every policy); `compare --alpha 0.05` calls only changes beyond chance.
+- **Isaac Lab runs.** `robots init FOLDER --isaaclab RUN` reads the run's `params/env.yaml`: the
+  observation terms and scales, the action scale, the default pose and each actuator group's
+  gains and limits (joint patterns resolved), the physics step, and Isaac Lab's breadth-first joint
+  order; it copies the run's policy beside the model and sets a spawn height for the trained pose.
+  What a pack cannot run (custom terms, observation history, actuator networks) is named. With
+  `actuator = "pd"`, a model's position servos are driven as motors. A checkpoint inside a run
+  takes its activation from `params/agent.yaml`, and `torch.save`'s state dicts with metadata are
+  read. Checked on two public Isaac Lab Go2 runs: the flat policy walked first time.
+- **Is it the simulator?** `robots physics-check RESULTS` reruns every saved run of a check-up
+  with the physics step halved, softer and stiffer contacts and elliptic friction cones, and marks
+  the verdicts that change as fragile (`--json`, `--fail-on-fragile`). On the G1 (29 joints), 10
+  of 41 verdicts were fragile, all at the edge of what the policy survives. A scenario's
+  `physics` setting is new; a scenario that does not use it hashes as before.
 - **`robots watch`** follows a run's rsl_rl checkpoints (`model_N.pt`) when it exports no ONNX.
 - **Smaller things.** `creature-lab --version`; `robots try --json` for scripts and notebooks;
   `--help` leads with the app and the robots; robot names in errors are spelled as commands take

@@ -65,6 +65,7 @@ robots = [
     "imageio>=2.31",
     "imageio-ffmpeg>=0.4",  # MP4 film
     "pillow>=10.0",  # overlays and animated WebP
+    "pyyaml>=6.0",  # reads an Isaac Lab run's params/env.yaml (`robots init --isaaclab`)
 ]
 web = [
     # `creature-lab app`: the browser app (React front end in web-ui/, built into

@@ -133,21 +133,28 @@ def main() -> None:
     )
     expected["isaaclab_gru_jit.pt"] = run(IsaacLabExporter(gru_actor, gru, normalizer))
 
-    # An rsl_rl training checkpoint of ActorCriticRecurrent: actor, critic, memory_a/memory_c, std.
-    critic = nn.Sequential(nn.Linear(HIDDEN, 6), nn.ELU(), nn.Linear(6, 1))
-    state = {}
-    state.update({f"actor.{k}": v for k, v in lstm_actor.state_dict().items()})
-    state.update({f"critic.{k}": v for k, v in critic.state_dict().items()})
-    state.update({f"memory_a.rnn.{k}": v for k, v in lstm.state_dict().items()})
-    state.update(
-        {f"memory_c.rnn.{k}": v for k, v in nn.LSTM(OBS, HIDDEN, num_layers=2).state_dict().items()}
-    )
-    state["std"] = torch.ones(ACT)
+    # An rsl_rl training checkpoint of ActorCriticRecurrent: the policy module's own state_dict()
+    # (an OrderedDict that carries _metadata, as torch.save writes it), with actor, critic,
+    # memory_a/memory_c and std.
+    class Memory(nn.Module):
+        def __init__(self, rnn: nn.Module) -> None:
+            super().__init__()
+            self.rnn = rnn
+
+    class ActorCriticRecurrent(nn.Module):
+        def __init__(self) -> None:
+            super().__init__()
+            self.actor = lstm_actor
+            self.critic = nn.Sequential(nn.Linear(HIDDEN, 6), nn.ELU(), nn.Linear(6, 1))
+            self.memory_a = Memory(lstm)
+            self.memory_c = Memory(nn.LSTM(OBS, HIDDEN, num_layers=2))
+            self.std = nn.Parameter(torch.ones(ACT))
+
     optimizer = torch.optim.Adam([nn.Parameter(torch.zeros(2))])
     optimizer.zero_grad()
     torch.save(
         {
-            "model_state_dict": state,
+            "model_state_dict": ActorCriticRecurrent().state_dict(),
             "optimizer_state_dict": optimizer.state_dict(),
             "iter": 1500,
             "infos": None,

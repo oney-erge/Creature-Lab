@@ -125,6 +125,11 @@ uv run creature-lab validate examples/tripod.json --task examples/crawl_forward.
   data like a model file: its pickle's names become inert records and are never looked up or
   called; only tensor bytes are read. Keep it that way (no `torch.load`, no `pickle.load` on a
   person's file).
+- `creature_lab/robots/isaaclab.py` reads an Isaac Lab run (`params/env.yaml`, `agent.yaml`) for
+  `robots init --isaaclab`, with a safe YAML loader (Python tags become lists or None; nothing is
+  constructed). Isaac Lab orders joints breadth first through the robot's tree; keep that
+  explicit. `creature_lab/robots/physics.py` reruns a check-up's saved runs under other physics
+  settings (`Scenario.physics`, applied in `rollout.MujocoRobot._other_physics`).
 - `creature_lab/robots/advice.py` (no simulator: it reads `checkup.json` only) turns a check-up's
   failures into what to change in training, named for mjlab, Isaac Lab and legged_gym. Check a
   framework's setting names against its source before adding or renaming one.

@@ -220,6 +220,15 @@ def init(
             "model, policy, gains, default pose, scales and observation layout.",
         ),
     ] = None,
+    isaaclab: Annotated[
+        Path | None,
+        typer.Option(
+            "--isaaclab",
+            help="An Isaac Lab run folder (logs/rsl_rl/<experiment>/<date>): its policy (the "
+            "exported ONNX, else the newest checkpoint) is copied into FOLDER, and params/env.yaml "
+            "gives the observation terms, scales, gains, default pose and joint order.",
+        ),
+    ] = None,
 ) -> None:
     """Draft robot.toml from your model and policies, reading what they already say.
 
@@ -274,6 +283,26 @@ def init(
         console.print("[red]Name the folder holding your model and policies.[/red]")
         raise typer.Exit(code=1)
     folder = folder.expanduser().resolve()
+    lab = None
+    if isaaclab is not None:
+        from creature_lab.robots.isaaclab import read_run
+
+        try:
+            lab = read_run(isaaclab)
+        except PackError as error:
+            console.print(f"[red]{escape(str(error))}[/red]", highlight=False)
+            raise typer.Exit(code=1) from error
+        if policy is None:
+            if lab.policy is None:
+                console.print(f"[red]No policy in {lab.folder} (exported/ or model_*.pt).[/red]")
+                raise typer.Exit(code=1)
+            target_file = folder / f"{lab.folder.name}{lab.policy.suffix}"
+            if target_file.exists() and not force:
+                console.print(f"[red]{target_file} already exists; use --force.[/red]")
+                raise typer.Exit(code=1)
+            shutil.copy2(lab.policy, target_file)
+            console.print(f"Policy: [bold]{lab.policy}[/bold] (copied as {target_file.name})")
+            policy = [target_file]
     if not folder.is_dir():
         console.print(f"[red]{folder} is not a folder.[/red]")
         raise typer.Exit(code=1)
@@ -327,6 +356,7 @@ def init(
             key=key,
             title=title,
             deploy=config,
+            isaaclab=lab,
         )
         target = write_draft(folder, text, force=force)
     except ValueError as error:  # a path outside the folder, or a PackError
@@ -920,6 +950,58 @@ def train_next_command(
             json.dumps([item.to_dict() for item in advice], indent=2) + "\n", encoding="utf-8"
         )
         console.print(f"JSON: {json_out}")
+
+
+@robots_app.command("physics-check")
+def physics_check_command(
+    results: Annotated[
+        Path, typer.Argument(help="A check-up folder (checkup.json), or one holding policies.")
+    ],
+    policy: Annotated[
+        str | None, typer.Option("--policy", help="The policy, when the folder holds several.")
+    ] = None,
+    json_out: Annotated[
+        Path | None, typer.Option("--json", help="Also write the result as JSON.")
+    ] = None,
+    fail_on_fragile: Annotated[
+        bool,
+        typer.Option(
+            "--fail-on-fragile", help="For CI: exit 1 when any verdict changes with the physics."
+        ),
+    ] = False,
+) -> None:
+    """Is it the simulator? Rerun every saved run of a check-up with the physics step halved,
+    softer and stiffer contacts, and elliptic friction cones, and say which verdicts change
+    (fragile). About four times as long as the check-up's saved runs."""
+    from creature_lab.robots.compare import CompareError, find_checkup
+    from creature_lab.robots.physics import VARIANTS, physics_check
+
+    _require_extra()
+    try:
+        folder = find_checkup(results, policy)
+        check = physics_check(folder, progress=lambda m: console.print(f"  {escape(m)}"))
+    except (CompareError, FileNotFoundError) as error:
+        console.print(f"[red]error:[/red] {escape(str(error))}")
+        raise typer.Exit(code=2) from error
+    table = Table(title=f"{check.robot.replace('_', ' ')} · {check.policy}: other physics")
+    table.add_column("Run")
+    table.add_column("As recorded")
+    for name in VARIANTS:
+        table.add_column(name.replace("_", " "))
+    for case in check.cases:
+        cells = [
+            ending if ending == case.recorded else f"[yellow]{ending}[/yellow]"
+            for ending in case.others.values()
+        ]
+        table.add_row(escape(case.title), case.recorded, *cells)
+    console.print(table)
+    console.print(check.summary())
+    if json_out is not None:
+        json_out.parent.mkdir(parents=True, exist_ok=True)
+        json_out.write_text(json.dumps(check.to_dict(), indent=2) + "\n", encoding="utf-8")
+        console.print(f"JSON: {json_out}")
+    if fail_on_fragile and check.fragile:
+        raise typer.Exit(code=1)
 
 
 def _holdcheck(key: str, out_dir: Path) -> None:
