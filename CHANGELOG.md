@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Third-party notices and disclaimer** (`THIRD_PARTY_NOTICES.md`, also in the package): what
+  Creature Lab bundles and downloads from others, under which license and with which changes; that it
+  makes no claim or warranty for those files, is not affiliated with their makers, and shows simulations,
+  not real robots or safety.
+
 ## 0.9.0 (2026-12-08)
 
 Bring a policy from the framework you train in, learn what to train next, and tell a real change
