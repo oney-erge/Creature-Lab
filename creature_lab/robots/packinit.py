@@ -111,6 +111,22 @@ def _fmt(value: float) -> str:
     return f"{float(value):.6g}"
 
 
+#: mjlab names a run, and its exported policy, "<date>_<time>_<run name>".
+_RUN_STAMP = re.compile(r"^(\d{4}-\d{2}-\d{2})_(\d{2})-(\d{2})-\d{2}_?")
+
+
+def _policy_name(stem: str) -> tuple[str, str]:
+    """A policy's key and title from its file name: an mjlab export is named by its run
+    ("2026-12-06_23-54-09_chart" is "chart", "Chart policy (run 2026-12-06 23:54)")."""
+    stamp = _RUN_STAMP.match(stem)
+    if stamp is None:
+        return _slug(stem), stem.replace("_", " ").replace("-", " ").capitalize()
+    name = stem[stamp.end() :] or "trained"
+    when = f"{stamp.group(1)} {stamp.group(2)}:{stamp.group(3)}"
+    words = name.replace("_", " ").replace("-", " ")
+    return _slug(name), f"{words[:1].upper()}{words[1:]} policy (run {when})"
+
+
 def _slug(text: str) -> str:
     slug = re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")
     return slug if re.match(r"^[a-z]", slug) else f"robot_{slug}"
@@ -284,12 +300,12 @@ def draft_pack(
 
     for path in policy_paths:
         relative = path.relative_to(folder).as_posix()
-        stem = _slug(path.stem)
+        stem, title = _policy_name(path.stem)
         lines += [
             "",
             "[[policies]]",
             f'key = "{stem}"',
-            f'title = "{path.stem.replace("_", " ").replace("-", " ").capitalize()}"',
+            f'title = "{title}"',
             'summary = "TODO: how this policy was trained"',
             f'file = "{relative}"',
         ]

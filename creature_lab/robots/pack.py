@@ -190,6 +190,9 @@ class PolicySpec(StrictModel):
     builtin: Literal["hold"] | None = None
     #: True if, in simulation, this policy stands back up after falling.
     gets_up: bool = False
+    #: False for a trained policy that only stands or balances: its check-up is then a standing
+    #: check (shoves and loads while it stands), not walks over stairs, ramps and floors.
+    walks: bool = True
     #: True when the title starts with a name ("Unitree ...") that keeps its capital.
     starts_with_name: bool = False
     #: This policy's own observation list, when it reads something the pack's list does not (a
@@ -472,8 +475,14 @@ def load_pack(path: Path) -> Pack:
         raise PackError([f"no {PACK_FILE} in {Path(path).expanduser()}"])
     from creature_lab.robots.checkpoints import with_checkpoints
 
-    spec = with_checkpoints(parse_pack(file.read_text(encoding="utf-8")))
-    return Pack(spec, file.parent.resolve())
+    spec = parse_pack(file.read_text(encoding="utf-8"))
+    folder = file.parent.resolve()
+    # Checkpoints a person added belong to the robot in the list: a folder being checked or
+    # imported that happens to share its key does not get them.
+    listed = _read_registry().get(spec.key)
+    if listed is not None and Path(listed).resolve() == folder:
+        spec = with_checkpoints(spec)
+    return Pack(spec, folder)
 
 
 def missing_files(pack: Pack) -> list[str]:
@@ -537,6 +546,7 @@ def pack_info(pack: Pack, *, bundled: bool = False) -> RobotInfo:
             gets_up=p.gets_up,
             starts_with_name=p.starts_with_name,
             builtin=p.builtin,
+            trained_to_walk=p.walks,
         )
         for p in spec.policies
     )
@@ -629,6 +639,21 @@ def registry_path() -> Path:
     return cache_root() / "packs.json"
 
 
+def name_taken(key: str, folder: Path) -> str | None:
+    """What to say when ``key`` is already in the list from another folder (None when it is free,
+    or it is this folder)."""
+    owner = _read_registry().get(key)
+    if not owner or Path(owner).resolve() == Path(folder).resolve():
+        return None
+    if not (Path(owner) / PACK_FILE).is_file():
+        return None  # the listed folder is gone: adding this one replaces it
+    return (
+        f"A robot called {key!r} is already in the list, from {owner}. Remove that one first "
+        f"(Remove on its card, or creature-lab robots remove {key}), or give this pack another "
+        "key in its robot.toml."
+    )
+
+
 def _read_registry() -> dict[str, str]:
     try:
         data = json.loads(registry_path().read_text(encoding="utf-8"))
@@ -648,15 +673,10 @@ def register_pack(path: Path) -> RobotInfo:
     problems = missing_files(pack)
     if problems:
         raise PackError(problems)
+    clash = name_taken(pack.spec.key, pack.folder)
+    if clash:
+        raise PackError([clash])
     packs = _read_registry()
-    owner = packs.get(pack.spec.key)
-    if owner and Path(owner) != pack.folder and (Path(owner) / PACK_FILE).is_file():
-        raise PackError(
-            [
-                f"{pack.spec.key!r} is already added from {owner}; remove it first "
-                f"(creature-lab robots remove {pack.spec.key})"
-            ]
-        )
     packs[pack.spec.key] = str(pack.folder)
     _write_registry(packs)
     return pack_info(pack)

@@ -162,6 +162,8 @@ def with_checkpoints(spec):
                 file=entry["file"],
                 observation=like.observation if like is not None else None,
                 gets_up=like.gets_up if like is not None else False,
+                # A checkpoint of a robot that only stands is judged as one that only stands.
+                walks=(like or spec.policies[0]).walks if spec.policies else True,
             )
         )
     return spec.model_copy(update={"policies": [*spec.policies, *extra]})

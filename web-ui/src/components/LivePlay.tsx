@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type * as THREE from "three";
 
 import { api } from "../api";
+import { errorText } from "../errors";
 import { RobotView } from "../robotView";
 import type { LiveDescription, LiveFrame, LiveJoint, RobotInfo, TorqueReport } from "../types";
 
@@ -96,7 +97,7 @@ export function LivePlay({ robot, onClose }: Props) {
           if (wait > 0) await sleep(wait);
         }
       } catch (e) {
-        if (!stopped) setError(e instanceof Error ? e.message : String(e));
+        if (!stopped) setError(errorText(e));
       }
     })();
     return () => {
@@ -126,7 +127,7 @@ export function LivePlay({ robot, onClose }: Props) {
   const send = (command: Parameters<typeof api.liveCommand>[1]) => {
     const id = session.current?.id;
     if (!id) return;
-    api.liveCommand(id, command).catch((e) => setNote(e instanceof Error ? e.message : String(e)));
+    api.liveCommand(id, command).catch((e) => setNote(errorText(e)));
   };
 
   // ---- dragging a part pushes it -------------------------------------------------------------
@@ -184,9 +185,9 @@ export function LivePlay({ robot, onClose }: Props) {
     if (!id) return;
     try {
       const saved = await api.liveSavePose(id);
-      setNote(`Saved as its default pose in ${saved.saved}.`);
+      setNote(`Saved as its default pose in ${saved.saved}. Run the check-up again to test it from this pose.`);
     } catch (e) {
-      setNote(e instanceof Error ? e.message : String(e));
+      setNote(errorText(e));
     }
   };
   const shove = (x: number, y: number) => send({ push: [x * pushN, y * pushN, 0], pushSeconds: 0.2 });

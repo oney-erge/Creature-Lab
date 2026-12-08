@@ -53,6 +53,19 @@ def test_a_folder_is_checked_without_being_added(client, pack_dir):
     assert "stick_biped" not in _robots(client)
 
 
+def test_a_folder_whose_name_is_taken_is_not_called_ready_to_add(client, pack_dir, tmp_path):
+    import shutil
+
+    other = tmp_path / "other-copy"
+    shutil.copytree(pack_dir, other)
+    assert client.post("/api/robots/add", json={"path": str(pack_dir)}).json()["added"]
+
+    report = client.post("/api/robots/validate", json={"path": str(other)}).json()
+
+    assert report["ok"] is False
+    assert any("already in the list" in e and "Remove on its card" in e for e in report["errors"])
+
+
 def test_a_broken_folder_comes_back_with_every_problem(client, pack_dir):
     edit(pack_dir, "robot.toml", 'trunk = "trunk"', 'trunk = "torso"')
     report = client.post("/api/robots/validate", json={"path": str(pack_dir)}).json()

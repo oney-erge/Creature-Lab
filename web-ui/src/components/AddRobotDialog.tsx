@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "../api";
+import { errorText } from "../errors";
 import type { PackReport } from "../types";
 
 const GUIDE = "https://github.com/oney-erge/Creature-Lab/blob/main/docs/ROBOT_PACKS.md";
@@ -57,7 +58,7 @@ export function AddRobotDialog({ onAdded, onCancel }: Props) {
       setReport(found);
     } catch (e) {
       setReport(null);
-      setProblem(e instanceof Error ? e.message : String(e));
+      setProblem(errorText(e));
     } finally {
       setBusy(null);
     }

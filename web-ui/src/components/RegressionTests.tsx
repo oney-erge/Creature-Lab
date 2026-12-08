@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { api } from "../api";
+import { errorText } from "../errors";
 import type { RobotInfo, RunDetail, TestCard, TestResult, TestStatus } from "../types";
 
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
 
 const STATUS_WORDS: Record<TestStatus, { label: string; tone: string }> = {
   pass: { label: "Passed", tone: "pass" },
@@ -32,8 +30,24 @@ function SavedTest({
   onRemoved: () => void;
   preset: TestResult | null;
 }) {
-  const [policy, setPolicy] = useState(card.referencePolicy ?? robot.policies[0]?.key ?? "");
+  // A policy by its title, as everywhere else in the app (a checkpoint's key when it has none).
+  const titleOf = (key: string) => robot.policies.find((p) => p.key === key)?.title ?? key;
+  // The next run worth making is on another policy than the one the test was saved from.
+  const [policy, setPolicy] = useState(
+    robot.policies.find((p) => p.key !== card.referencePolicy)?.key ?? card.referencePolicy ?? "",
+  );
   const [against, setAgainst] = useState("");
+  const [copied, setCopied] = useState(false);
+  // A checkpoint added after the card was drawn is the run to make next: move to it, unless the
+  // person already chose another policy.
+  const keys = robot.policies.map((p) => p.key).join(",");
+  const [seen, setSeen] = useState(keys);
+  if (keys !== seen) {
+    setSeen(keys);
+    const before = new Set(seen.split(","));
+    const added = robot.policies.find((p) => !before.has(p.key));
+    if (added && policy === card.referencePolicy) setPolicy(added.key);
+  }
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<TestResult | null>(preset);
   const [error, setError] = useState<string | null>(null);
@@ -58,7 +72,7 @@ function SavedTest({
       <p className="muted small">
         The robot {card.rule}.
         {card.referencePolicy &&
-          ` Made from ${card.referencePolicy}, which ${card.referencePassed ? "passes" : "fails"} it.`}
+          ` Saved from the ${titleOf(card.referencePolicy)}, which ${card.referencePassed ? "passes" : "fails"} it.`}
         {card.view?.startsWith("https://") && (
           <>
             {" "}
@@ -105,7 +119,10 @@ function SavedTest({
       </div>
       {error && (
         <p className="small tone-bad" role="alert">
-          {error}
+          {error}{" "}
+          <button type="button" className="link" onClick={() => setError(null)}>
+            Dismiss
+          </button>
         </p>
       )}
       {result && words && (
@@ -114,13 +131,14 @@ function SavedTest({
             <span className={`status ${words.tone}`}>{words.label}</span>{" "}
             {result.candidate && (
               <>
-                {result.candidate.policy}: {result.candidate.why}
+                {titleOf(result.candidate.policy)}: {result.candidate.why}
               </>
             )}
           </p>
           {result.reference && (
             <p className="muted small">
-              {result.reference.policy} ({result.reference_rerun ? "rerun" : "saved"}): {result.reference.why}
+              {titleOf(result.reference.policy)} ({result.reference_rerun ? "rerun now" : "when the test was saved"}):{" "}
+              {result.reference.why}
             </p>
           )}
           {result.reasons.map((reason) => (
@@ -131,15 +149,20 @@ function SavedTest({
           <p className="small">
             {Object.entries(result.runs).map(([key, id]) => (
               <button key={key} type="button" className="link" onClick={() => onWatch(id)}>
-                Watch {key}
+                Watch {titleOf(key)}
               </button>
             ))}{" "}
             <button
               type="button"
               className="link"
-              onClick={() => void navigator.clipboard?.writeText(result.markdown)}
+              onClick={() =>
+                void navigator.clipboard?.writeText(result.markdown).then(() => {
+                  setCopied(true);
+                  window.setTimeout(() => setCopied(false), 2000);
+                })
+              }
             >
-              Copy for a pull request
+              {copied ? "Copied" : "Copy for a pull request"}
             </button>
           </p>
         </div>
@@ -230,7 +253,8 @@ export function RegressionPanel({
     }
   };
 
-  const walks = robot.base !== "fixed";
+  // The rules about walking fit a policy that walks: not an arm, not a robot that only stands.
+  const walks = robot.base !== "fixed" && robot.policies.find((p) => p.key === run?.policy)?.walks !== false;
   return (
     <section className="panel" data-testid="regression-tests">
       <h2 className="eyebrow">Regression tests</h2>
@@ -243,7 +267,7 @@ export function RegressionPanel({
             <select value={rule} onChange={(e) => setRule(e.target.value as Rule)} aria-label="Rule for passing">
               <option value="stays_up">Stays on its feet</option>
               {walks && <option value="walks">Keeps walking</option>}
-              {run.events.pushAt !== null && <option value="recovers_speed">Speed back within…</option>}
+              {walks && run.events.pushAt !== null && <option value="recovers_speed">Speed back within…</option>}
             </select>
             {rule === "recovers_speed" && (
               <label className="small">
@@ -343,7 +367,10 @@ export function RegressionPanel({
       )}
       {error && (
         <p className="small tone-bad" role="alert">
-          {error}
+          {error}{" "}
+          <button type="button" className="link" onClick={() => setError(null)}>
+            Dismiss
+          </button>
         </p>
       )}
     </section>

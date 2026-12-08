@@ -489,7 +489,12 @@ def _analyze_builtin(run: RobotRun) -> RunAnalysis:
     else:
         outcome = "fell"
         if not policy.gets_up:
-            stay = f" The {policy.in_sentence} has no get-up behaviour in our tests."
+            # Not the title in a sentence: "Holds its pose" and a run's file name read badly.
+            stay = (
+                " A robot that only holds its pose cannot get back up."
+                if getattr(policy, "builtin", None) == "hold"
+                else " This policy has no get-up behaviour in our tests."
+            )
         elif cause == "slipped":
             stay = " This policy can get up on a normal floor, but the feet had no grip."
         else:

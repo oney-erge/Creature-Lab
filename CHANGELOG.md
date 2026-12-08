@@ -1,5 +1,51 @@
 # Changelog
 
+## 0.8.1 (2026-12-07)
+
+Fixes from an exploratory test of 0.8.0 in Chrome: a first-time visitor, a normal user and one
+who does not know what they are doing, on an empty robot cache.
+
+- **The first minute.** A first visit leads with what Creature Lab is for and *Try the sample
+  test* (it was at the bottom of the robot list, off-screen), shows the sample's progress where you
+  clicked, and when it is done says what it did and its verdict above the replay. *Run check-up*
+  is shown only for a robot that is downloaded.
+- **A policy that only stands** (`walks = false` in a pack) gets a standing check: shoves, loads
+  and weak motors, judged by staying up. The sample's stand-still policy was checked as a walker
+  ("Floor grip at 0.15x: 2% of normal distance - Pass").
+- **Checkpoints stay with their robot.** A folder being checked or a model being imported that
+  shares a listed robot's key no longer gets that robot's checkpoints (importing a model named
+  like the sample failed on the sample's leaning checkpoint). Import picks a free key among added
+  robots too, and the check says when a pack's key is already in the list instead of "ready to
+  add". The sample robot is now `sample_biped` (it shared `stick_biped` with the README's example
+  pack); a sample added by 0.8.0 is moved over.
+- **The right robot's job.** While one robot's check-up runs, another robot's page says which
+  robot is busy instead of showing that job as its own (its Stop button stopped the other one).
+  The progress sits in the header and names the robot; it no longer covers the 3D view's buttons.
+- **Plain words.** Saved tests name policies by their titles; the saved reference says what it
+  did ("It fell 4.6 s into the run"); the next run defaults to the other policy; *Copy for a pull
+  request* says Copied. A file that is not a test says so (it showed a validator dump), a test
+  from a newer version names its unknown fields, a pasted link is explained, a lost server is
+  named instead of "Failed to fetch", a link to an unknown robot says so, and old error messages
+  clear when you move on (and can be dismissed). On a phone the robot's name no longer hides
+  under the outcome badge.
+
+Then a second round, as personas: a junior roboticist bringing a URDF, a senior bringing a
+trained mjlab policy, an enthusiast who wants to see something.
+
+- **The doctor reads the policy's own record.** mjlab writes the joint order, action scales and
+  default pose into the ONNX file; `robots doctor` and `robots validate` now compare the pack
+  with it and name the exact difference ("every action scale is 4 times the policy's"). A scale
+  4x too big had been diagnosed as 2x, the single change that walked farthest.
+- **URDF slips are not fatal.** A joint with no `<limit>` (legal, and common in exports) was
+  refused with an internal "torque_limit must be greater than 0"; it is now assumed like the
+  other joints when holding the pose says nothing about the motors, and said so. A link with no
+  `<inertial>` is named (it has no mass here).
+- **Names.** `robots init --run` names an mjlab export by its run ("Chart policy (run
+  2026-12-06 23:54)"), not its file name; an imported robot's maker is "Imported from FILE";
+  "The holds its pose has no get-up behaviour" and "Check up your My quadruped" read properly; a
+  robot that only stands is not promised slippery floors nor offered walking rules; saving a new
+  pose says to run the check-up again; a checkpoint added to a robot is the next "Run on".
+
 ## 0.8.0 (2026-12-07)
 
 - **A real training run, followed.** mjlab's G1 recipe, the one the bundled `standard` policy came

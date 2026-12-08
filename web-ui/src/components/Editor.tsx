@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
+import { errorText } from "../errors";
 import { changeLine, limitLine, outcomeTone, shoveSentence, shoveStrength } from "../format";
 import { Playback } from "../playback";
 import type { BuildResponse, CreatureCatalog, CreatureParam, ImproveResponse, ShoveResult } from "../types";
@@ -68,7 +69,7 @@ export function Editor({ preset, onPreset, onClassic, classicNote }: Props) {
     api
       .creaturePresets()
       .then(setCatalog)
-      .catch((e) => setError(e instanceof Error ? e.message : String(e)));
+      .catch((e) => setError(errorText(e)));
   }, []);
 
   const current = catalog?.presets.find((p) => p.key === preset) ?? catalog?.presets[0] ?? null;
@@ -101,7 +102,7 @@ export function Editor({ preset, onPreset, onClassic, classicNote }: Props) {
           setShove(null);
           setError(null);
         })
-        .catch((e) => mine === ticket.current && setError(e instanceof Error ? e.message : String(e)))
+        .catch((e) => mine === ticket.current && setError(errorText(e)))
         .finally(() => mine === ticket.current && setBusy(null));
     }, 160);
     return () => clearTimeout(timer);
@@ -119,7 +120,7 @@ export function Editor({ preset, onPreset, onClassic, classicNote }: Props) {
       setShove(null);
       setImprovement(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(errorText(e));
     } finally {
       setBusy(null);
     }
@@ -134,7 +135,7 @@ export function Editor({ preset, onPreset, onClassic, classicNote }: Props) {
     try {
       setShove(await api.shoveCreature(creatureId));
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(errorText(e));
     } finally {
       setBusy(null);
     }
@@ -157,7 +158,7 @@ export function Editor({ preset, onPreset, onClassic, classicNote }: Props) {
         setShove(found.after);
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(errorText(e));
     } finally {
       setBusy(null);
     }

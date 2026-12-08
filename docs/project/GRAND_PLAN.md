@@ -748,6 +748,14 @@ R4, the product gaps, in order (each from the plan above):
 Released: 0.7.1 (items 1 to 3, the cross-system fingerprint, Python 3.12 install lines, the
 headless-Linux fix) and 0.8.0 (items 4 to 6, the followed G1 run). Next: R3, gate A with people.
 
+An exploratory test of 0.8.0 in Chrome (2026-12-07; a first-time visitor, a normal user, one
+who does not know what they are doing) found 33 things; 0.8.1 fixes the bugs and most of the
+rest. Still open, small: the Microduck card has no picture until downloaded; the license dialog
+does not point at its checkbox when the button is pressed early; a robot's run list is below the
+robot cards in the sidebar; the report says every shove is sideways; a "what if" sentence omits
+the new force; the app takes checkpoints one at a time (a folder of exports is CLI-only, `robots
+watch`).
+
 Waiting for pilot demand, not before the soft launch: several cases in one test file (a folder of
 tests already works), reading Isaac Lab's saved run settings, training reward beside robustness.
 

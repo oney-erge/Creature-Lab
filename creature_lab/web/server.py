@@ -202,6 +202,10 @@ def _host_name(request: Request) -> str:
     return host.rsplit(":", 1)[0] if not host.startswith("[") else host.split("]")[0] + "]"
 
 
+#: A run id that is not (or no longer) here: an old link, or a check-up that was run again.
+NO_RUN = "That run is not here: the link is old, or its check-up was run again."
+
+
 def create_app(
     checkup_root: Path = Path("outputs") / "checkup",
     *,
@@ -272,7 +276,13 @@ def create_app(
                     "introClip": f"/clips/{key}.webp" if clip.is_file() else None,
                     "preview": f"/previews/{key}.jpg" if preview.is_file() else None,
                     "policies": [
-                        {"key": p.key, "title": p.title, "summary": p.summary, "getsUp": p.gets_up}
+                        {
+                            "key": p.key,
+                            "title": p.title,
+                            "summary": p.summary,
+                            "getsUp": p.gets_up,
+                            "walks": p.walks,
+                        }
                         for p in info.policies
                     ],
                     "checkup": summary,
@@ -285,6 +295,12 @@ def create_app(
         if not text.strip():
             raise HTTPException(
                 422, "Type the folder that holds your robot.toml, or your robot's URDF or model."
+            )
+        if re.match(r"^[a-z][a-z0-9+.-]*://", text.strip(), re.IGNORECASE):
+            raise HTTPException(
+                422,
+                "That is a link: Creature Lab never downloads from one. Download the files to "
+                "this computer first, then give the path to the folder or the model file.",
             )
         if not folder.exists():
             raise HTTPException(422, f"There is no folder or file at {folder}.")
@@ -336,13 +352,27 @@ def create_app(
             shutil.rmtree(scratch, ignore_errors=True)
         return report, result.folder, arm
 
+    def _with_name_check(report: dict, folder: Path) -> dict:
+        """A pack whose key is already in the list from another folder is not ready to add: say
+        so at the check, not after Add."""
+        from creature_lab.robots.pack import PackError, load_pack, name_taken
+
+        try:
+            clash = name_taken(load_pack(folder).spec.key, folder)
+        except PackError:
+            return report
+        if clash is None:
+            return report
+        return {**report, "ok": False, "errors": [*report["errors"], clash]}
+
     @app.post("/api/robots/validate")
     def validate_robot(body: PackRequest) -> dict:
         """Check a robot pack, or import a URDF or MuJoCo model to check it (a few seconds: it
         walks or stands the robot), without adding it."""
         path = _pack_folder(body.path)
         if _is_pack(path):
-            return _pack_report(validate_pack(path))
+            report = _pack_report(validate_pack(path))
+            return _with_name_check(report, path)
         report, _, _ = _imported(path, None)
         return report
 
@@ -507,7 +537,7 @@ def create_app(
         try:
             return library.load(run_id)
         except KeyError:
-            raise HTTPException(404, "no such run") from None
+            raise HTTPException(404, NO_RUN) from None
 
     @app.get("/api/runs/{run_id}")
     def run_detail(run_id: str) -> dict:
@@ -572,7 +602,7 @@ def create_app(
         try:
             entry = library.run(run_id)
         except KeyError:
-            raise HTTPException(404, "no such run") from None
+            raise HTTPException(404, NO_RUN) from None
         _require_installed(entry.robot)
         if missing_extra():
             raise HTTPException(409, f"missing packages: {', '.join(missing_extra())}")
@@ -686,7 +716,7 @@ def create_app(
         try:
             entry = library.run(run_id)
         except KeyError:
-            raise HTTPException(404, "no such run") from None
+            raise HTTPException(404, NO_RUN) from None
         if missing_extra():
             raise HTTPException(409, f"missing packages: {', '.join(missing_extra())}")
         try:

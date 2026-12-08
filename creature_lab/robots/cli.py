@@ -1122,7 +1122,7 @@ def sample_command(
     forget: Annotated[
         bool,
         typer.Option(
-            "--forget", help="Undo the sample: remove the Stick biped and its checkpoint."
+            "--forget", help="Undo the sample: remove the Sample biped and its checkpoint."
         ),
     ] = False,
 ) -> None:
@@ -1145,7 +1145,7 @@ def sample_command(
                 f"Done in {result.seconds:.1f} s. Everything is in [bold]{result.folder}[/bold]:",
                 f"  {result.test_file.name}: the saved test (rerun it: creature-lab robots test "
                 f"{result.test_file} --policy leaning)",
-                "  Do the same in the app (Stick biped is in your robot list): creature-lab app",
+                "  Do the same in the app (Sample biped is in your robot list): creature-lab app",
                 "Simulation of a stand-still sample robot, not walking and not hardware.",
             ]
         )

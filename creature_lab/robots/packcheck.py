@@ -79,6 +79,13 @@ def validate_pack(path: Path, *, simulate: bool = True) -> PackReport:
         )
         return report
     _check_policies(pack, report)
+    from creature_lab.robots.doctor import recorded_differences
+
+    for policy in pack.spec.policies:
+        # The policy's own record of its training (mjlab writes it) settles what a trial walk
+        # can only guess at.
+        for line in recorded_differences(pack, policy.key):
+            report.warnings.append(f"policy {policy.key}: {line}")
     model = _check_model(pack, report)
     if model is not None:
         _check_wiring(pack, model, report)

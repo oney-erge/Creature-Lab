@@ -56,11 +56,14 @@ class PolicyInfo:
     starts_with_name: bool = False
     #: A controller built into Creature Lab (``hold``) instead of a trained policy.
     builtin: str | None = None
+    #: False for a trained policy that only stands or balances (``walks = false`` in a pack).
+    trained_to_walk: bool = True
 
     @property
     def walks(self) -> bool:
-        """False for a controller that only holds the robot still (the built-in ``hold``)."""
-        return self.builtin is None
+        """False for a controller that only holds the robot still (the built-in ``hold``), or a
+        policy its pack says only stands."""
+        return self.builtin is None and self.trained_to_walk
 
     @property
     def in_sentence(self) -> str:
