@@ -1,187 +1,123 @@
-# Getting Started
+# Getting started
 
-This guide is the shortest path from a fresh clone to a moving creature.
+From nothing installed to a regression test on your own policy. Everything here is simulation
+(MuJoCo, on the CPU), not hardware.
 
-## 1. Launch Creature Lab
-
-Use the launcher from the repository root:
-
-```powershell
-.\run.bat
-```
+## 1. Install
 
 ```bash
-./run.command  # macOS
-./run.sh       # Linux
+pip install "creature-lab[app]"
 ```
 
-The first run installs what it needs (about 300 MB of prebuilt packages, no compiler, about half
-a minute on a fast connection); later runs reuse the current environment. If setup fails, the
-launcher explains the usual causes (a folder path too long for Windows, no network, a full disk)
-and keeps a log in `.setup/install.log`.
-PyBullet, the optional `sim` extra, is not installed by default: its current release has no Windows
-or macOS wheels, so there it is built from an 80 MB source distribution and needs a C++ compiler.
-The app, the classic editor and `creature-lab quick` run on MuJoCo without it.
-For direct control after installation, use:
+Python 3.11 to 3.14 (the policies run with onnxruntime, which has no packages for 3.15 yet).
+Everything is a prebuilt package, about 300 MB, no compiler. With uv, nothing to set up:
+`uvx --python 3.12 --from "creature-lab[app]" creature-lab`.
+
+From a clone, the launcher does the same and opens the app; it also brings the tests and the
+classic lab:
 
 ```bash
-python scripts/start.py
+git clone https://github.com/oney-erge/Creature-Lab.git
+cd Creature-Lab
+./run.sh            # macOS: ./run.command   Windows: run.bat
 ```
 
-The launcher installs the dependencies (including the `web` and `robots` extras the browser app
-needs), runs `doctor`, and opens the [browser app](WEB_APP.md): pick Microduck or one of Unitree's humanoids,
-watch a saved shove, and read why the robot fell. To design your own creature, press **Build your
-own** in the app, or for part-by-part editing start the classic build editor directly:
+## 2. A first result
 
 ```bash
-python scripts/start.py --creature quadruped
+creature-lab robots sample
 ```
 
-That opens the interactive **build editor** — a setup screen where you configure a creature before
-running it, instead of jumping straight into physics. What you should see there:
+In about a second, on a 70 cm two-legged robot that ships in the package: it shoves the robot,
+saves that case as a regression test, and reruns the test on a second checkpoint, which falls. The
+files are in `outputs/sample`.
 
-- A terminal progress log with the editor URL.
-- A browser tab at `http://localhost:8080` or the next free port.
-- A quadruped preset in the 3D preview, with sliders to tune it, a template picker, part/motor
-  editing, and a **Run simulation** button that runs the existing physics pipeline once you're happy
-  with the setup.
-- After Simulate: a **Metrics** panel (score, displacement, root-cause failure diagnosis) and a
-  **Robustness** panel (re-simulate under seeded mass/friction perturbations) right there in the
-  same tab — no separate CLI commands needed to see how the run went.
-
-Pick a different starting preset:
+Then the real robots, in the browser app or the terminal:
 
 ```bash
-python scripts/start.py --creature humanoid
+creature-lab                                    # the app
+creature-lab robots checkup unitree-g1-29dof    # the terminal: asks you to accept the license, then writes report.html
 ```
 
-For a fresh launch, choose **Humanoid**, keep **Move forward**, and click **Run first simulation**.
-The default curated controller is the packaged 12-DOF walking gait. The replay starts when the run
-finishes. **Back to design** restores the editable standing pose instead of leaving the scene
-stuck on a replay frame.
+A check-up shoves the robot at five strengths, at eight moments of its stride each, then walks it
+over stairs, ramps, rough ground and stepping stones, weakens a motor, delays its commands, makes
+the floor slippery and adds loads. Every fall is explained. Under a minute per policy on a laptop.
 
-Presets are `quadruped`, `hexapod`, `worm`, or `humanoid`. Add `--project outputs/mydude` (via
-`uv run creature-lab build --project outputs/mydude`) to bind the editor to a directory whose
-`creature.json`/`task.json` and `editor-state.json` autosave edits and detect external changes. See
-[`docs/BUILD_EDITOR.md`](BUILD_EDITOR.md) for the full editor walkthrough.
+## 3. Your policy
 
-## 2. Just Want The Old Playback Demo?
+Pick the row for the framework you train with:
+
+| You trained with | Command |
+| --- | --- |
+| unitree_rl_gym, for a G1, H1 or H1-2 | `creature-lab robots checkpoint add unitree-g1 logs/.../policy_1.pt` |
+| unitree_rl_gym, your own robot | `creature-lab robots init --deploy deploy/deploy_mujoco/configs/my_robot.yaml` |
+| Isaac Lab (rsl_rl) | `creature-lab robots init FOLDER --isaaclab logs/rsl_rl/<experiment>/<date>` |
+| mjlab, for the G1 | `creature-lab robots checkpoint add unitree-g1-29dof logs/.../<run>.onnx` |
+| mjlab, your own robot | `creature-lab robots init FOLDER --run logs/rsl_rl/<experiment>/<run>` |
+| anything else | a folder with your MuJoCo model, your `.onnx` or `.pt` policy, and `robots init FOLDER` |
+
+`FOLDER` holds your robot's MuJoCo model. If you have a URDF instead, `creature-lab robots import
+robot.urdf` converts it and prints the folder it wrote; then run `init` on that folder.
+
+`init` writes `robot.toml` from what your files already say (observation terms and scales, gains,
+default pose, joint order) and leaves `TODO` only for what only you know (the maker, the license).
+Then:
 
 ```bash
-python scripts/start.py --mode demo
+creature-lab robots validate FOLDER     # every likely mistake in plain words, then a 10 s walk
+creature-lab robots add FOLDER          # it joins the robot list, in the app too
+creature-lab robots checkup my-robot
 ```
 
-or manually:
+If it falls in the 10 s walk, `creature-lab robots doctor my-robot` tries one suspected mistake at
+a time (joint order, a scale, gravity, the gains) and names the one that makes it walk. More in
+[Robot packs](ROBOT_PACKS.md).
+
+## 4. Keep a fall as a test
 
 ```bash
-uv sync --inexact --extra sim --extra viz
-uv run creature-lab demo --open-browser
+creature-lab robots save-test outputs/checkup/<robot>-<date>/<policy>/runs/shove_400N_fall \
+    --out tests/robot/shove_400N.test.json
+creature-lab robots checkpoint add my-robot logs/model_2000.pt --key candidate
+creature-lab robots test tests/robot/shove_400N.test.json --policy candidate
 ```
 
-The `sim` extra installs PyBullet (built from source outside Linux with Python 3.11), which the
-demo viewer uses; the launcher offers to install it for `--mode demo`. The `viz` extra installs the
-browser viewer. The demo runs the
-built-in quadruped on the built-in `crawl_forward` task with no setup step. Add `--no-hold` if
-you want the command to save a trace and exit after one pass.
+`robots test` exits 0 when it passes, 1 for a regression, 3 when the comparison would not be fair
+(another model, timing or start pose), 2 when it could not run. In the app, **Save as regression
+test** under any replay does the same. [The pull-request workflow](../examples/ci/robot-regression.yml)
+runs it in CI with a job summary and a badge. More in [Save a failure as a test](REGRESSION_TESTS.md).
 
-Use a different built-in creature:
+## 5. Compare two policies, and decide
 
 ```bash
-python scripts/start.py --mode demo --creature worm
-uv run creature-lab demo --creature worm --no-hold
-uv run creature-lab demo --creature tripod --no-hold
+creature-lab robots checkup my-robot --phases 16 --repeats 5 --out new
+creature-lab robots compare baseline/my_policy new/candidate --alpha 0.05 --fail-on-regression
+creature-lab robots physics-check new/candidate     # which verdicts change with the simulator
+creature-lab robots train-next new/candidate        # what the failures suggest changing in training
 ```
 
-## 3. Browse The Creature Zoo
-
-```bash
-uv run creature-lab zoo list
-uv run creature-lab zoo run quadruped
-uv run creature-lab report latest
-uv run creature-lab zoo run worm
-```
-
-Zoo creatures are packaged with the library, so these commands work from an installed wheel.
-Each saved run updates `runs/latest.txt`, which lets follow-up commands accept `latest`.
-The Zoo selects its measured `curated` controller by default; add `--controller sinusoid` only
-when you want the raw teaching baseline. Verify all promoted examples with:
-
-```bash
-uv run creature-lab zoo check-showcases
-```
-
-## 4. Find Out Why It Failed
-
-Run a complete autopsy. It compares the selected controller with a curated counterfactual,
-evaluates task-aware perturbations, and writes HTML/Markdown/JSON plus a verified pack:
-
-```bash
-uv run creature-lab autopsy examples/quadruped.json \
-  --task examples/crawl_forward.json --controller sinusoid
-uv run creature-lab verify-pack outputs/autopsy_<run-id>/experiment_pack
-```
-
-Learn from an intentionally broken experiment:
-
-```bash
-uv run creature-lab failure list
-uv run creature-lab failure export frozen-gait --out outputs/frozen-gait
-```
-
-## 5. Improve One Creature
-
-Reopen the build editor on a specific preset any time (this is what `--creature` in step 1 launches):
-
-```bash
-uv run creature-lab build --preset humanoid
-```
-
-Once you've saved a creature you like from the editor, improve it with the local evolution loop:
-
-```bash
-uv run creature-lab evolve examples/quadruped.json --task examples/crawl_forward.json --attempts 20
-```
-
-`evolve` evaluates candidate edits, keeps the best creature, and saves the best run plus its
-lineage under `runs/`.
-
-For a deterministic no-provider design loop:
-
-```bash
-uv run creature-lab ask "make it crawl farther" examples/tripod.json --task examples/crawl_forward.json --offline
-```
-
-## 6. Replay Or Export A Run
-
-```bash
-uv run creature-lab view runs/<run-id>
-uv run creature-lab diagnose runs/<run-id>
-uv run creature-lab report latest --out report.md
-```
-
-GIF/MP4 export needs the export extra:
-
-```bash
-uv sync --extra sim --extra export
-uv run creature-lab export latest --gif creature.gif
-```
+`compare` says which tests got better or worse, with p-values, and is inconclusive when the two
+were not run alike. `physics-check` reruns the cases with other physics settings and marks the
+verdicts that change as fragile. `train-next` names the training setting to change, for mjlab,
+Isaac Lab and legged_gym. More in [Robot check-up](ROBOT_CHECKUP.md). To test every checkpoint of a
+run as it trains, see [Follow a training run](FOLLOW_A_RUN.md).
 
 ## Troubleshooting
 
-Run:
-
 ```bash
-python scripts/start.py --dry-run
-uv run creature-lab doctor
+creature-lab doctor
 ```
 
-`--dry-run` prints the launcher commands without running them. `doctor` reports installed extras,
-optional providers, and whether the built-in example can simulate.
+says which extras are installed and whether a robot simulates. Common fixes:
 
-Common fixes:
+- **The browser did not open**: copy the printed `http://localhost:<port>` address into it.
+- **A port is busy**: `creature-lab app --port 8090`.
+- **"onnxruntime has no packages for Python 3.15"**: use Python 3.11 to 3.14
+  (`uvx --python 3.12 ...`).
+- **No display (a Linux server)**: check-ups and reports need none; pictures and films use
+  `MUJOCO_GL=egl` or `osmesa`, which Creature Lab picks by itself when it can.
+- **From a clone, the launcher failed**: it prints what to do and keeps a log in
+  `.setup/install.log`; `python scripts/start.py --dry-run` shows the commands it would run.
 
-- Browser did not open: copy the printed `http://localhost:<port>` URL into your browser.
-- Port is busy: rerun with `python scripts/start.py --port 8090`.
-- Dependencies failed to install: read the "What to do" line the launcher prints, then run
-  `uv sync --inexact --extra viz --extra web --extra robots` and retry.
-- You only want a quick verification run: use `python scripts/start.py --once --no-open-browser`.
+The classic creature lab (designing robots from JSON, the zoo, the build editor) has its own guide:
+[The classic lab](CLASSIC_LAB.md).

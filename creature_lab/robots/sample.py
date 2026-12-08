@@ -54,7 +54,7 @@ def _unpack() -> Path:
     return target
 
 
-#: The sample's key before 0.8.1: the same as examples/robot-pack's, so the two clashed.
+#: The sample's key before 0.9.0: the same as examples/robot-pack's, so the two clashed.
 _OLD_KEY = "stick_biped"
 
 

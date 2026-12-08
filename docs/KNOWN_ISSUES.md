@@ -5,12 +5,28 @@ aren't lost and don't need re-discovering. Update this table in the same change 
 fixes or knowingly accepts an item — see [`CHANGELOG.md`](../CHANGELOG.md) for what has
 already shipped.
 
+## Checking up policies
+
+| Item | Status | Notes |
+| --- | --- | --- |
+| A policy that reads past observations cannot be wired | Open | Packs build one observation per control step. A policy with an observation history (`history_length` in Isaac Lab or rsl_rl) is named as unsupported by `init --isaaclab`; stacking past terms is not built yet. |
+| Isaac Lab's height scan, term clipping and observation noise | Open | `init --isaaclab` names `height_scan` as unsupported (Isaac Lab subtracts an offset and clips it, unlike mjlab's, which packs support), notes a clipped term, and runs without training noise. Flat-ground and blind policies wire fully. |
+| Actuator models beyond PD with a torque limit | Accepted | A DCMotor's torque-speed curve and an actuator's command delay are noted in the drafted `robot.toml`, not modelled; the check-up's late-command tests add delays. Learned actuator networks are named as unsupported. |
+| The check-up walks straight ahead at one command | Open | Turning, sidestepping, stopping and changes of command are not tested yet; a policy can pass every test here and still track commands badly. |
+| MuJoCo on the CPU only, at 50 Hz control | Accepted | `robots physics-check` reruns cases with other MuJoCo settings (physics step, contact stiffness, friction cones), not other engines. `physics_dt` must divide 0.02 s. |
+| An imported robot's standing pose is assumed | Open | `robots import` starts every joint at zero, or mid-range where zero is outside its range, so a quadruped such as the Go2 crouches. Set the real pose in `robot.toml`, or with *Play live*'s *Save this pose*; `init --isaaclab` and `--deploy` write the trained pose. |
+| `--isaaclab` and `--deploy` are in the terminal only | Open | The app's *Add your own robot* takes a model, a pack folder or a checkpoint; a pack drafted in the terminal can then be added in the app. |
+| MCP tools ignore arguments they do not know | Open | A misspelt argument (`force_n` for `push_n`) runs the case without it instead of failing. |
+| Microduck's meshes are CC BY-NC-SA | Accepted | They are downloaded to your machine and never bundled; pictures and videos of them must carry the credit and stay non-commercial. |
+
+## The app and the classic lab
+
 | Item | Area | Status | Notes |
 | --- | --- | --- | --- |
 | Robot check-up results are for the simulated robot, not the hardware | `creature_lab/robots/` | Accepted | Microduck's policies were trained in MuJoCo Warp; Creature Lab runs them in CPU MuJoCo through a reimplemented XL330 servo model (`robots/actuator.py`, pinned to Rhoban's BAM package by test). Simulated walking speed is below the commanded speed, and absolute shove limits will differ from Pollen's. Compare policies and conditions, not absolute numbers. |
 | The editor's real-robot panel has had no GPU-browser walkthrough | `editor/robot_panel.py`, `editor/robot_stage.py` | Open | The mesh stage, replay and panel logic are unit-tested, and a replay frame was rendered once in headless Edge, whose software WebGL cannot judge the final look. Clicking through Show / Replay / Back in a real browser is still outstanding. |
 | The in-app designer builds presets only | `creature_lab/web/creatures.py`, `web-ui/src/components/Editor.tsx` | Open | Sliders reshape the four presets and the packaged gait runs them. Adding parts, joints and motors, choosing controllers, and the robustness and qualification tests are the classic Viser editor's (opened from the designer, needs the `sim` and `viz` extras). |
-| The browser app has been checked in Edge only | `web-ui/` | Open | The walkthrough (31 checks), a 160 frames-per-second measurement and screenshots ran in Edge on an NVIDIA GPU, and in software WebGL. Firefox and Safari, and integrated or older GPUs, are unchecked. Clip recording uses `MediaRecorder` and is hidden where the browser lacks it. |
+| The browser app has been checked in Chrome and Edge only | `web-ui/` | Open | CI drives it in Chromium on every change (`browser-smoke`, `app-access`: keyboard, reduced motion, colour). Three rounds of persona tests ran in Chrome; the first walkthrough (31 checks) and a 160 frames-per-second measurement ran in Edge on an NVIDIA GPU and in software WebGL. Firefox and Safari, and integrated or older GPUs, are unchecked. Clip recording uses `MediaRecorder` and is hidden where the browser lacks it. |
 | The Docker image serving the app was not built locally | `Dockerfile`, `compose.yaml` | Open | The image now installs the `web` and `robots` extras and starts `creature-lab app`. It was not built on the machine that made the change (no running Docker engine); CI's docker job is the first build. Thumbnails need OpenGL, which the slim image lacks, so cards show a plain tile there; check-ups, replays and reports work. |
 | The front-end bundle must be rebuilt by hand | `web-ui/`, `creature_lab/web/static/` | Accepted | The built bundle is committed so users need no Node. CI rebuilds it and fails when it differs, so a front-end change needs `npm run build` and the new files committed. A rebuild from a clean `npm ci` was byte-identical on Windows; Linux CI is the first cross-platform check. On Windows, npm may skip the `@rolldown` native package, see `web-ui/README.md`. |
 | The launchers once synced fewer extras than the app needs | `run.ps1`, `run.sh`, `scripts/start.py` | Closed | `run.ps1` and `run.sh` are this project's own files (only `scripts/install-utils.*` come from the launcher kit). They now sync `viz`, `web` and `robots` with `--inexact`, all prebuilt wheels, and keep extras added by hand. PyBullet (`sim`) is no longer installed by default because it is compiled from source on Windows and macOS. `scripts/start.py` installs it only for `--mode demo`. |

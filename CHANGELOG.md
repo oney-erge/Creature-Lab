@@ -1,11 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.9.0 (2026-12-08)
 
-From persona tests of 0.8.1 with real robot files (Unitree's own unitree_rl_gym: the Go2's URDF
-with Collada meshes, the G1 and Unitree's pretrained `motion.pt`): the hard part of bringing a
-policy is getting it in, a check-up stopped at why it fell instead of what to train next, and a
-comparison called changes that were within the noise.
+Bring a policy from the framework you train in, learn what to train next, and tell a real change
+from chance or from the simulator. From three rounds of testing with roboticist personas and real
+robot files (Unitree's unitree_rl_gym, two public Isaac Lab runs): the hard part of bringing a
+policy was getting it in, a check-up stopped at why it fell instead of what to train next, and a
+comparison called changes that were within the noise. 0.9.0 also carries the fixes prepared as
+0.8.1, which was not published (below).
 
 - **PyTorch policies, read without PyTorch.** A `.pt` (a TorchScript export from legged_gym,
   unitree_rl_gym or Isaac Lab, or an rsl_rl training checkpoint such as `model_1500.pt`) runs in
@@ -55,7 +57,7 @@ comparison called changes that were within the noise.
   size is known (it could start inside the robot); the online demo says what a policy is and how
   hard its shove is, with a link to the 1-minute tour.
 
-## 0.8.1 (2026-12-07)
+### Prepared as 0.8.1 (not published separately)
 
 Fixes from an exploratory test of 0.8.0 in Chrome: a first-time visitor, a normal user and one
 who does not know what they are doing, on an empty robot cache.
