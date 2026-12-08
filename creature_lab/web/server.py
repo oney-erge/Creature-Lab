@@ -72,9 +72,12 @@ class DownloadRequest(BaseModel):
 
 class PackRequest(BaseModel):
     """A folder on this computer that holds a robot pack (``robot.toml``), or a robot's URDF or
-    MuJoCo model (or a folder holding one) to import."""
+    MuJoCo model (or a folder holding one) to import. ``run`` adds a trained policy from where it
+    was trained: an Isaac Lab run folder, or a unitree_rl_gym deploy config (``.yaml``, which
+    names its own model, so ``path`` may then be left empty)."""
 
-    path: str
+    path: str = ""
+    run: str | None = None
 
 
 class SaveTestRequest(BaseModel):
@@ -365,10 +368,113 @@ def create_app(
             return report
         return {**report, "ok": False, "errors": [*report["errors"], clash]}
 
+    def _from_run(body: PackRequest, folder: Path | None) -> tuple[dict, Path | None]:
+        """Import the model and draft its pack from a training run (Isaac Lab or unitree_rl_gym)
+        into ``folder`` (a scratch folder when None, to check it only), then validate it."""
+        from creature_lab.robots.importer import ImportFailed, import_robot
+        from creature_lab.robots.isaaclab import read_run
+        from creature_lab.robots.packinit import (
+            draft_pack,
+            read_deploy_config,
+            robot_model,
+            write_draft,
+        )
+
+        run = _pack_folder(body.run or "")
+        deploy = lab = None
+        try:
+            if run.suffix.lower() in (".yaml", ".yml"):
+                deploy = read_deploy_config(run)
+                model_path = deploy.model
+                if model_path is not None and model_path.is_file():
+                    found = robot_model([model_path, *model_path.parent.glob("*.xml")])
+                    model_path = found or model_path
+                policy = deploy.policy
+            else:
+                lab = read_run(run)
+                model_path = _pack_folder(body.path) if body.path.strip() else None
+                policy = lab.policy
+        except PackError as error:
+            return {"ok": False, "errors": error.problems, "warnings": [], "facts": []}, None
+        if model_path is None or not Path(model_path).exists():
+            return {
+                "ok": False,
+                "errors": ["Give the robot's URDF or MuJoCo model: the run does not name one."],
+                "warnings": [],
+                "facts": [],
+            }, None
+        if policy is None or not Path(policy).is_file():
+            return {
+                "ok": False,
+                "errors": [f"No policy file in {run} (exported/ or model_*.pt)."],
+                "warnings": [],
+                "facts": [],
+            }, None
+        scratch = None
+        if folder is None:
+            import tempfile
+
+            scratch = Path(tempfile.mkdtemp(prefix="creature-lab-run-"))
+        target = folder or scratch / "robot"
+        try:
+            imported = import_robot(Path(model_path), target, register=False, replace=True)
+            copied = target / f"{(lab.folder.name if lab else run.stem)}{Path(policy).suffix}"
+            shutil.copy2(policy, copied)
+            text = draft_pack(
+                target / "model.xml",
+                [copied],
+                key=imported.key,
+                title=imported.title,
+                deploy=deploy,
+                isaaclab=lab,
+            )
+            # Nothing to edit in the app: what only a person knows gets a plain stand-in.
+            framework = "Isaac Lab" if lab else "unitree_rl_gym"
+            for todo, value in (
+                (
+                    'maker = "TODO: who made the robot"',
+                    f'maker = "Imported from {Path(model_path).name}"',
+                ),
+                (
+                    'summary = "TODO: one sentence about the robot"',
+                    f'summary = "Trained with {framework}."',
+                ),
+                (
+                    'notice = "TODO: where the model and the policy come from, '
+                    'and under what license"',
+                    'notice = "Your own model and policy; Creature Lab does not know their '
+                    'license."',
+                ),
+                (
+                    'credit = "TODO: one line printed on every report and video"',
+                    f'credit = "{imported.title}: your model and policy"',
+                ),
+            ):
+                text = text.replace(todo, value)
+            text = text.replace("  # TODO: seconds per stride", "")
+            write_draft(target, text, force=True)
+            report = _pack_report(validate_pack(target))
+        except (ImportFailed, PackError, OSError, ValueError) as error:
+            problems = error.problems if isinstance(error, PackError) else [str(error)]
+            report = {"ok": False, "errors": problems, "warnings": [], "facts": []}
+        report["facts"] = [
+            {"name": "trained with", "value": "Isaac Lab" if lab else "unitree_rl_gym"},
+            {"name": "policy", "value": Path(policy).name},
+            *report.get("facts", []),
+        ]
+        if scratch is not None:
+            shutil.rmtree(scratch, ignore_errors=True)
+            return report, None
+        return report, target
+
     @app.post("/api/robots/validate")
     def validate_robot(body: PackRequest) -> dict:
         """Check a robot pack, or import a URDF or MuJoCo model to check it (a few seconds: it
-        walks or stands the robot), without adding it."""
+        walks or stands the robot), without adding it. With ``run``, draft it from where its
+        policy was trained."""
+        if body.run and body.run.strip():
+            report, _ = _from_run(body, None)
+            return report
         path = _pack_folder(body.path)
         if _is_pack(path):
             report = _pack_report(validate_pack(path))
@@ -382,6 +488,31 @@ def create_app(
         add it to the list."""
         from creature_lab.robots.importer import ImportFailed, default_folder, planned_key
 
+        if body.run and body.run.strip():
+            source = Path(body.path.strip().strip('"')) if body.path.strip() else None
+            name_from = source if source is not None and source.exists() else Path(body.run)
+            try:
+                target = default_folder(planned_key(name_from))
+            except ImportFailed as error:
+                return {
+                    "ok": False,
+                    "errors": [str(error)],
+                    "warnings": [],
+                    "facts": [],
+                    "added": False,
+                }
+            report, folder = _from_run(body, target)
+            result = {**report, "added": False}
+            if not report["ok"] or folder is None:
+                return result
+            try:
+                register_pack(folder)
+            except PackError as error:
+                return {**result, "ok": False, "errors": error.problems}
+            load_scene.cache_clear()
+            from creature_lab.robots.pack import load_pack
+
+            return {**result, "added": True, "key": load_pack(folder).spec.key}
         path = _pack_folder(body.path)
         if _is_pack(path):
             report = _pack_report(validate_pack(path))

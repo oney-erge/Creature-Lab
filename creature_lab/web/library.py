@@ -15,10 +15,21 @@ from pathlib import Path
 from creature_lab.robots.analysis import RunAnalysis, analyze, cause_words
 from creature_lab.robots.catalog import all_robots, robot_info
 from creature_lab.robots.checkup import Checkup, twin_key
+from creature_lab.robots.tracking import Tracking, measure_tracking
 from creature_lab.robots.types import RobotRun
 
 #: Run folders in the order they are listed: the walk, shoves, then bad conditions.
-_ORDER = ("baseline", "shove", "terrain", "damage", "grip", "battery", "payload", "whatif")
+_ORDER = (
+    "baseline",
+    "shove",
+    "terrain",
+    "damage",
+    "grip",
+    "battery",
+    "payload",
+    "command",
+    "whatif",
+)
 
 
 def _run_id(folder: Path) -> str:
@@ -49,6 +60,8 @@ class RunEntry:
     what_if: dict | None = None
     #: True for a run made by a saved regression test (kept apart from the check-up's runs).
     is_test: bool = False
+    #: For a change of command (turn, sidestep, stop and go, speed up): what was asked and done.
+    tracking: Tracking | None = None
 
     def card(self) -> dict:
         info = robot_info(self.robot)
@@ -61,10 +74,21 @@ class RunEntry:
             "title": self.title,
             "kind": self.kind,
             "outcome": a.outcome,
-            "stalled": a.stalled,
-            "outcomeText": _outcome_text(a, info.policy(self.policy).walks),
+            # A run that stayed up but did not do what it was told reads like a stall.
+            "stalled": a.stalled
+            or (self.tracking is not None and not self.tracking.passed and not a.fell),
+            "outcomeText": (
+                f"Did {self.tracking.share:.0%} of it"
+                if self.tracking is not None and not a.fell
+                else _outcome_text(a, info.policy(self.policy).walks)
+            ),
             "causeWords": cause_words(a.cause) if a.outcome != "walked" else None,
-            "verdict": a.verdict,
+            "verdict": self.tracking.text if self.tracking is not None else a.verdict,
+            "tracking": (
+                None
+                if self.tracking is None
+                else {"passed": self.tracking.passed, "share": round(self.tracking.share, 3)}
+            ),
             "fallAt": a.fall_time_s,
             "recoveredAt": a.recovered_time_s,
             "distance": round(a.distance_m, 2),
@@ -94,6 +118,16 @@ def _condition_row(condition, entry, run: str | None) -> dict:
     in this list.
     """
     analysis = entry.analysis if entry is not None else condition.analysis
+    tracking = entry.tracking if entry is not None else condition.tracking
+    if tracking is not None:  # a change of command: judged on doing what it was told
+        return {
+            "label": condition.label,
+            "passed": tracking.passed,
+            "stalled": not tracking.passed and not analysis.fell,
+            "relativeDistance": round(tracking.share, 2),
+            "verdict": tracking.text,
+            "run": run,
+        }
     return {
         "label": condition.label,
         "passed": not analysis.fell and not analysis.stalled,
@@ -200,7 +234,7 @@ class Library:
     def __init__(self, root: Path) -> None:
         self.root = Path(root)
         self._runs: dict[str, RunEntry] = {}
-        self._analysis_cache: dict[tuple[str, float], RunAnalysis] = {}
+        self._analysis_cache: dict[tuple[str, float], tuple[RunAnalysis, Tracking | None]] = {}
 
     # ---- check-ups -----------------------------------------------------------------------
     def checkup_folders(self) -> list[Path]:
@@ -244,7 +278,11 @@ class Library:
         meta = json.loads(meta_file.read_text(encoding="utf-8"))
         scenario = meta["scenario"]
         if key not in self._analysis_cache:
-            self._analysis_cache[key] = analyze(RobotRun.read(run_dir))
+            run = RobotRun.read(run_dir)
+            analysis = analyze(run)
+            tracking = measure_tracking(run, analysis.fall_time_s if analysis.fell else None)
+            self._analysis_cache[key] = (analysis, tracking)
+        analysis, tracking = self._analysis_cache[key]
         entry = RunEntry(
             id=_run_id(run_dir),
             robot=robot,
@@ -253,7 +291,8 @@ class Library:
             name=run_dir.name,
             title=_title(run_dir.name, scenario),
             kind=_kind(run_dir.name),
-            analysis=self._analysis_cache[key],
+            analysis=analysis,
+            tracking=tracking,
             scenario=scenario,
             mtime=stamp,
             what_if=(meta.get("provenance") or {}).get("what_if"),
@@ -380,6 +419,7 @@ class Library:
                         for c in checkup.conditions
                     ],
                     "trainNext": _train_next(checkup, checkup_file.parent),
+                    "hardware": _hardware(checkup_file.parent),
                 }
             )
         policies.sort(key=lambda p: p["getsUp"])  # the policy that stays down first
@@ -393,3 +433,20 @@ def _train_next(checkup: Checkup, folder: Path) -> list[dict]:
     if checkup.mass_kg is None:
         checkup = checkup.model_copy(update={"mass_kg": mass_from_runs(folder)})
     return [item.to_dict() for item in train_next(checkup)]
+
+
+_HARDWARE_CACHE: dict[tuple[str, float], dict | None] = {}
+
+
+def _hardware(folder: Path) -> dict | None:
+    """Ready for hardware? (``hardware.py``), kept until the check-up is written again."""
+    from creature_lab.robots.hardware import hardware_check
+
+    stamp = (folder / "checkup.json").stat().st_mtime
+    key = (str(folder), stamp)
+    if key not in _HARDWARE_CACHE:
+        try:
+            _HARDWARE_CACHE[key] = hardware_check(folder).to_dict()
+        except (FileNotFoundError, ValueError, KeyError):
+            _HARDWARE_CACHE[key] = None
+    return _HARDWARE_CACHE[key]

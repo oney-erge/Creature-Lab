@@ -544,6 +544,9 @@ def draft_pack(
                 fields += [f"kp = {_fmt(kp or 0.0)}", f"kd = {_fmt(kd or 0.0)}"]
                 if limit is not None:
                     fields.append(f"torque_limit = {_fmt(limit)}")
+                top_speed = value_for(name, isaaclab.velocity_limit)
+                if top_speed is not None:
+                    fields.append(f"velocity_limit = {_fmt(top_speed)}")
             elif deploy is not None:
                 fields += [f"kp = {_fmt(deploy.kps[index])}", f"kd = {_fmt(deploy.kds[index])}"]
             elif meta and meta.stiffness and meta.damping:
@@ -559,7 +562,7 @@ def draft_pack(
 
     lines += ["", "# How the policy's input is put together, in order."]
     if isaaclab is not None:
-        lines += _isaaclab_observation_lines(isaaclab)
+        lines += _isaaclab_observation_lines(isaaclab, model)
     elif deploy is not None:
         lines += _deploy_observation_lines(deploy, todo)
     elif meta and meta.observation_names:
@@ -602,14 +605,28 @@ def draft_pack(
     return "\n".join(lines) + "\n"
 
 
-def _isaaclab_observation_lines(run: Any) -> list[str]:
+def _isaaclab_observation_lines(run: Any, model: Any = None) -> list[str]:
     out: list[str] = []
-    for term, scale in run.observation:
+    for term, scale, extra in run.observation:
         out += ["[[observation]]", f'term = "{term}"']
         if scale is not None and scale != 1 and scale != [1.0] * 3:
             out.append(
                 f"scale = {[float(v) for v in scale] if isinstance(scale, list) else _fmt(scale)}"
             )
+        for key in ("grid_m", "spacing_m", "max_distance_m", "offset", "clip", "history", "body"):
+            if key not in extra or extra[key] is None:
+                continue
+            value = extra[key]
+            if key == "body":
+                import mujoco
+
+                if model is None or mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, value) < 0:
+                    continue  # not in this model: the grid follows the trunk
+                out.append(f'body = "{value}"')
+            elif isinstance(value, list):
+                out.append(f"{key} = [{', '.join(_fmt(v) for v in value)}]")
+            else:
+                out.append(f"{key} = {_fmt(value)}")
         out.append("")
     return out[:-1]
 
@@ -651,10 +668,7 @@ def _standing_spawn(model: Any, data: Any, root: int, joints: list[str], lines: 
 
 def _observation_lines(model: Any, meta: Metadata, joints: int, todo: list[str]) -> list[str]:
     """``[[observation]]`` entries for the terms the policy names."""
-    if any(h > 1 for h in meta.history):
-        raise PackError(
-            ["the policy stacks past observations (history), which robot packs cannot do yet"]
-        )
+
     fixed = {
         "base_lin_vel": 3,
         "base_ang_vel": 3,
@@ -669,9 +683,18 @@ def _observation_lines(model: Any, meta: Metadata, joints: int, todo: list[str])
         raise PackError(
             [f"the policy observes {', '.join(unknown)}, which robot packs cannot provide yet"]
         )
-    command_size = (meta.obs_len or 0) - sum(
-        fixed[name] for name in meta.observation_names if name in fixed
+
+    def steps_of(index: int) -> int:
+        # mjlab writes 0 for a term with no history: that is one step.
+        return max(1, meta.history[index]) if index < len(meta.history) else 1
+
+    rest = (meta.obs_len or 0) - sum(
+        fixed[name] * steps_of(i) for i, name in enumerate(meta.observation_names) if name in fixed
     )
+    command_steps = next(
+        (steps_of(i) for i, name in enumerate(meta.observation_names) if name == "command"), 1
+    )
+    command_size = rest // max(command_steps, 1)
     out: list[str] = []
     for index, name in enumerate(meta.observation_names):
         scale = meta.observation_scales[index] if index < len(meta.observation_scales) else 1.0
@@ -693,6 +716,9 @@ def _observation_lines(model: Any, meta: Metadata, joints: int, todo: list[str])
             out.append(f'term = "{name}"')
         if name == "command" and command_size not in (0, 3):
             out.append(f"size = {command_size}")
+        steps = steps_of(index)
+        if steps > 1:
+            out.append(f"history = {steps}")
         if scale not in (1.0, [1.0] * 3):
             out.append(f"scale = {scale if isinstance(scale, list) else _fmt(scale)}")
         out.append("")

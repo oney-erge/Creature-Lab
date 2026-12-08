@@ -51,9 +51,13 @@ through the robot's tree** (all hips, then all thighs, then all calves on a quad
 not the order a URDF lists them in; the doctor tries the other orders if the policy will not walk.
 The model's position servos are driven as plain motors with the run's gains (`actuator = "pd"`).
 
-What a pack cannot run yet is named instead of guessed: observation terms from your own
-extension, a policy that reads past observations (`history_length`), learned actuator networks,
-and term modifiers. A DCMotor's torque-speed curve and an actuator's delay are noted in the draft
+Observation history (`history_length`, per term or for the group) and Isaac Lab's height scan
+(its grid, offset and clip, read from the ray caster's settings) are wired too: a public Isaac Lab
+Go2 policy with a 187-point height scan walked first time. What a pack cannot run yet is named
+instead of guessed: observation terms from your own extension, history stacked by a custom policy
+class (`history_length` in `agent.yaml`), learned actuator networks, and term modifiers. The app's
+*Add your own robot*, under *A model and a trained policy*, takes the model and the run folder (or
+a unitree_rl_gym deploy config) and does the same. A DCMotor's torque-speed curve and an actuator's delay are noted in the draft
 (the check-up's late-command tests add delays).
 
 A real example, from two public Isaac Lab runs of the Unitree Go2
@@ -180,6 +184,12 @@ List the terms in the order your policy was trained on. `scale` is one number or
 
 The policy's input size must equal the total. `validate` shows the layout and the two numbers when
 they disagree.
+
+Any term can also say how it was shaped in training: `history = N` stacks its last N control steps,
+oldest first (the history starts filled with the first step, as Isaac Lab's and mjlab's do);
+`offset` is subtracted and `clip = [low, high]` applied before the scale (Isaac Lab's height scan
+subtracts 0.5 m and clips to ±1). The `command` term gives forward speed, sideways speed and turn
+rate, in that order; they change over time in the check-up's command tests.
 
 `height_scan` is what a policy trained on rough ground reads to see the ground ahead. It gives the
 same numbers as mjlab's `height_scan` (a grid of rays cast straight down onto the ground only,

@@ -35,7 +35,11 @@ uv run creature-lab mcp
   `robots loop` are its companions; `robots compare` and `robots card` read saved results to flag
   regressions in CI and to write a README robustness card). `--phases N` shoves each strength N
   times (8) and `--repeats N` runs every other test N times from slightly different starts (1), so
-  `robots compare --alpha 0.05` can call only changes beyond chance. `robots physics-check
+  `robots compare --alpha 0.05` can call only changes beyond chance. `robots weakest <robot>`
+  searches eight directions and four moments of the stride for the smallest shove that topples it,
+  writes a push map and two regression tests (`--motors`: each motor's least share of torque,
+  `--max N`, `--out`). `robots hardware <results>` says whether its normal walking is ready for
+  hardware (`--json`, `--fail-on-risk`). `robots physics-check
   <results>` reruns a check-up's saved runs with the physics step halved, softer and stiffer
   contacts and elliptic friction cones, and marks the verdicts that change as fragile (`--json`,
   `--fail-on-fragile`). `robots train-next <results>`
@@ -48,7 +52,8 @@ uv run creature-lab mcp
   unitree_rl_gym deploy config, and `robots init <folder> --isaaclab <run>` from an Isaac Lab run's
   `params/env.yaml` ([Robot packs](ROBOT_PACKS.md)).
 - `robots watch <run> --robot R --against BASELINE` tests every checkpoint a training run exports
-  (its `.onnx` files, or its rsl_rl `model_N.pt` checkpoints when it exports none) and recommends which to keep (`--tests`, `--once`, `--follow`, `--interval`, `--out`; exit 0, or
+  (its `.onnx` files, or its rsl_rl `model_N.pt` checkpoints when it exports none; `--tensorboard
+  DIR` writes each checkpoint's pass rate and cases as TensorBoard scalars) and recommends which to keep (`--tests`, `--once`, `--follow`, `--interval`, `--out`; exit 0, or
   1 if none passes what the baseline passes) ([Follow a training run](FOLLOW_A_RUN.md)).
 - `robots sample` runs the whole workflow on a sample robot that ships in the package (shove it,
   save the run as a test, rerun the test on a second checkpoint): no download, about a second.
@@ -75,7 +80,9 @@ uv run creature-lab mcp
   <robot>` check up your own MuJoCo robot and trained policy: [Bring your own robot](ROBOT_PACKS.md).
 - `robots try <robot>` runs one test and explains it in about a second: `--push N`, `--side`,
   `--at S`, `--seconds`, `--grip`, `--payload KG`, `--delay MS`, `--terrain KEY`, `--policy`,
-  `--out DIR` to save the run, and `--json FILE` (or `-` for stdout) for a script or notebook.
+  `--maneuver turn_left|turn_right|sidestep_left|sidestep_right|stop_and_go|speed_up` to change the
+  command two seconds in and say how much of it the robot did, `--out DIR` to save the run, and
+  `--json FILE` (or `-` for stdout) for a script or notebook.
 - `creature-lab --version` prints the version.
 - `--disturb NAME[:setting=value,...]` and `--technique NAME[:...]` (both repeatable) add sandbox
   plug-ins to `robots try` and to every test of `robots checkup`, whose result then compares with a

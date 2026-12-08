@@ -114,10 +114,6 @@ def test_per_joint_action_scales_are_kept(folder):
     ("changes", "expected"),
     [
         ({"observation_names": "base_ang_vel,height_scan,command"}, "height_scan"),
-        (
-            {"observation_terms_history_length": "0,0,0,0,0,5"},
-            "stacks past observations",
-        ),
     ],
 )
 def test_terms_robot_packs_cannot_provide_are_named(folder, changes, expected):
@@ -229,3 +225,20 @@ def test_a_folder_that_is_not_a_run_says_so(folder, tmp_path):
         runner.invoke(app, ["robots", "init", str(folder), "--run", str(tmp_path / "no")]).exit_code
         == 1
     )
+
+
+def test_an_mjlab_history_becomes_the_terms_history(folder):
+    """mjlab writes each term's history length (0 for none); a pack stacks that many steps."""
+    module = make_policy_module()
+    # The last term (the last action, 6 numbers) read 5 steps back: 27 - 6 + 30 = 51 numbers.
+    (folder / "policy.onnx").write_bytes(
+        module.policy_bytes(
+            np.zeros((51, 6)),
+            np.zeros(6),
+            _metadata(observation_terms_history_length="0,0,0,0,0,5"),
+        )
+    )
+    text = draft_pack(folder / "stick_biped.xml", [folder / "policy.onnx"])
+    assert "history = 5" in text
+    spec = parse_pack(text.replace("TODO: ", ""))
+    assert spec.observation_length() == 51

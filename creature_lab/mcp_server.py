@@ -61,6 +61,15 @@ def _stamp() -> str:
     return datetime.now().strftime("%Y%m%d-%H%M%S-%f")
 
 
+def _hardware_or_none(folder: Path) -> dict | None:
+    from creature_lab.robots.hardware import hardware_check
+
+    try:
+        return hardware_check(folder).to_dict()
+    except FileNotFoundError:
+        return None
+
+
 def _analysis(why: Any) -> dict:
     return {
         "outcome": why.outcome,
@@ -291,8 +300,9 @@ class Tools:
         stride, stairs, ramps, rough ground, stepping stones, weak motors, late commands, slippery
         floors and loads, with the plug-ins on every test. Takes a minute or two. ``train_next``
         lists what the failures suggest changing in training (pushes, foot friction, motor
-        strength, command delay, carried mass, terrain), with the setting in mjlab, Isaac Lab and
-        legged_gym."""
+        strength, command delay, carried mass, terrain, commands), with the setting in mjlab,
+        Isaac Lab and legged_gym; ``hardware`` says whether its normal walking would be safe for
+        the real joints and motors."""
         from creature_lab.robots.advice import train_next
         from creature_lab.robots.catalog import robot_info
         from creature_lab.robots.report import PolicyResult, write_report
@@ -325,6 +335,7 @@ class Tools:
             "robot": key,
             "policy": checkup.policy,
             "train_next": [item.to_dict() for item in train_next(checkup)],
+            "hardware": _hardware_or_none(folder),
             "never_falls_up_to_n": checkup.never_falls_up_to_n,
             "never_stays_down_up_to_n": checkup.never_stays_down_up_to_n,
             "baseline": checkup.baseline.verdict,
@@ -599,6 +610,32 @@ class Tools:
 
         return add_checkpoint(robot_key(robot), Path(file), key=key, title=title)
 
+    def find_weakest_point(self, robot: str, policy: str | None = None) -> dict:
+        """The smallest shove that topples the policy, searched in eight directions at four
+        moments of the stride (a push-recovery map; a minute or two), with the weakest case saved
+        as two regression tests (just under the limit: it stands; just over: it falls)."""
+        from creature_lab.robots.catalog import robot_info
+        from creature_lab.robots.weakest import push_map, push_map_svg, save_weakest_tests
+        from creature_lab.sandbox import robot_key
+
+        key = robot_key(robot)
+        chosen = policy or robot_info(key).default_policy
+        found = push_map(key, chosen)
+        folder = self.runs_dir / f"weakest-{key}-{_stamp()}"
+        tests = save_weakest_tests(found, folder)
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "push_map.svg").write_text(push_map_svg(found), encoding="utf-8")
+        return {**found.to_dict(), "tests": [str(t) for t in tests], "folder": str(folder)}
+
+    def hardware_check(self, results_folder: str, policy: str | None = None) -> dict:
+        """Ready for hardware? From a check-up's runs of normal walking: joints at their end
+        stops, motors at their torque limit, motor heat, chatter, joint speed, landing force and
+        the cost of transport, each ok, check, risk or info, with where it happened."""
+        from creature_lab.robots.compare import find_checkup
+        from creature_lab.robots.hardware import hardware_check
+
+        return hardware_check(find_checkup(Path(results_folder), policy)).to_dict()
+
 
 #: Tools that only read: a client may call them without asking each time.
 READ_ONLY = (
@@ -610,6 +647,7 @@ READ_ONLY = (
     "robot_torques",
     "draft_template",
     "check_robot",
+    "hardware_check",
 )
 TOOL_NAMES = (
     "list_robots",
@@ -632,6 +670,8 @@ TOOL_NAMES = (
     "save_regression_test",
     "run_regression_test",
     "add_checkpoint",
+    "find_weakest_point",
+    "hardware_check",
 )
 
 #: draft_template's example: a small desk arm, as an assistant would write it from a datasheet.

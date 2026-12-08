@@ -297,6 +297,10 @@ def _analyze_builtin(run: RobotRun) -> RunAnalysis:
         if not policy.walks:  # it only holds its pose: standing still is the job
             stalled = False
             verdict = "Stood still on its feet." if distance < 0.25 else verdict
+        if scenario.maneuver is not None:
+            # Told to turn, step sideways or stop: headway is not the job (tracking.py judges it).
+            stalled = False
+            verdict = "Stayed on its feet through the change of command."
         if scenario.terrain is not None and distance >= 0.25:
             verdict = f"Walked {distance:.1f} m {phrase(scenario.terrain)} without falling."
         if stalled and distance >= 0.25:

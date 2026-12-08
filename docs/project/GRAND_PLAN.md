@@ -816,6 +816,23 @@ tests already works), training reward beside robustness.
 | Tuesday 2027-01-05 | Soft launch, second wave, after the holidays; pilot results written up | You post |
 | Tuesday 2027-01-26 or Wednesday 01-27 | Gate B, then Product Hunt (R6) | You |
 
+#### R8: what sets it apart (2026-12-08, built on `agent/set-apart`, not released)
+
+The owner asked to build the gaps and the differentiators before the release. Built and tested:
+
+| Item | Built | Checked on |
+| --- | --- | --- |
+| Command tracking | `tracking.py`, a *Following commands* family in every walking check-up, compare, report, app, Train next, `try --maneuver` | Unitree's G1 and H1 follow turns at 87 to 94%; the 29-joint G1's mjlab policies at 13 to 39%; the H1 never stands still |
+| The weakest point and the push map | `weakest.py`, `robots weakest` (`--motors`), MCP `find_weakest_point` | Unitree's G1: 101 N from its left at one moment of the stride; knees need 17 to 20% of their torque |
+| Ready for hardware? | `hardware.py`, `robots hardware`, report, app, MCP `hardware_check`; runs record joint facts and the ground's force | Unitree's G1: nothing stands out; the mjlab G1: worth a look (ankle heat and chatter) |
+| Policies that see and remember | term `history`, `offset`, `clip`; Isaac Lab height scan and history; mjlab history | A public Isaac Lab Go2 height-scan policy walked first time |
+| The app takes a training run | *Add your own robot*: model plus an Isaac Lab run or a deploy config | Server test |
+| Robustness where people look | `robots watch --tensorboard`, `actions/robot-test` | Real TensorBoard reads the scalars; zizmor clean |
+
+Not built yet, in order: gait quality per foot (clearance, symmetry, contact timing), motor
+torque-speed curves and sensor profiles per robot, a real robot's log beside the simulation, a
+public page of published policies' check-ups, and the push map in the app.
+
 #### What would set it apart next (after the launch, by pilot demand)
 
 For junior and senior roboticists, in this repository (checking and comparing policies):

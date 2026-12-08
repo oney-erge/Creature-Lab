@@ -59,6 +59,10 @@ class MujocoRobot(ABC):
     def torque_limits(self) -> np.ndarray:
         """Each joint's full torque limit in N·m, in ``joint_names`` order."""
 
+    def velocity_limits(self) -> np.ndarray | None:
+        """Each joint's top speed in rad/s, where the robot's files give it (else None)."""
+        return None
+
     @abstractmethod
     def provenance(self) -> dict:
         """Versions and file hashes that make the run reproducible."""
@@ -67,6 +71,12 @@ class MujocoRobot(ABC):
     def loaded(self) -> int:
         """The body that carries a payload and takes a shove (see ``load_body``)."""
         return self.trunk if self.load_body is None else self.load_body
+
+    def command_at(self, time_s: float) -> np.ndarray:
+        """The command at ``time_s``: forward and left speed (m/s), turn rate (rad/s)."""
+        from creature_lab.robots.tracking import command_at
+
+        return np.array(command_at(self.scenario, time_s))
 
     def _other_physics(self, physics: str) -> None:
         """Simulate the same test another reasonable way (``physics.py``): a verdict that changes
@@ -200,6 +210,42 @@ def _ground_contacts(robot: MujocoRobot) -> tuple[np.ndarray, float, float, floa
     return outline, slide, (lowest if points else math.nan), edge
 
 
+def _joint_facts(robot: MujocoRobot) -> dict:
+    """What a run needs to judge the driven joints against the hardware (``hardware.py``):
+    where each joint sits in the state arrays, its range, its torque and speed limits."""
+    model = robot.model
+    ids = [mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, name) for name in robot.joint_names]
+    speeds = robot.velocity_limits()
+    return {
+        "joint_qpos_index": [int(model.jnt_qposadr[i]) for i in ids],
+        "joint_dof_index": [int(model.jnt_dofadr[i]) for i in ids],
+        "joint_ranges": [
+            [round(float(model.jnt_range[i][0]), 4), round(float(model.jnt_range[i][1]), 4)]
+            if model.jnt_limited[i]
+            else None
+            for i in ids
+        ],
+        "torque_limits": [round(float(v), 4) for v in robot.torque_limits()],
+        "velocity_limits": None if speeds is None else [round(float(v), 4) for v in speeds],
+    }
+
+
+def _ground_force(robot: MujocoRobot) -> float:
+    """The vertical force of the ground (the floor and any course) on the robot, in newtons."""
+    model, data = robot.model, robot.data
+    total = 0.0
+    for index in range(data.ncon):
+        contact = data.contact[index]
+        # Only contacts between the ground and the robot (not ground with ground).
+        if (int(contact.geom1) in robot._ground) == (int(contact.geom2) in robot._ground):
+            continue
+        mujoco.mj_contactForce(model, data, index, robot._contact_buffer)
+        # The contact frame's first axis is the normal; its world z part is what holds it up.
+        normal = contact.frame[:3]
+        total += abs(float(robot._contact_buffer[0] * normal[2]))
+    return total
+
+
 def initial_state_hash(qpos: np.ndarray, qvel: np.ndarray) -> str:
     """A hash of where the robot starts (joint positions and speeds, to a millimetre and a
     milliradian): a test from another starting pose is another test. Rounded, and -0.0 made 0.0,
@@ -241,7 +287,7 @@ def run_robot(robot: MujocoRobot) -> RobotRun:
         name: [] for name in ("qpos", "qvel", "load", "upright", "trunk_pos", "com", "com_vel")
     }
     support, slide_speed, push_force, lowest_z, edge_force = [], [], [], [], []
-    push_force_x = []
+    push_force_x, commands, ground_force = [], [], []
     push_on = scenario.push_at_s
     push_off = scenario.push_at_s + scenario.push_for_s
     # Late commands: the motors hold their starting targets until the first command arrives.
@@ -282,6 +328,8 @@ def run_robot(robot: MujocoRobot) -> RobotRun:
         push_force_x.append(force_x)
         lowest_z.append(lowest)
         edge_force.append(edge)
+        commands.append(robot.command_at(time_s))
+        ground_force.append(_ground_force(robot))
     return RobotRun(
         scenario=scenario,
         joint_names=robot.joint_names,
@@ -292,6 +340,8 @@ def run_robot(robot: MujocoRobot) -> RobotRun:
         push_force_x=np.array(push_force_x),
         lowest_contact_z=np.array(lowest_z),
         edge_force=np.array(edge_force),
+        command=np.array(commands),
+        ground_force=np.array(ground_force),
         provenance={
             "creature_lab": VERSION,
             "mujoco": mujoco.__version__,
@@ -300,6 +350,7 @@ def run_robot(robot: MujocoRobot) -> RobotRun:
             "physics_dt_s": float(model.opt.timestep),
             "initial_state_sha256": start,
             "mass_kg": round(float(sum(model.body_mass)), 3),
+            **_joint_facts(robot),
             **robot.provenance(),
             **({"plugins": sandbox.records} if sandbox.records else {}),
         },

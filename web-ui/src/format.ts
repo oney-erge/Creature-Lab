@@ -112,6 +112,7 @@ export const KIND_LABEL: Record<string, string> = {
   grip: "Slippery floors",
   battery: "Weak batteries",
   payload: "Carried loads",
+  command: "Following commands",
   whatif: "What if",
   other: "Other runs",
 };

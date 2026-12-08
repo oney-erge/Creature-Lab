@@ -103,7 +103,7 @@ class Microduck(MujocoRobot):
         data = self.data
         gyro = data.sensordata[self._gyro : self._gyro + 3]
         command = np.zeros(3 + _NO_HEAD_COMMANDS, dtype=np.float32)
-        command[0] = self.scenario.command
+        command[:3] = self.command_at(time_s)  # forward, left, turn
         observation = np.concatenate(
             [
                 gyro.astype(np.float32),

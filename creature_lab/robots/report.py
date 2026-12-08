@@ -224,6 +224,10 @@ def _condition_row(condition: ConditionResult) -> str:
     happened = " ".join(
         filter(None, [analysis.verdict, analysis.cause_text if analysis.fell else None])
     )
+    if condition.tracking is not None:  # a change of command: what was asked and done
+        happened = condition.tracking.text + (
+            f" {analysis.cause_text}" if analysis.fell and analysis.cause_text else ""
+        )
     return (
         f"<tr><td>{_e(condition.label)}</td><td>{status}</td>"
         f"<td>{condition.relative_distance:.0%}</td><td>{_e(happened)}</td></tr>"
@@ -243,7 +247,10 @@ def _condition_section(results: list[PolicyResult]) -> str:
             f"<th>Result</th><th>Distance vs normal</th><th>What happened</th></tr></thead>"
             f"<tbody>{rows}</tbody></table></div>"
         )
-    return "<h2>Uneven ground, bad floors, weak batteries and heavy loads</h2>" + "".join(blocks)
+    return (
+        "<h2>Uneven ground, bad floors, weak motors, loads, and following commands</h2>"
+        + "".join(blocks)
+    )
 
 
 def _train_next_section(results: list[PolicyResult]) -> str:
@@ -278,6 +285,39 @@ def _train_next_section(results: list[PolicyResult]) -> str:
         "<h2>Train next</h2><p class='muted'>What its failures suggest changing in training, "
         "with a starting value and the setting in mjlab, Isaac Lab and legged_gym. Starting "
         "points, not answers: train, check up the new policy, and compare.</p>" + "".join(blocks)
+    )
+
+
+def _hardware_section(results: list[PolicyResult]) -> str:
+    """Ready for hardware? per policy (``hardware.py``)."""
+    from creature_lab.robots.hardware import hardware_check
+
+    info = robot_info(results[0].checkup.robot)
+    blocks = []
+    for result in results:
+        try:
+            check = hardware_check(result.folder)
+        except FileNotFoundError:
+            continue
+        rows = "".join(
+            f"<tr><td><span class='{'pass' if item.status in ('ok', 'info') else 'fail'}'>"
+            f"{_e(item.status)}</span></td><td>{_e(item.title)}</td><td>{_e(item.value)}</td>"
+            f"<td>{_e(item.where)}</td></tr>"
+            for item in check.items
+        )
+        title = info.policy(result.checkup.policy).title
+        blocks.append(
+            f"<div class='card'><h3>{_e(title)}: {_e(check.verdict)}</h3><table><thead><tr>"
+            "<th></th><th>Item</th><th>Worst</th><th>Where</th></tr></thead>"
+            f"<tbody>{rows}</tbody></table></div>"
+        )
+    if not blocks:
+        return ""
+    return (
+        "<h2>Ready for hardware?</h2><p class='muted'>From the runs of normal walking (the plain "
+        "walk, the changes of command, the loads): what they would ask of the real joints, "
+        "motors and feet, by rules of thumb (`creature-lab robots hardware` explains each).</p>"
+        + "".join(blocks)
     )
 
 
@@ -339,7 +379,8 @@ def write_report(
 <h1>{_e(headline)}</h1><p class="lede">{_e(subline)}</p>
 <div class="grid" style="margin-top:1.2em">{"".join(kpis)}</div>
 {video}{_shove_section(results)}{_fall_section(results, story_force)}
-{_condition_section(results)}{_train_next_section(results)}{_provenance_section(results)}
+{_condition_section(results)}{_train_next_section(results)}{_hardware_section(results)}
+{_provenance_section(results)}
 <footer><p>{_e(info.credit)}.</p><p>{_e(info.license_notice)}</p>
 <p><strong>Simulation, not hardware.</strong> These results describe the simulated robot and
 policy only.</p></footer></main>"""

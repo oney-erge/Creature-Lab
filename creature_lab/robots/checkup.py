@@ -18,6 +18,8 @@ from creature_lab.robots.catalog import CheckupLevels, RobotInfo, robot_info
 from creature_lab.robots.terrain import course
 from creature_lab.robots.terrain import key as terrain_key
 from creature_lab.robots.terrain import label as terrain_label
+from creature_lab.robots.tracking import LABELS as MANEUVERS
+from creature_lab.robots.tracking import Tracking, measure_tracking
 from creature_lab.robots.types import PluginUse, RobotRun, Scenario
 from creature_lab.schema.base import StrictModel
 
@@ -85,6 +87,8 @@ class ConditionResult(StrictModel):
     #: run's; ``passes`` counts the runs that passed.
     runs: int = 1
     passes: int | None = None
+    #: For a change of command (turn, sidestep, stop and go, speed up): what was asked and done.
+    tracking: Tracking | None = None
 
     @property
     def outcome(self) -> Literal["walked", "stalled", "fell"]:
@@ -345,28 +349,34 @@ def run_checkup(
         # Unless going nowhere is what its own walk does (a stand-still policy).
         return not result.fell and not (result.stalled and not baseline.stalled)
 
+    def judged(run: RobotRun) -> tuple[RunAnalysis, Tracking | None, bool]:
+        result = analyze(run)
+        tracking = measure_tracking(run, result.fall_time_s if result.fell else None)
+        return result, tracking, tracking.passed if tracking is not None else passes(result)
+
     def condition(key: str, label: str, **changes) -> None:
         say(label)
         run = run_scenario(base(title=label, **changes))
-        result = analyze(run)
+        result, tracking, passed = judged(run)
         reference = baseline.distance_m or 1.0
-        count = int(passes(result))
+        count = int(passed)
         for repeat in range(1, repeats):
             again = run_scenario(
                 base(title=label, start_noise_rad=START_NOISE_RAD, repeat=repeat, **changes)
             )
-            count += int(passes(analyze(again)))
+            count += int(judged(again)[2])
         conditions.append(
             ConditionResult(
                 key=key,
                 label=label,
-                passed=passes(result),
+                passed=passed,
                 distance_m=result.distance_m,
                 relative_distance=result.distance_m / reference,
                 analysis=result,
                 run=_save(run, out_dir, key),
                 runs=repeats,
                 passes=count if repeats > 1 else None,
+                tracking=tracking,
             )
         )
 
@@ -395,6 +405,9 @@ def run_checkup(
         condition(f"battery_{volts:g}V", f"{volts:g} V battery (7.4 V is full)", battery_v=volts)
     for kilos in levels.payloads_kg:
         condition(f"payload_{kilos:g}kg", f"Carrying {kilos:g} kg", payload_kg=kilos)
+    # Does it do what it is told: turn, step sideways, stop and walk on, speed up.
+    for maneuver, label in MANEUVERS.items() if walks and info.base == "free" else ():
+        condition(f"command_{maneuver}", label, maneuver=maneuver)
 
     result = Checkup(
         robot=robot,
@@ -424,6 +437,7 @@ def run_checkup(
 
 #: What makes two saved runs "the same test" (the app pairs runs on the same fields).
 TWIN_FIELDS = (
+    "maneuver",
     "physics",
     "start_noise_rad",
     "repeat",
@@ -451,6 +465,7 @@ _SAVED_BEFORE = {
     "start_noise_rad": 0.0,
     "repeat": 0,
     "physics": None,
+    "maneuver": None,
 }
 
 
@@ -525,5 +540,5 @@ def planned_steps(robot: str) -> int:
     for policy in info.policies:
         shoves = len(levels.shoves_n) + len(DIRECTIONS) * len(levels.shoves_n[1::2])
         per_policy = 1 + shoves + len(levels.batteries_v) + len(levels.payloads_kg)
-        total += per_policy + (len(levels.grips) if policy.walks else 0)
+        total += per_policy + (len(levels.grips) + len(MANEUVERS) if policy.walks else 0)
     return total

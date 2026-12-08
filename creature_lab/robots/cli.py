@@ -952,6 +952,142 @@ def train_next_command(
         console.print(f"JSON: {json_out}")
 
 
+@robots_app.command("weakest")
+def weakest_command(
+    robot: Annotated[str, typer.Argument(help="a built-in robot (robots list) or one you added")],
+    policy: Annotated[
+        str | None, typer.Option("--policy", help="The policy (default: the robot's own).")
+    ] = None,
+    out: Annotated[
+        Path | None, typer.Option("--out", help="Output folder (default: outputs/weakest/...).")
+    ] = None,
+    max_n: Annotated[
+        float | None,
+        typer.Option(
+            "--max", help="The strongest shove tried, in N (default: twice the ladder's)."
+        ),
+    ] = None,
+    motors: Annotated[
+        bool,
+        typer.Option(
+            "--motors/--no-motors",
+            help="Also find how weak each motor can get before it cannot walk (slower).",
+        ),
+    ] = False,
+    yes: Annotated[bool, typer.Option("--yes", help="Accept the license notice.")] = False,
+) -> None:
+    """Find the weakest point: the smallest shove that topples the policy, from eight directions
+    at four moments of the stride (a push-recovery map), saved as two regression tests. With
+    --motors, the least share of each motor's torque it can walk with."""
+    from creature_lab.robots.analysis import joint_text
+    from creature_lab.robots.weakest import (
+        direction_words,
+        motor_margins,
+        push_map,
+        push_map_svg,
+        save_weakest_tests,
+    )
+
+    key = _robot_arg(robot)
+    info = robot_info(key)
+    _require_extra()
+    _ensure_downloaded(key, yes)
+    if info.base == "fixed":
+        console.print(f"[red]{info.title} is bolted down: it is not shoved over.[/red]")
+        raise typer.Exit(code=2)
+    chosen = policy or info.default_policy
+    try:
+        info.policy(chosen)
+    except KeyError as error:
+        console.print(f"[red]{escape(str(error.args[0]))}[/red]")
+        raise typer.Exit(code=2) from error
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    folder = out or Path("outputs") / "weakest" / f"{robot}-{chosen}-{stamp}"
+    found = push_map(key, chosen, max_n=max_n, progress=lambda m: console.print(f"  {m}"))
+    folder.mkdir(parents=True, exist_ok=True)
+    table = Table(
+        title=f"{info.title} · {info.policy(chosen).title}: smallest shove that topples it"
+    )
+    table.add_column("Shoved")
+    for phase_at in sorted({cell.push_at_s for cell in found.cells}):
+        table.add_column(f"at {phase_at:.2f} s", justify="right")
+    for angle in sorted({cell.angle_deg for cell in found.cells}):
+        row = [direction_words(angle)]
+        for cell in sorted(
+            (c for c in found.cells if c.angle_deg == angle), key=lambda c: c.push_at_s
+        ):
+            row.append("none" if cell.fell_n is None else f"{cell.fell_n:.0f} N")
+        table.add_row(*row)
+    console.print(table)
+    console.print(escape(found.summary()))
+    data = found.to_dict()
+    tests = save_weakest_tests(found, folder)
+    if motors:
+        margins = motor_margins(key, chosen, progress=lambda m: console.print(f"  {m}"))
+        data["motors"] = [{"joint": m.joint, "needs": m.needs} for m in margins]
+        motor_table = Table(title="How weak each motor can get before it cannot walk 10 s")
+        motor_table.add_column("Motor")
+        motor_table.add_column("Needs at least", justify="right")
+        for margin in margins:
+            motor_table.add_row(joint_text(margin.joint), f"{margin.needs:.0%} of its torque")
+        console.print(motor_table)
+    (folder / "push_map.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    (folder / "push_map.svg").write_text(push_map_svg(found), encoding="utf-8")
+    console.print(f"Map: [bold]{folder / 'push_map.svg'}[/bold]")
+    for test in tests:
+        console.print(f"Test: [bold]{test}[/bold]")
+
+
+@robots_app.command("hardware")
+def hardware_command(
+    results: Annotated[
+        Path, typer.Argument(help="A check-up folder (checkup.json), or one holding policies.")
+    ],
+    policy: Annotated[
+        str | None, typer.Option("--policy", help="The policy, when the folder holds several.")
+    ] = None,
+    json_out: Annotated[
+        Path | None, typer.Option("--json", help="Also write the result as JSON.")
+    ] = None,
+    fail_on_risk: Annotated[
+        bool, typer.Option("--fail-on-risk", help="For CI: exit 1 when any item is a risk.")
+    ] = False,
+) -> None:
+    """Ready for hardware? From a check-up's runs of normal walking: joints at their end stops,
+    motors at their torque limit, motor heat, chatter, joint speed, landing force, and the cost of
+    transport. Reads saved results only."""
+    from creature_lab.robots.compare import CompareError, find_checkup
+    from creature_lab.robots.hardware import hardware_check
+
+    try:
+        check = hardware_check(find_checkup(results, policy))
+    except (CompareError, FileNotFoundError) as error:
+        console.print(f"[red]error:[/red] {escape(str(error))}")
+        raise typer.Exit(code=2) from error
+    colour = {"ok": "green", "check": "yellow", "risk": "red", "info": "dim"}
+    table = Table(title=f"{check.robot.replace('_', ' ')} · {check.policy}: ready for hardware?")
+    for column in ("", "Item", "Worst", "Where"):
+        table.add_column(column)
+    for item in check.items:
+        table.add_row(
+            f"[{colour[item.status]}]{item.status}[/{colour[item.status]}]",
+            item.title,
+            item.value,
+            escape(item.where),
+        )
+    console.print(table)
+    console.print(f"[bold]{escape(check.verdict)}[/bold]")
+    for item in check.items:
+        if item.status in ("check", "risk"):
+            console.print(f"  {item.title}: {escape(item.rule)}")
+    if json_out is not None:
+        json_out.parent.mkdir(parents=True, exist_ok=True)
+        json_out.write_text(json.dumps(check.to_dict(), indent=2) + "\n", encoding="utf-8")
+        console.print(f"JSON: {json_out}")
+    if fail_on_risk and any(item.status == "risk" for item in check.items):
+        raise typer.Exit(code=1)
+
+
 @robots_app.command("physics-check")
 def physics_check_command(
     results: Annotated[
@@ -1230,6 +1366,14 @@ def try_command(
     out: Annotated[
         Path | None, typer.Option("--out", help="Save the run (robot_run.json + states.npz).")
     ] = None,
+    maneuver: Annotated[
+        str | None,
+        typer.Option(
+            "--maneuver",
+            help="Change the command two seconds in: turn_left, turn_right, sidestep_left, "
+            "sidestep_right, stop_and_go or speed_up; says how much of it the robot did.",
+        ),
+    ] = None,
     json_out: Annotated[
         Path | None,
         typer.Option(
@@ -1266,11 +1410,14 @@ def try_command(
             payload_kg=payload,
             delay_ms=delay,
             terrain=terrain,
+            **({"maneuver": maneuver} if maneuver else {}),
         )
     except (KeyError, PluginError, ValidationError) as error:
         text = error.args[0] if isinstance(error, KeyError) and error.args else error
         console.print(f"[red]{escape(str(text))}[/red]")
         raise typer.Exit(code=2) from error
+    from creature_lab.robots.tracking import measure_tracking
+
     if json_out is not None:
         from creature_lab import VERSION
         from creature_lab.mcp_server import _analysis
@@ -1282,6 +1429,11 @@ def try_command(
             "policy": run.scenario.policy,
             "scenario": run.scenario.model_dump(mode="json"),
             **_analysis(why),
+            "tracking": (
+                None
+                if (found := measure_tracking(run, why.fall_time_s if why.fell else None)) is None
+                else found.model_dump()
+            ),
             "run_folder": str(out) if out is not None else None,
         }
         text = json.dumps(payload, indent=2) + "\n"
@@ -1290,8 +1442,11 @@ def try_command(
             return
         json_out.parent.mkdir(parents=True, exist_ok=True)
         json_out.write_text(text, encoding="utf-8")
-    color = "green" if not why.fell else "red"
+    tracking = measure_tracking(run, why.fall_time_s if why.fell else None)
+    color = "green" if not why.fell and (tracking is None or tracking.passed) else "red"
     lines = [f"[bold {color}]{why.verdict}[/bold {color}]"]
+    if tracking is not None:
+        lines.append(escape(tracking.text))
     if why.cause_text:
         lines.append(why.cause_text)
     console.print(Panel("\n".join(lines), title=f"{robot_info(key).title} · {run.scenario.policy}"))
@@ -1555,6 +1710,14 @@ def watch_command(
     interval: Annotated[
         float, typer.Option("--interval", help="Seconds between looks at the folder.")
     ] = 30.0,
+    tensorboard: Annotated[
+        Path | None,
+        typer.Option(
+            "--tensorboard",
+            help="Also write each checkpoint's pass rate and cases as TensorBoard scalars to this "
+            "folder (point TensorBoard at it beside the training run's logs).",
+        ),
+    ] = None,
     yes: Annotated[bool, typer.Option("--yes", help="Accept the license notice.")] = False,
 ) -> None:
     """Test every checkpoint a training run exports, and say which to keep.
@@ -1586,6 +1749,7 @@ def watch_command(
             once=once,
             interval_s=interval,
             progress=lambda m: console.print(f"  {m}"),
+            tensorboard=tensorboard,
         )
     except KeyboardInterrupt:
         from creature_lab.robots.watch import read_history

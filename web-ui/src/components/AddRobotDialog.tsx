@@ -26,6 +26,7 @@ interface Props {
 export function AddRobotDialog({ onAdded, onCancel }: Props) {
   const [have, setHave] = useState<Have>("model");
   const [path, setPath] = useState("");
+  const [trainedIn, setTrainedIn] = useState("");
   const [busy, setBusy] = useState<"check" | "add" | null>(null);
   const [report, setReport] = useState<PackReport | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -50,7 +51,8 @@ export function AddRobotDialog({ onAdded, onCancel }: Props) {
     setBusy(kind);
     setProblem(null);
     try {
-      const found = kind === "check" ? await api.checkRobotFolder(path) : await api.addRobotFolder(path);
+      const run = have === "policy" && trainedIn.trim() ? trainedIn.trim() : undefined;
+      const found = kind === "check" ? await api.checkRobotFolder(path, run) : await api.addRobotFolder(path, run);
       if (kind === "add" && found.added && found.key) {
         onAdded(found.key);
         return;
@@ -66,7 +68,7 @@ export function AddRobotDialog({ onAdded, onCancel }: Props) {
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (busy || !path.trim()) return;
+    if (busy || (!path.trim() && !trainedIn.trim())) return;
     void run(report?.ok ? "add" : "check");
   };
 
@@ -106,9 +108,11 @@ export function AddRobotDialog({ onAdded, onCancel }: Props) {
         )}
         {have === "policy" && (
           <p className="lede" data-testid="have-policy">
-            Point Creature Lab at a <strong>robot pack</strong>: a folder with the model, the ONNX policy and a{" "}
-            <code>robot.toml</code> that gives the joint order and what the policy is told. From an mjlab run,{" "}
-            <code>creature-lab robots init my_pack --run RUN_FOLDER</code> writes one. Its check-up shoves it{" "}
+            Give your robot&apos;s URDF or MuJoCo model and <strong>where its policy was trained</strong>: an Isaac
+            Lab run folder (it reads <code>params/env.yaml</code> and the exported policy), or a unitree_rl_gym
+            deploy config (<code>.yaml</code>, which names its own model). Creature Lab writes the{" "}
+            <code>robot.toml</code> from them: the observations, gains, default pose and joint order. Or give a
+            robot pack you already have (a folder with <code>robot.toml</code>). Its check-up shoves it{" "}
             <strong>while it walks</strong>; if it will not walk, <code>creature-lab robots doctor</code> finds the
             setting that stops it.{" "}
             <a href={GUIDE} target="_blank" rel="noopener noreferrer">
@@ -129,7 +133,9 @@ export function AddRobotDialog({ onAdded, onCancel }: Props) {
         {have !== "checkpoint" && (
           <>
             <label className="field">
-              <span>{have === "model" ? "Model file on this computer" : "Pack folder on this computer"}</span>
+              <span>
+                {have === "model" ? "Model file on this computer" : "Model file, or a robot pack's folder"}
+              </span>
               <input
                 ref={input}
                 type="text"
@@ -141,6 +147,24 @@ export function AddRobotDialog({ onAdded, onCancel }: Props) {
                 aria-describedby="add-robot-note"
               />
             </label>
+            {have === "policy" && (
+              <label className="field">
+                <span>Where it was trained (optional)</span>
+                <input
+                  type="text"
+                  value={trainedIn}
+                  onChange={(e) => {
+                    setTrainedIn(e.target.value);
+                    setReport(null);
+                    setProblem(null);
+                  }}
+                  placeholder="logs/rsl_rl/go2_flat/2026-12-01_10-00-00  or  deploy_mujoco/configs/g1.yaml"
+                  spellCheck={false}
+                  autoComplete="off"
+                  aria-label="Where it was trained: an Isaac Lab run folder or a unitree_rl_gym deploy config"
+                />
+              </label>
+            )}
             <p id="add-robot-note" className="muted small">
               Only add files you trust: Creature Lab opens the model, its meshes and any policy files.
             </p>
@@ -206,7 +230,7 @@ export function AddRobotDialog({ onAdded, onCancel }: Props) {
               {report?.title ? `Add ${report.title}` : "Add this robot"}
             </button>
           ) : (
-            <button type="submit" className="primary" disabled={busy !== null || !path.trim()}>
+            <button type="submit" className="primary" disabled={busy !== null || (!path.trim() && !trainedIn.trim())}>
               Check it
             </button>
           )}

@@ -9,13 +9,11 @@ already shipped.
 
 | Item | Status | Notes |
 | --- | --- | --- |
-| A policy that reads past observations cannot be wired | Open | Packs build one observation per control step. A policy with an observation history (`history_length` in Isaac Lab or rsl_rl) is named as unsupported by `init --isaaclab`; stacking past terms is not built yet. |
-| Isaac Lab's height scan, term clipping and observation noise | Open | `init --isaaclab` names `height_scan` as unsupported (Isaac Lab subtracts an offset and clips it, unlike mjlab's, which packs support), notes a clipped term, and runs without training noise. Flat-ground and blind policies wire fully. |
-| Actuator models beyond PD with a torque limit | Accepted | A DCMotor's torque-speed curve and an actuator's command delay are noted in the drafted `robot.toml`, not modelled; the check-up's late-command tests add delays. Learned actuator networks are named as unsupported. |
-| The check-up walks straight ahead at one command | Open | Turning, sidestepping, stopping and changes of command are not tested yet; a policy can pass every test here and still track commands badly. |
+| History stacked by a custom policy class | Open | Observation history in Isaac Lab and mjlab (`history_length` per term or group) is wired; a policy whose own network stacks past steps (`history_length` in `agent.yaml`, as NaVILA's Go2 policy does) is named as unsupported, since the order it stacks them in is its own. |
+| Observation noise from training | Accepted | Policies run without the noise they were trained with; the sandbox's noise techniques add it when wanted. |
+| Motor models beyond PD with a torque limit | Accepted | A DCMotor's torque-speed curve and an actuator's command delay are noted in the drafted `robot.toml`, not modelled; the check-up's late-command tests add delays. Learned actuator networks are named as unsupported. |
 | MuJoCo on the CPU only, at 50 Hz control | Accepted | `robots physics-check` reruns cases with other MuJoCo settings (physics step, contact stiffness, friction cones), not other engines. `physics_dt` must divide 0.02 s. |
 | An imported robot's standing pose is assumed | Open | `robots import` starts every joint at zero, or mid-range where zero is outside its range, so a quadruped such as the Go2 crouches. Set the real pose in `robot.toml`, or with *Play live*'s *Save this pose*; `init --isaaclab` and `--deploy` write the trained pose. |
-| `--isaaclab` and `--deploy` are in the terminal only | Open | The app's *Add your own robot* takes a model, a pack folder or a checkpoint; a pack drafted in the terminal can then be added in the app. |
 | MCP tools ignore arguments they do not know | Open | A misspelt argument (`force_n` for `push_n`) runs the case without it instead of failing. |
 | Microduck's meshes are CC BY-NC-SA | Accepted | They are downloaded to your machine and never bundled; pictures and videos of them must carry the credit and stay non-commercial. |
 

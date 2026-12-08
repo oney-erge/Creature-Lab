@@ -103,6 +103,8 @@ class JointSpec(StrictModel):
     kd: float | None = Field(default=None, ge=0)
     #: Torque at which the motor is "at its limit"; read from the model when left out.
     torque_limit: float | None = Field(default=None, gt=0)
+    #: The motor's top speed in rad/s, when known (the hardware check compares against it).
+    velocity_limit: float | None = Field(default=None, gt=0)
     #: This joint's own action scale, when it differs from the pack's ``action_scale``.
     action_scale: float | None = Field(default=None, gt=0)
 
@@ -136,6 +138,14 @@ class ObservationTerm(StrictModel):
     max_distance_m: float | None = Field(default=None, gt=0)
     #: ``height_scan`` only: the body the grid is centred on and turns with (default: the trunk).
     body: str | None = None
+    #: Subtracted from the term's values before clipping and scaling (Isaac Lab's height scan
+    #: subtracts 0.5 m).
+    offset: float = 0.0
+    #: Clip the values to this range (after the offset, before the scale), as the policy was
+    #: trained.
+    clip: tuple[float, float] | None = None
+    #: How many control steps of this term the policy reads, oldest first (1: only the latest).
+    history: int = Field(default=1, ge=1, le=64)
 
     @property
     def scan_points(self) -> np.ndarray:
@@ -407,12 +417,14 @@ def _term_width(
         "last_action": joints,
     }
     if term.term in fixed:
-        return fixed[term.term]
-    if term.term == "command":
-        return term.size or 3
-    if term.term == "height_scan":
-        return len(term.scan_points)
-    return (sensor_widths or {}).get(term.sensor or "")
+        width = fixed[term.term]
+    elif term.term == "command":
+        width = term.size or 3
+    elif term.term == "height_scan":
+        width = len(term.scan_points)
+    else:
+        width = (sensor_widths or {}).get(term.sensor or "")
+    return None if width is None else width * term.history
 
 
 @dataclass(frozen=True)

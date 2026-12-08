@@ -9,6 +9,11 @@ uv run creature-lab robots watch logs/rsl_rl/g1/2026-12-06_10-00-00 \
   --robot unitree-g1-29dof --against standard --tests tests/robot
 ```
 
+Add `--tensorboard DIR` to see robustness beside the reward: each checkpoint's share of the suite
+passed (`creature_lab/pass_rate`) and each case as 1 or 0 (`creature_lab/case/...`) are written as
+TensorBoard scalars at its training iteration (no TensorBoard needed to write them). Point
+TensorBoard at the run's log folder and this one together.
+
 It looks in the run folder for exported policies (`.onnx`, up to two folders down; in a run that
 exports none, as legged_gym, unitree_rl_gym and Isaac Lab runs with rsl_rl, its training checkpoints
 `model_<iteration>.pt`, read without PyTorch), adds each new

@@ -47,6 +47,15 @@ export interface PolicySummary {
   conditions: ConditionRow[];
   /** What its failures suggest changing in training (advice.py); absent in older exports. */
   trainNext?: TrainAdvice[];
+  /** Ready for hardware? (hardware.py); absent in older exports. */
+  hardware?: HardwareReport | null;
+}
+
+/** What a policy's normal walking would ask of the real joints, motors and feet. */
+export interface HardwareReport {
+  verdict: string;
+  missing: string;
+  items: { key: string; title: string; status: string; value: string; where: string; rule: string }[];
 }
 
 /** One change to try in training, with the setting per framework. */
@@ -208,6 +217,8 @@ export interface RunCard {
    * shows. */
   causeWords?: string | null;
   verdict: string;
+  /** For a change of command: whether it did at least half of what it was asked, and how much. */
+  tracking?: { passed: boolean; share: number } | null;
   fallAt: number | null;
   recoveredAt: number | null;
   distance: number;

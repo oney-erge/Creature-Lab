@@ -62,6 +62,8 @@ puts them elsewhere.
 | `diagnose_policy` | Why a walking policy does not walk: walks the pack, then again with one suspected mistake corrected at a time, and names the one change that works ([guide](ROBOT_PACKS.md)). |
 | `save_regression_test` | A run saved as a regression test: the case, a pass rule and what the run did ([guide](REGRESSION_TESTS.md)). |
 | `run_regression_test` | A saved test rerun on a policy or checkpoint: pass, fixed, fail, regression, still_failing or inconclusive, with the reasons. |
+| `find_weakest_point` | The smallest shove that topples a policy, by direction and moment of the stride (a push map), with the weakest case saved as two regression tests. A minute or two. |
+| `hardware_check` | Ready for hardware? From a check-up's runs of normal walking: end stops, torque, heat, chatter, speed, landing force, cost of transport. |
 | `add_checkpoint` | A policy file of yours (`.onnx`, or a PyTorch `.pt` read without PyTorch) added to a robot so tests can run it; `notes` warns about an ONNX export whose memory restarts every step. |
 | `list_plugins` | The loaded disturbances, techniques and fall rules, with their settings. |
 | `plugin_template`, `plugin_folders`, `reload_plugins` | How to write a plug-in, where plug-in files are loaded from, and loading them again after a file is written. |

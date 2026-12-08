@@ -16,6 +16,9 @@
 | **Within noise**, **beyond chance** | Whether a change between two policies could be chance, by Fisher's exact test on the counts. `--phases` and `--repeats` give every row enough runs to tell. |
 | **Fragile** | A verdict that changes when the same case is simulated another reasonable way (`robots physics-check`): it says more about the simulator than about the policy. |
 | **Train next** | What a check-up's failures suggest changing in training, with the setting named for mjlab, Isaac Lab and legged_gym. |
+| **Maneuver**, **tracking** | A change of command partway through a run (turn, sidestep, stop and go, speed up), and how much of it the robot did. |
+| **Weakest point**, **push map** | The smallest shove that topples the policy, searched by direction and moment of the stride; the map is that limit for every direction. |
+| **Ready for hardware?** | Whether its normal walking would be safe for the real joints, motors and feet: end stops, torque, heat, chatter, speed, landing force. |
 | **Plug-in** | Your own Python: a disturbance (on the world), a technique (around the policy) or a fall rule (more evidence). See the [sandbox](SANDBOX.md). |
 
 ## The classic lab: creatures from JSON

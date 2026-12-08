@@ -241,3 +241,56 @@ def test_the_physics_check_reruns_every_saved_run(cache, tmp_path):
     assert all(set(case.others) == set(VARIANTS) for case in check.cases)
     assert check.to_dict()["schema_id"] == "creature-lab.physics-check/1"
     assert "verdicts hold" in check.summary() or "All" in check.summary()
+
+
+def test_the_weakest_point_is_found_and_kept_as_two_tests(cache, tmp_path):
+    pytest.importorskip("onnxruntime")
+    from creature_lab.robots.recipe import parse_test
+    from creature_lab.robots.weakest import push_map, push_map_svg, save_weakest_tests
+
+    _registered_example(tmp_path)
+    found = push_map("stick_biped", "stand", max_n=80.0, directions=(0, 90), phases=1)
+
+    assert len(found.cells) == 2
+    weakest = found.weakest
+    assert weakest is not None and 0 < weakest.stood_n < weakest.fell_n <= 80.0
+    assert weakest.fell_n - weakest.stood_n <= 0.05 * weakest.fell_n  # halved down to ~4%
+    assert "Weakest point" in found.summary()
+    assert "<svg" in push_map_svg(found) and "the smallest shove that topples it" in push_map_svg(
+        found
+    )
+    tests = save_weakest_tests(found, tmp_path / "weakest")
+    names = sorted(path.name for path in tests)
+    assert names == ["weakest_falls.test.json", "weakest_holds.test.json"]
+    holds = parse_test((tmp_path / "weakest" / "weakest_holds.test.json").read_text("utf-8"))
+    assert holds.reference is not None and holds.reference.measured.outcome != "fell"
+
+
+def test_ready_for_hardware_judges_normal_walking(cache, tmp_path):
+    pytest.importorskip("onnxruntime")
+    from creature_lab.robots.checkup import run_checkup
+    from creature_lab.robots.hardware import hardware_check
+
+    _registered_example(tmp_path)
+    run_checkup("stick_biped", "stand", tmp_path / "out", phases=1)
+    check = hardware_check(tmp_path / "out")
+
+    keys = {item.key for item in check.items}
+    assert {"end_stops", "saturation", "heat", "chatter", "speed"} <= keys
+    assert all(item.status in ("ok", "check", "risk", "info") for item in check.items)
+    assert check.to_dict()["schema_id"] == "creature-lab.hardware-check/1"
+    assert check.verdict
+
+
+def test_tensorboard_events_round_trip(tmp_path):
+    from creature_lab.robots.tensorboard import EventWriter, iteration, read_scalars
+
+    writer = EventWriter(tmp_path / "tb")
+    writer.scalars(1500, {"creature_lab/pass_rate": 0.75, "creature_lab/case/shove": 1.0})
+    writer.scalars(1600, {"creature_lab/pass_rate": 0.5})
+    found = read_scalars(writer.path)
+    assert [step for step, _ in found] == [1500, 1600]
+    assert found[0][1]["creature_lab/pass_rate"] == pytest.approx(0.75)
+    assert found[0][1]["creature_lab/case/shove"] == pytest.approx(1.0)
+    assert iteration("model_1500", 3) == 1500 and iteration("step_01400", 3) == 1400
+    assert iteration("export", 3) == 3

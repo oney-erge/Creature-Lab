@@ -130,6 +130,12 @@ uv run creature-lab validate examples/tripod.json --task examples/crawl_forward.
   constructed). Isaac Lab orders joints breadth first through the robot's tree; keep that
   explicit. `creature_lab/robots/physics.py` reruns a check-up's saved runs under other physics
   settings (`Scenario.physics`, applied in `rollout.MujocoRobot._other_physics`).
+- `creature_lab/robots/tracking.py` (numpy only) gives a maneuver's command over time and scores a
+  run against it; `weakest.py` searches for the smallest toppling shove and each motor's margin;
+  `hardware.py` (numpy only) judges saved runs of normal walking against the hardware;
+  `tensorboard.py` writes TensorBoard event files by hand (no TensorBoard dependency). The
+  reusable GitHub Action lives in `actions/robot-test/` and is audited by zizmor with the
+  workflows.
 - `creature_lab/robots/advice.py` (no simulator: it reads `checkup.json` only) turns a check-up's
   failures into what to change in training, named for mjlab, Isaac Lab and legged_gym. Check a
   framework's setting names against its source before adding or renaming one.
