@@ -1279,7 +1279,14 @@ code {
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
-  max-width: calc(100% - 140px);
+  max-width: calc(50% - 21px);
+}
+/* Each half its own: a long outcome ("Pushed over, stayed down") wraps instead of covering the
+   robot's name. */
+.pair .hud.tr {
+  max-width: calc(50% - 21px);
+  text-align: right;
+  border-radius: 14px;
 }
 .pair .hud.lite {
   top: 86px;

@@ -94,7 +94,7 @@ comparison called changes that were within the noise. 0.9.0 also carries the fix
   named like the robot's own policy (Unitree's `motion.pt`) is numbered instead of refused. A
   small robot's weakest point and push map keep a decimal ("6.2 N, it stood 6.0 N") and its map is
   drawn to its own scale. The demo's links wrap on a phone, and it no longer asks for a missing
-  file.
+  file. Side by side, a long outcome ("Pushed over, stayed down") no longer covers the robot's name.
 - **MCP tools refuse arguments they do not know** (a misspelt one was silently dropped).
 - **`robots watch`** follows a run's rsl_rl checkpoints (`model_N.pt`) when it exports no ONNX.
 - **Smaller things.** `creature-lab --version`; `robots try --json` for scripts and notebooks;
