@@ -96,6 +96,14 @@ def _record_class(name: str) -> type[Record]:
     return _CLASSES[name]
 
 
+class _StateDict(dict):
+    """An OrderedDict as ``torch.save`` writes a ``state_dict()``: its items, then a BUILD that sets
+    ``_metadata`` (version numbers per module), which is kept aside and never used."""
+
+    def __setstate__(self, state) -> None:
+        self.__dict__["metadata"] = state
+
+
 class _Storage:
     def __init__(self, name: str) -> None:
         self.name = name
@@ -110,7 +118,7 @@ class _Unpickler(pickle.Unpickler):
 
     def find_class(self, module: str, name: str):  # noqa: D102 - never imports anything
         if module == "collections" and name == "OrderedDict":
-            return dict
+            return _StateDict
         if module == "torch._utils" and name in ("_rebuild_tensor_v2", "_rebuild_tensor"):
             return self._rebuild_tensor
         if module == "torch._utils" and name == "_rebuild_parameter":
@@ -248,6 +256,7 @@ def policy_layers(path: Path) -> Layers:
         layers.source = "rsl_rl checkpoint" + (
             f" (iteration {iteration})" if isinstance(iteration, int) else ""
         )
+        _run_activation(layers, Path(path))
         return layers
     if isinstance(obj, dict) and obj and all(isinstance(v, np.ndarray) for v in obj.values()):
         layers = _from_state_dict(obj, name)
@@ -414,3 +423,38 @@ def _from_state_dict(state: dict, name: str) -> Layers:
             _set_normalizer(layers, norm, None, name)
             break
     return layers
+
+
+#: rsl_rl's activation names (``agent.yaml``'s ``policy.activation``) and the module each is.
+_RSL_ACTIVATIONS = {
+    "elu": "ELU",
+    "relu": "ReLU",
+    "tanh": "Tanh",
+    "selu": "SELU",
+    "lrelu": "LeakyReLU",
+    "leaky_relu": "LeakyReLU",
+    "sigmoid": "Sigmoid",
+    "silu": "SiLU",
+    "swish": "SiLU",
+    "softsign": "Softsign",
+}
+
+
+def _run_activation(layers: Layers, path: Path) -> None:
+    """A checkpoint inside an Isaac Lab run: ``params/agent.yaml`` says the actor's activation,
+    so nothing needs assuming."""
+    agent = path.parent / "params" / "agent.yaml"
+    if not agent.is_file() or len(layers.linear) < 2:
+        return
+    try:
+        from creature_lab.robots.isaaclab import read_yaml
+
+        activation = (read_yaml(agent).get("policy") or {}).get("activation")
+    except Exception:  # an unreadable agent.yaml leaves the assumption stated
+        return
+    kind = _RSL_ACTIVATIONS.get(str(activation).lower())
+    if kind is None:
+        return
+    layers.linear = [(w, b, kind if act is not None else None) for w, b, act in layers.linear]
+    layers.assumed = [line for line in layers.assumed if "ELU between" not in line]
+    layers.source += f", {activation} from params/agent.yaml"

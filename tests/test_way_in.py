@@ -209,3 +209,35 @@ def test_version_and_a_run_as_json(cache, tmp_path):
     payload = json.loads(result.stdout)
     assert payload["schema_id"] == "creature-lab.try/1" and payload["robot"] == "stick_biped"
     assert {"outcome", "verdict", "evidence", "scenario"} <= set(payload)
+
+
+def test_other_physics_is_its_own_test_and_the_nominal_hash_holds(cache, tmp_path):
+    pytest.importorskip("onnxruntime")  # the example pack's policy is an ONNX file
+    from creature_lab.robots.api import run_scenario
+    from creature_lab.robots.types import Scenario
+
+    _registered_example(tmp_path)
+    nominal = Scenario(robot="stick_biped", policy="stand", seconds=1.0)
+    halved = nominal.model_copy(update={"physics": "half_step"})
+    assert nominal.digest() == Scenario(robot="stick_biped", policy="stand", seconds=1.0).digest()
+    assert halved.digest() != nominal.digest()
+
+    plain, fine = run_scenario(nominal), run_scenario(halved)
+    assert fine.provenance["physics_dt_s"] == pytest.approx(plain.provenance["physics_dt_s"] / 2)
+    assert len(fine.time) == len(plain.time)  # the policy still acts every 20 ms
+
+
+def test_the_physics_check_reruns_every_saved_run(cache, tmp_path):
+    pytest.importorskip("onnxruntime")
+    from creature_lab.robots.checkup import run_checkup
+    from creature_lab.robots.physics import VARIANTS, physics_check
+
+    _registered_example(tmp_path)
+    run_checkup("stick_biped", "stand", tmp_path / "out", phases=1)
+    check = physics_check(tmp_path / "out")
+
+    saved = list((tmp_path / "out" / "runs").glob("*/robot_run.json"))
+    assert len(check.cases) == len(saved) > 0
+    assert all(set(case.others) == set(VARIANTS) for case in check.cases)
+    assert check.to_dict()["schema_id"] == "creature-lab.physics-check/1"
+    assert "verdicts hold" in check.summary() or "All" in check.summary()

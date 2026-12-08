@@ -780,13 +780,16 @@ changes were beyond chance.
 
 Next, in order, for the junior and senior roboticist:
 
-1. **Read an Isaac Lab run** (`params/env.yaml`, `agent.yaml`): observation terms and scales, the
-   joint order (Isaac Lab orders joints by its own tree, not the URDF's), actuator gains, default
-   pose, decimation. The largest way-in gap left: an Isaac Lab policy still needs its
-   observation lines written by hand.
-2. **Is it the simulator?** Rerun each failing and borderline case with the physics step halved,
-   softer and harder contacts and an elliptic friction cone; a verdict that flips is marked
-   fragile. The senior's question about any sim result.
+1. **Read an Isaac Lab run.** Built (branch `agent/isaac-lab-and-physics`): `robots init FOLDER
+   --isaaclab RUN` reads `params/env.yaml` (terms, scales, gains, limits, pose, Isaac Lab's
+   breadth-first joint order) and names what a pack cannot run. On two public Isaac Lab Go2 runs
+   (felipemohr/IsaacLab-Quadruped-Tasks, MIT) the flat policy walked first time on Unitree's own
+   URDF; the rough-ground policy beat it on stairs and ramps (p = 0.01) and lost to it on side
+   shoves and 40 ms delays. Not yet: Isaac Lab's `height_scan` (it subtracts an offset and clips),
+   term clipping and noise, and doing it from the app.
+2. **Is it the simulator?** Built (same branch): `robots physics-check`; 10 of the G1's 41
+   verdicts are fragile. Not yet: in the report and the app, and `compare` marking a fragile
+   regression.
 3. **The push-recovery map** (from R7): survival by direction, strength and moment of the stride,
    one chart instead of a ladder.
 4. **From an imported robot to training:** a better default standing pose (zero brought into each

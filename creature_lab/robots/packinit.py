@@ -361,9 +361,12 @@ def draft_pack(
     key: str | None = None,
     title: str | None = None,
     deploy: DeployConfig | None = None,
+    isaaclab: Any = None,
 ) -> str:
     """The text of a draft ``robot.toml`` for ``model_path`` and its policies. A unitree_rl_gym
-    ``deploy`` config gives the gains, default pose, scales and observation layout.
+    ``deploy`` config gives the gains, default pose, scales and observation layout; so does an
+    Isaac Lab run (``isaaclab``, from ``isaaclab.read_run``), with the joints in Isaac Lab's
+    breadth-first order.
 
     Paths in the file are written relative to the model's folder, so the model and the policies
     must sit in (or below) the folder the file is saved in.
@@ -407,6 +410,19 @@ def draft_pack(
         and np.all(model.actuator_biastype == mujoco.mjtBias.mjBIAS_AFFINE)
     )
     actuator = "position" if servo else "pd"
+    if isaaclab is not None:
+        if isaaclab.unsupported:
+            raise PackError(
+                [
+                    f"Creature Lab cannot run this policy yet: {line}"
+                    for line in isaaclab.unsupported
+                ]
+            )
+        actuator = "pd"  # Isaac Lab's actuators are PD loops; the model's servos become motors
+        from creature_lab.robots.isaaclab import breadth_first_joints
+
+        ordered = breadth_first_joints(model)
+        todo = [item for item in todo if not item.startswith("joints follow")]
     if deploy is not None:
         actuator = "pd"  # deploy_mujoco.py computes the torque from kps and kds itself
         if len(actuated) != deploy.num_actions:
@@ -430,23 +446,46 @@ def draft_pack(
         "",
         f'model = "{model_path.name}"',
         f'trunk = "{trunk}"',
-        f"physics_dt = {_fmt(deploy.physics_dt if deploy else model.opt.timestep)}",
+        "physics_dt = "
+        + _fmt(
+            deploy.physics_dt if deploy else isaaclab.physics_dt if isaaclab else model.opt.timestep
+        ),
         f'actuator = "{actuator}"',
     ]
-    if deploy is not None and abs(deploy.control_dt - 0.02) > 1e-9:
+    run_dt = deploy.control_dt if deploy else isaaclab.control_dt if isaaclab else None
+    if isaaclab is not None and abs(isaaclab.control_dt - 0.02) > 1e-9:
+        todo.append(
+            f"the policy runs every {isaaclab.control_dt * 1000:g} ms in training; Creature Lab "
+            "controls every 20 ms (50 Hz)"
+        )
+    if deploy is not None and run_dt is not None and abs(deploy.control_dt - 0.02) > 1e-9:
         todo.append(
             f"the policy runs every {deploy.control_dt * 1000:g} ms in {deploy.path.name}; "
             "Creature Lab controls every 20 ms (50 Hz)"
         )
-    scales = [deploy.action_scale] if deploy else meta.action_scale if meta else []
+    if isaaclab is not None and isinstance(isaaclab.action_scale, dict):
+        from creature_lab.robots.isaaclab import value_for
+
+        scales = [value_for(name, isaaclab.action_scale) or 1.0 for name in ordered]
+    elif isaaclab is not None:
+        scales = [float(isaaclab.action_scale)]
+    else:
+        scales = [deploy.action_scale] if deploy else meta.action_scale if meta else []
     # One number for every joint is written once; different ones go on their joints.
     per_joint_scale = len(scales) == len(ordered) > 1 and len(set(scales)) > 1
+    joint_scales = scales if per_joint_scale else []
     if scales and not per_joint_scale:
         lines.append(f"action_scale = {_fmt(scales[0])}")
     elif not per_joint_scale:
         lines.append("action_scale = 0.25  # TODO: target pose = default + action x this")
-    if deploy is not None:
-        lines += [f"walk_command = {_fmt(deploy.command)}", f"gait_period_s = {_DEFAULT_GAIT_S}"]
+    if deploy is not None or isaaclab is not None:
+        command = deploy.command if deploy else isaaclab.command
+        lines += [f"walk_command = {_fmt(command)}"]
+        lines += (
+            [f"gait_period_s = {_DEFAULT_GAIT_S}"]
+            if deploy
+            else [f"gait_period_s = {_DEFAULT_GAIT_S}  # TODO: seconds per stride"]
+        )
     else:
         lines += [
             f"walk_command = {_DEFAULT_COMMAND}"
@@ -479,16 +518,33 @@ def draft_pack(
         if mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, name) >= 0
     }
     for index, name in enumerate(ordered):
-        default = (
-            deploy.default_angles[index]
-            if deploy
-            else meta.default_pos[index]
-            if meta and meta.default_pos
-            else qpos_default.get(name, 0.0)
-        )
+        if isaaclab is not None:
+            from creature_lab.robots.isaaclab import value_for
+
+            found = value_for(name, isaaclab.default_pos)
+            if found is None:
+                todo.append(f"{name}: no default angle in the run matches this joint")
+            default = found if found is not None else 0.0
+        else:
+            default = (
+                deploy.default_angles[index]
+                if deploy
+                else meta.default_pos[index]
+                if meta and meta.default_pos
+                else qpos_default.get(name, 0.0)
+            )
         fields = [f"default = {_fmt(default)}"]
         if actuator == "pd":
-            if deploy is not None:
+            if isaaclab is not None:
+                kp = value_for(name, isaaclab.stiffness)
+                kd = value_for(name, isaaclab.damping)
+                limit = value_for(name, isaaclab.effort_limit)
+                if kp is None or kd is None:
+                    todo.append(f"{name}: no actuator group in the run matches this joint")
+                fields += [f"kp = {_fmt(kp or 0.0)}", f"kd = {_fmt(kd or 0.0)}"]
+                if limit is not None:
+                    fields.append(f"torque_limit = {_fmt(limit)}")
+            elif deploy is not None:
                 fields += [f"kp = {_fmt(deploy.kps[index])}", f"kd = {_fmt(deploy.kds[index])}"]
             elif meta and meta.stiffness and meta.damping:
                 fields += [
@@ -497,12 +553,14 @@ def draft_pack(
                 ]
             else:
                 todo.append(f"{name}: kp and kd are not in the policy; add your training gains")
-        if per_joint_scale and meta:
-            fields.append(f"action_scale = {_fmt(meta.action_scale[index])}")
+        if joint_scales:
+            fields.append(f"action_scale = {_fmt(joint_scales[index])}")
         lines.append(f"{name} = {{ {', '.join(fields)} }}")
 
     lines += ["", "# How the policy's input is put together, in order."]
-    if deploy is not None:
+    if isaaclab is not None:
+        lines += _isaaclab_observation_lines(isaaclab)
+    elif deploy is not None:
         lines += _deploy_observation_lines(deploy, todo)
     elif meta and meta.observation_names:
         lines += _observation_lines(model, meta, len(ordered), todo)
@@ -523,13 +581,72 @@ def draft_pack(
             (
                 f'summary = "Trained with unitree_rl_gym; settings from {deploy.path.name}."'
                 if deploy
+                else f'summary = "Trained with Isaac Lab (run {isaaclab.folder.name})."'
+                if isaaclab
                 else 'summary = "TODO: how this policy was trained"'
             ),
             f'file = "{relative}"',
         ]
+    if isaaclab is not None:
+        spawn = _standing_spawn(model, data, root, ordered, lines)
+        if spawn is not None:
+            at = next(i for i, line in enumerate(lines) if line.startswith("gait_period_s"))
+            lines.insert(at + 1, f"spawn_height_m = {_fmt(spawn)}")
+        lines += ["", "# From the Isaac Lab run:"] + [f"#  - {note}" for note in isaaclab.notes]
+        lines.append(
+            "#  - joints are in Isaac Lab's order (breadth first through the robot's tree); "
+            "if the policy will not walk, `creature-lab robots doctor` tries the model's order"
+        )
     if todo:
         lines += ["", "# Still to do:"] + [f"#  - {item}" for item in todo]
     return "\n".join(lines) + "\n"
+
+
+def _isaaclab_observation_lines(run: Any) -> list[str]:
+    out: list[str] = []
+    for term, scale in run.observation:
+        out += ["[[observation]]", f'term = "{term}"']
+        if scale is not None and scale != 1 and scale != [1.0] * 3:
+            out.append(
+                f"scale = {[float(v) for v in scale] if isinstance(scale, list) else _fmt(scale)}"
+            )
+        out.append("")
+    return out[:-1]
+
+
+def _standing_spawn(model: Any, data: Any, root: int, joints: list[str], lines: list[str]):
+    """The trunk height at which the default pose written above just touches the floor, so the
+    robot starts standing in the pose it was trained in rather than dropping or sinking."""
+    import mujoco
+
+    defaults = {}
+    for line in lines:
+        match = re.match(r"^(\S+) = \{ default = ([-0-9.e]+)", line)
+        if match:
+            defaults[match.group(1)] = float(match.group(2))
+    data.qpos[:] = model.qpos0
+    for name in joints:
+        joint = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, name)
+        if joint >= 0 and name in defaults:
+            data.qpos[model.jnt_qposadr[joint]] = defaults[name]
+    mujoco.mj_forward(model, data)
+    lowest = np.inf
+    for geom in range(model.ngeom):
+        if model.geom_type[geom] == mujoco.mjtGeom.mjGEOM_PLANE or model.geom_bodyid[geom] == 0:
+            continue
+        if model.geom_contype[geom] == 0 and model.geom_conaffinity[geom] == 0:
+            continue  # visual only
+        centre = model.geom_aabb[geom, :3]
+        half = model.geom_aabb[geom, 3:]
+        corners = np.array(
+            [centre + half * np.array([x, y, z]) for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)]
+        )
+        world = corners @ data.geom_xmat[geom].reshape(3, 3).T + data.geom_xpos[geom]
+        lowest = min(lowest, float(world[:, 2].min()))
+    if not np.isfinite(lowest):
+        return None
+    root_q = int(model.jnt_qposadr[model.body_jntadr[root]])
+    return round(float(data.qpos[root_q + 2]) - lowest + 0.005, 4)
 
 
 def _observation_lines(model: Any, meta: Metadata, joints: int, todo: list[str]) -> list[str]:

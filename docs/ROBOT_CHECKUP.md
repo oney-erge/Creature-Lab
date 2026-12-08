@@ -30,6 +30,7 @@ Add `--film` for a 1080p film of the same results (about 5 minutes to encode).
 | `creature-lab robots init FOLDER` | Draft `robot.toml` from your model and policy (see [Bring your own robot](ROBOT_PACKS.md)) |
 | `creature-lab robots validate FOLDER` | Check your own robot and policy, then walk it for ten seconds |
 | `creature-lab robots add FOLDER` / `remove ROBOT` | Add or forget your own robot (see [Bring your own robot](ROBOT_PACKS.md)) |
+| `creature-lab robots physics-check RESULTS` | Rerun the saved runs under other physics settings; say which verdicts change |
 | `creature-lab robots train-next RESULTS` | What the failures suggest changing in training, with the setting in mjlab, Isaac Lab and legged_gym |
 | `creature-lab robots film RESULTS` | Encode the film for an existing results folder |
 | `creature-lab robots loop RESULTS` | The short side-by-side README loop (animated WebP) |
@@ -229,6 +230,20 @@ and `--repeats`. On the G1 (29 joints) this takes about two minutes per policy o
 noisy-gyro technique on that G1 changed ten rows of a plain comparison; with 16 phases and 5
 repeats, two were beyond chance: the 300 N shove (16/16 up, then 11/16; p = 0.04) and the ankle at
 30% strength (5/5 passed, then 0/5; p = 0.01).
+
+### Is it the simulator?
+
+A verdict from one simulator setting can belong to that setting: a foot that catches a step edge
+with one contact stiffness may slide over it with another. `creature-lab robots physics-check
+RESULTS` reruns every run a check-up saved (the baseline, an example of each shove strength that
+held and one that failed, every terrain, motor, floor and load test) four more ways: the physics
+step halved, MuJoCo's contact time constant 1.5 times longer (softer contacts) and 1.5 times
+shorter (stiffer), and elliptic friction cones. A verdict that changes under any of them is marked
+**fragile** (`--json` saves the table; `--fail-on-fragile` exits 1 for CI). On the G1 (29
+joints), 31 of 41 verdicts held under all four; the 10 that did not are the borderline ones (a
+shove at the strength where falls begin, commands 40 ms late, the slipperiest floor, the steepest
+ramp). On an Isaac Lab Go2 policy, 32 of 38 held. A regression in a fragile case is worth a second
+look before it blocks a release.
 
 `--fail-on-regression` is for a training pipeline: it exits **0** for a pass, **1** when a fair
 comparison found a test that got worse, **3** when the comparison is inconclusive, and **2** when

@@ -29,6 +29,43 @@ uv run creature-lab robots remove stick-biped             # forgets it; your fil
 Copy the folder, replace the model and the policy with yours, and edit `robot.toml`.
 `validate` lists every problem in plain words; fix them and run it again.
 
+### Trained with Isaac Lab
+
+An Isaac Lab run keeps everything a pack needs in `params/env.yaml`. Point `init` at the folder
+holding your robot's MuJoCo model (an imported URDF's folder works) and at the run:
+
+```bash
+uv run creature-lab robots import go2.urdf                       # prints the folder it wrote
+uv run creature-lab robots init FOLDER --isaaclab logs/rsl_rl/go2_flat/2026-12-01_10-00-00 --force
+uv run creature-lab robots validate FOLDER
+```
+
+It copies the run's policy into the folder (`exported/policy.onnx`, else `exported/policy.pt`,
+else the newest `model_<iteration>.pt`, all read without PyTorch) and writes, from `env.yaml`: the
+observation terms in order with their scales (`base_lin_vel`, `base_ang_vel`,
+`projected_gravity`, the velocity command, `joint_pos_rel`, `joint_vel_rel`, `last_action`), the
+action scale, the default pose and each actuator group's stiffness, damping and effort limit
+(patterns such as `.*_thigh_joint` resolved joint by joint), the physics step, and a spawn height
+at which the trained pose just stands. The joints are listed in **Isaac Lab's order, breadth first
+through the robot's tree** (all hips, then all thighs, then all calves on a quadruped), which is
+not the order a URDF lists them in; the doctor tries the other orders if the policy will not walk.
+The model's position servos are driven as plain motors with the run's gains (`actuator = "pd"`).
+
+What a pack cannot run yet is named instead of guessed: observation terms from your own
+extension, a policy that reads past observations (`history_length`), learned actuator networks,
+and term modifiers. A DCMotor's torque-speed curve and an actuator's delay are noted in the draft
+(the check-up's late-command tests add delays).
+
+A real example, from two public Isaac Lab runs of the Unitree Go2
+([felipemohr/IsaacLab-Quadruped-Tasks](https://github.com/felipemohr/IsaacLab-Quadruped-Tasks),
+MIT: `go2_blind_flat` and `go2_blind_rough`) on Unitree's own Go2 URDF (unitree_rl_gym, BSD
+3-Clause): `init --isaaclab` wired the flat policy with nothing written by hand, and it walked
+4.6 m in the 10 s trial. Its rsl_rl checkpoint, read without PyTorch, gives its ONNX export's
+actions to within 3e-6. The rough-ground policy added as a checkpoint, both checked up with
+`--phases 16 --repeats 5`: rough-ground training made stairs of 3.3 and 5 cm and a 24° ramp pass
+(0/5 to 5/5, p = 0.01 each), and also made it fall to side shoves from 67 N that the flat policy
+always stood (16/16 to 11/16) and fail with commands 40 ms late (5/5 to 0/5, p = 0.01).
+
 ### Trained with unitree_rl_gym (or legged_gym's deploy step)
 
 unitree_rl_gym keeps everything a pack needs in its deploy config. One command drafts the pack
@@ -266,8 +303,7 @@ observation and the policy's output at each step, which every training framework
 `robots init my-robot --run logs/my-run` drafts `robot.toml` from a training run: it copies the
 run's newest exported policy (`.onnx`, up to two folders down, else its newest `.pt`, such as
 rsl_rl's `model_1500.pt`) into the pack folder and reads its metadata, as mjlab writes it.
-Reading an Isaac Lab run's saved environment settings (`params/env.yaml`) is not built yet, so
-for an Isaac Lab policy `init` leaves the observation lines as TODO.
+For an Isaac Lab run, `--isaaclab RUN` reads its `params/env.yaml` (see above).
 
 ## What is checked
 

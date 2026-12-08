@@ -85,6 +85,11 @@ class Scenario(StrictModel):
     #: run. ``checkup --repeats`` uses it to turn a single run into a count.
     start_noise_rad: float = Field(default=0.0, ge=0.0, le=0.3)
     repeat: int = Field(default=0, ge=0, le=999)
+    #: Another reasonable way to simulate the same test (``physics.py``): the physics step
+    #: halved, softer or stiffer contacts, or elliptic friction cones. None is the robot's own.
+    physics: Literal["half_step", "soft_contacts", "stiff_contacts", "elliptic_friction"] | None = (
+        None
+    )
     title: str = ""
 
     def case_seed(self) -> int:
@@ -143,6 +148,7 @@ _ADDED = {
     "push_angle_deg": None,
     "start_noise_rad": 0.0,
     "repeat": 0,
+    "physics": None,
 }
 
 
