@@ -517,11 +517,20 @@ def _coupled_joints(model: mujoco.MjModel) -> set[int]:
         for wrap in range(start, start + count):
             if model.wrap_type[wrap] == mujoco.mjtWrap.mjWRAP_JOINT:
                 coupled.add(int(model.wrap_objid[wrap]))
+    # A joint with a motor of its own is driven by it even when an equality ties another joint to
+    # it, as in a gear pair (ToddlerBot's hip yaw: a motor on the drive joint, the driven joint
+    # follows). Only the joints that follow are the model's.
+    motored = {
+        int(model.actuator_trnid[a, 0])
+        for a in range(model.nu)
+        if model.actuator_trntype[a] == mujoco.mjtTrn.mjTRN_JOINT
+    }
     for eq in range(model.neq):
         if model.eq_type[eq] == mujoco.mjtEq.mjEQ_JOINT:
-            coupled.update(int(i) for i in model.eq_obj1id[eq : eq + 1])
+            tied = {int(model.eq_obj1id[eq])}
             if model.eq_obj2id[eq] >= 0:
-                coupled.add(int(model.eq_obj2id[eq]))
+                tied.add(int(model.eq_obj2id[eq]))
+            coupled.update(joint for joint in tied if joint not in motored)
     return coupled
 
 
