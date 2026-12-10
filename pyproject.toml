@@ -145,6 +145,10 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["creature_lab"]
 
+[tool.hatch.build.targets.wheel.force-include]
+# Who owns the robot files Creature Lab bundles or downloads, and the disclaimer.
+"THIRD_PARTY_NOTICES.md" = "creature_lab/THIRD_PARTY_NOTICES.md"
+
 [tool.hatch.build.targets.sdist]
 # The 6 MB loop GIFs and the MP4 films live in the repository for the README; the source
 # distribution does not need them.

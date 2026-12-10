@@ -139,9 +139,11 @@ modeled with their gains, torque limits and speed limits (no friction or backlas
 at 50 Hz and the real log comparison has not been checked against a log from a physical robot yet.
 More in [Known issues](https://github.com/oney-erge/Creature-Lab/blob/main/docs/KNOWN_ISSUES.md).
 
-The robot models belong to their makers and are credited where they appear, with their licenses
-([media](https://github.com/oney-erge/Creature-Lab/blob/main/docs/assets/MEDIA_LICENSES.md)).
-Creature Lab is not affiliated with or endorsed by any of them.
+The robot models, meshes and policies belong to their makers, keep their own licenses and are
+provided as they are, with no claim or warranty from Creature Lab. Creature Lab is not affiliated with
+or endorsed by any of them, and its results describe simulations, not real robots and not safety. The
+details are in the
+[third-party notices and disclaimer](https://github.com/oney-erge/Creature-Lab/blob/main/THIRD_PARTY_NOTICES.md).
 
 ## Documentation
 

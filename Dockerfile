@@ -3,7 +3,7 @@ FROM ghcr.io/astral-sh/uv:0.12.5@sha256:e85be844203885286c60ffad8a858d48afb6c5a5
 FROM python:3.11-slim-bookworm@sha256:0bee7276f83efd4a1ee05bbbf4281d95ed28e079220a9457f25a93e3f1e3c31b AS builder
 COPY --from=uv /uv /uvx /bin/
 WORKDIR /app
-COPY pyproject.toml uv.lock README.md LICENSE ./
+COPY pyproject.toml uv.lock README.md LICENSE THIRD_PARTY_NOTICES.md ./
 COPY creature_lab/ ./creature_lab/
 COPY examples/ ./examples/
 RUN uv sync --frozen --no-dev --extra sim --extra viz --extra web --extra robots --no-editable
