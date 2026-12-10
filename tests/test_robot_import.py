@@ -377,3 +377,21 @@ def test_a_joint_without_a_limit_and_a_link_without_mass_are_said_not_fatal(tmp_
     right = next(j for j in result.joints if j.name == "right")
     assert right.torque_limit == 9 and "like its other joints" in right.limit_source
     assert any("no <inertial>" in note and "right_leg" in note for note in result.notes)
+
+
+def test_in_a_gear_pair_the_joint_with_the_motor_is_driven_and_the_follower_is_left():
+    mujoco = pytest.importorskip("mujoco")
+    from creature_lab.robots.importer import _driven_joints
+
+    model = mujoco.MjModel.from_xml_string(
+        """<mujoco><worldbody><body name="base">
+             <joint name="drive" type="hinge" axis="0 0 1"/>
+             <geom type="box" size=".05 .05 .05" mass="1"/>
+             <body name="link" pos=".2 0 0"><joint name="driven" type="hinge" axis="0 0 1"/>
+               <geom type="box" size=".05 .05 .05" mass="1"/></body>
+           </body></worldbody>
+           <equality><joint joint1="driven" joint2="drive" polycoef="0 -1 0 0 0"/></equality>
+           <actuator><motor name="drive" joint="drive"/></actuator></mujoco>"""
+    )
+    names = [mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_JOINT, j) for j in _driven_joints(model)]
+    assert names == ["drive"]

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Gear pairs import.** A MuJoCo model whose joint is turned through a gear (a motor on a drive
+  joint, an equality tying the driven joint to it) now imports: the motored joint is driven and only
+  the follower is left to the model. Stanford's ToddlerBot (54 cm, 3.45 kg) was refused before; it
+  now imports with 35 joints and stands. Its hands touch its hips in the model's home pose, which
+  loads one shoulder; that is still to look at.
 - **Third-party notices and disclaimer** (`THIRD_PARTY_NOTICES.md`, also in the package): what
   Creature Lab bundles and downloads from others, under which license and with which changes; that it
   makes no claim or warranty for those files, is not affiliated with their makers, and shows simulations,
