@@ -37,6 +37,8 @@ LAG_MS = 10.0
 RANGE_SHARE = 0.25
 OFFSET_RAD = 0.05
 STEP_SHARE = 0.15
+MIN_POSITION_SAMPLES = 100
+MIN_POSITION_COVERAGE = 0.9
 
 
 class LogError(ValueError):
@@ -280,6 +282,8 @@ def simulate_like(log: Log, robot: str, policy: str):
 
 def _lag_ms(target: np.ndarray, pos: np.ndarray) -> float | None:
     """How far behind its target a joint runs, from where the two line up best."""
+    if not (np.isfinite(target).all() and np.isfinite(pos).all()):
+        return None
     if np.std(target) < 0.02 or len(target) < 4 * MAX_LAG:
         return None
     scores = []
@@ -303,6 +307,8 @@ def _lag_ms(target: np.ndarray, pos: np.ndarray) -> float | None:
 
 def _step_hz(signal: np.ndarray) -> float | None:
     """The main rhythm of a joint (0.3 to 6 Hz)."""
+    if not np.isfinite(signal).all():
+        return None
     centred = signal - signal.mean()
     if np.std(centred) < 0.03 or len(centred) < 100:
         return None
@@ -311,6 +317,15 @@ def _step_hz(signal: np.ndarray) -> float | None:
     freqs = np.fft.rfftfreq(size, DT)
     band = (freqs >= 0.3) & (freqs <= 6.0)
     return float(freqs[band][np.argmax(spectrum[band])])
+
+
+def _tracking_error(target: np.ndarray | None, position: np.ndarray) -> float | None:
+    if target is None:
+        return None
+    valid = np.isfinite(target) & np.isfinite(position)
+    if not valid.any():
+        return None
+    return round(float(np.sqrt(np.mean((target[valid] - position[valid]) ** 2))), 3)
 
 
 @dataclass
@@ -355,7 +370,7 @@ def compare_logs(real: Log, sim: Log, robot: str = "", policy: str = "") -> SimR
     seconds = float(min(real.time[-1], sim.time[-1]))
     start = int(round(SETTLE_S / DT))
     end = min(len(real.time), len(sim.time))
-    if end - start < 100:
+    if end - start < MIN_POSITION_SAMPLES:
         raise LogError("the log and the simulation share less than three seconds")
     common = [j for j in real.joints if j in sim.joints]
     if not common:
@@ -367,28 +382,36 @@ def compare_logs(real: Log, sim: Log, robot: str = "", policy: str = "") -> SimR
     for name in common:
         i, k = real.joints.index(name), sim.joints.index(name)
         rp, sp = real.pos[start:end, i], sim.pos[start:end, k]
+        valid = np.isfinite(rp) & np.isfinite(sp)
+        if valid.sum() < MIN_POSITION_SAMPLES or valid.mean() < MIN_POSITION_COVERAGE:
+            gap.missing.append(f"{joint_text(name)} angles (too few paired readings)")
+            continue
         rt = None if real.target is None else real.target[start:end, i]
         st = None if sim.target is None else sim.target[start:end, k]
+        paired_real, paired_sim = rp[valid], sp[valid]
         gap.joints.append(
             JointGap(
                 joint=name,
-                real_range=round(float(np.percentile(rp, 95) - np.percentile(rp, 5)), 3),
-                sim_range=round(float(np.percentile(sp, 95) - np.percentile(sp, 5)), 3),
-                offset=round(float(np.mean(rp) - np.mean(sp)), 3),
+                real_range=round(float(np.ptp(np.percentile(paired_real, [5, 95]))), 3),
+                sim_range=round(float(np.ptp(np.percentile(paired_sim, [5, 95]))), 3),
+                offset=round(float(np.mean(paired_real - paired_sim)), 3),
                 real_lag_ms=None if rt is None else _rounded(_lag_ms(rt, rp)),
                 sim_lag_ms=None if st is None else _rounded(_lag_ms(st, sp)),
-                real_error=None
-                if rt is None
-                else round(float(np.sqrt(np.mean((rt - rp) ** 2))), 3),
-                sim_error=None if st is None else round(float(np.sqrt(np.mean((st - sp) ** 2))), 3),
+                real_error=_tracking_error(rt, rp),
+                sim_error=_tracking_error(st, sp),
             )
         )
+    if not gap.joints:
+        raise LogError("no common joint has enough paired angle readings")
     busiest = max(gap.joints, key=lambda j: j.sim_range)
     gap.real_step_hz = _rounded(_step_hz(real.pos[start:end, real.joints.index(busiest.joint)]), 2)
     gap.sim_step_hz = _rounded(_step_hz(sim.pos[start:end, sim.joints.index(busiest.joint)]), 2)
     if real.gyro is not None and sim.gyro is not None:
-        gap.real_gyro = round(float(np.sqrt(np.mean(real.gyro[start:end] ** 2))), 3)
-        gap.sim_gyro = round(float(np.sqrt(np.mean(sim.gyro[start:end] ** 2))), 3)
+        real_gyro, sim_gyro = real.gyro[start:end], sim.gyro[start:end]
+        valid_gyro = np.isfinite(real_gyro).all(axis=1) & np.isfinite(sim_gyro).all(axis=1)
+        if valid_gyro.any():
+            gap.real_gyro = round(float(np.sqrt(np.mean(real_gyro[valid_gyro] ** 2))), 3)
+            gap.sim_gyro = round(float(np.sqrt(np.mean(sim_gyro[valid_gyro] ** 2))), 3)
     if real.target is None:
         gap.missing.append("target angles (needed to measure the motors' lag)")
     if real.command is None:
