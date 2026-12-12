@@ -4,7 +4,7 @@
 
 <h1 align="center">Creature Lab</h1>
 
-<p align="center"><strong>Turn a robot's fall into a regression test.<br />Test a walking policy in simulation, see why it fell and rerun that case on every new checkpoint.</strong></p>
+<p align="center"><strong>Turn a robot's fall into a regression test.</strong><br />Save the shove that made a simulated robot fall and try it again when you change its controller.</p>
 
 <p align="center">
   <a href="https://github.com/oney-erge/Creature-Lab/actions/workflows/ci.yml"><img src="https://github.com/oney-erge/Creature-Lab/actions/workflows/ci.yml/badge.svg" alt="CI status" /></a>
@@ -18,7 +18,32 @@
   <a href="https://oneyerge.com/media/creature-lab-tour.mp4"><img src="https://raw.githubusercontent.com/oney-erge/Creature-Lab/main/docs/assets/creature-lab-demo.webp" width="800" alt="The Creature Lab app: a Unitree G1 humanoid takes a 150 N shove mid-stride and falls in slow motion while the side panel explains why. One click on 'A gentler shove' runs it again, and the two runs play side by side: at 100 N it keeps walking." /></a>
 </p>
 
-<p align="center"><a href="https://oneyerge.com/Creature-Lab/"><strong>Try it online</strong></a> without installing anything, where the same 400 N shove is applied to two policies of the same humanoid side by side. · <a href="https://oneyerge.com/media/creature-lab-tour.mp4">1-minute tour</a></p>
+<p align="center"><a href="https://oneyerge.com/Creature-Lab/"><strong>Try the recorded demo</strong></a> · <a href="https://oneyerge.com/media/creature-lab-tour.mp4">Watch the tour</a></p>
+
+In the online demo, select **Play the crash test**. The same humanoid takes the same 400 N
+sideways shove under two different controllers. One falls and the other keeps walking.
+**Open the measurements** shows the numbers behind the replay.
+
+<a id="quick-start"></a>
+
+## Run your first test
+
+With Python 3.11 to 3.14 installed, open PowerShell on Windows or Terminal on macOS or Linux.
+
+```bash
+pip install "creature-lab[app]"
+creature-lab
+```
+
+Keep the terminal open and select **Try the sample test** in the browser. The sample robot comes
+with the package and runs on the CPU. Its first controller keeps it standing through a 12 N
+shove. The second controller falls under the same shove, so the app reports **Regression**.
+Select **Watch Leaning checkpoint** to replay the fall.
+
+The terminal command `creature-lab robots sample` runs the same test and saves it to
+`outputs/sample/shove.test.json`. With uv, `uvx --python 3.12 --from "creature-lab[app]" creature-lab`
+opens the app in its own environment. From a Git checkout, run `.\run.bat` on Windows,
+`./run.command` on macOS or `./run.sh` on Linux. [Walkthrough](https://github.com/oney-erge/Creature-Lab/blob/main/docs/WALKTHROUGH.md)
 
 ## Testing a Walking Policy
 
@@ -45,19 +70,6 @@ physics: shoves, slopes, weak motors, late commands, etc. The other parts are
 improve physical designs) and [Text2Model Forge](https://github.com/oney-erge/text2model-forge) (3D
 models from text or reference images), and I hope they will come together into a better
 understanding of AI and physics.
-
-## Quick Start
-
-```bash
-pip install "creature-lab[app]"     # Python 3.11 to 3.14; or: uvx --python 3.12 --from "creature-lab[app]" creature-lab
-creature-lab robots sample          # the whole workflow on a robot that ships in the package, in about a second
-creature-lab                        # the browser app: real robots, 3D replays, "what if", check-ups
-```
-
-In the app, **Try the sample test** gives a first result in about fifteen seconds and **Download and
-check up** runs a Unitree robot with its real trained policy. From a clone, `./run.sh` (`run.bat`
-on Windows) installs prebuilt packages only and opens the app. [The walkthrough](https://github.com/oney-erge/Creature-Lab/blob/main/docs/WALKTHROUGH.md)
-goes from the recorded crash test to the sample and then to your own robot.
 
 ## Bringing Your Policy
 
