@@ -84,6 +84,22 @@ def test_the_same_motion_has_no_findings():
     assert gap.findings == [] and "moves like the log" in gap.summary
 
 
+def test_sparse_missing_reading_preserves_joint_offset():
+    real, sim = _log(amplitude=0.0, offset=0.2), _log(amplitude=0.0)
+    real.pos[100, 0] = np.nan
+    gap = compare_logs(real, sim)
+    assert gap.joints[0].offset == pytest.approx(0.2)
+    assert gap.real_step_hz is None
+    assert "encoder offset" in gap.summary
+
+
+def test_all_missing_joint_readings_are_rejected():
+    real, sim = _log(), _log()
+    real.pos[:] = np.nan
+    with pytest.raises(LogError, match="enough paired angle readings"):
+        compare_logs(real, sim)
+
+
 def test_less_motion_an_offset_and_a_slower_step_are_said():
     gap = compare_logs(_log(amplitude=0.18, offset=0.12, hz=1.0), _log())
     text = gap.summary
