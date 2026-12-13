@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.9.1 (2026-12-12)
+
+What was merged after 0.9.0, before the Product Hunt launch.
 
 - **Gear pairs import.** A MuJoCo model whose joint is turned through a gear (a motor on a drive
   joint, an equality tying the driven joint to it) now imports: the motored joint is driven and only
@@ -11,6 +13,12 @@
   Creature Lab bundles and downloads from others, under which license and with which changes; that it
   makes no claim or warranty for those files, is not affiliated with their makers, and shows simulations,
   not real robots or safety.
+- **A real robot's log with gaps.** `robots real-log` pairs only the readings both sides have: a joint
+  with too few paired angles is listed as missing instead of skewing its offset and range, a gyro or
+  target with gaps is left out of the numbers it would spoil, and a log with no usable joint says so.
+- **README.** It leads with the recorded demo and the local sample, and links the new video
+  (youtu.be/NGshQr28xy0) instead of the earlier tour.
+- **Dependencies.** filelock 4.3.0 in the lock file (a security update).
 
 ## 0.9.0 (2026-12-08)
 
