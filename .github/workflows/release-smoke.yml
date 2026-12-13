@@ -55,12 +55,15 @@ jobs:
               curl -sf -H "Accept: application/vnd.pypi.simple.v1+json" \
                 "https://pypi.org/simple/creature-lab/" | grep -q "creature_lab-$version-"
             }
+            # Remember the look that saw it: asking again can reach a CDN edge that has not caught
+            # up yet (0.9.0 and 0.9.1 failed here on Linux right after the loop had seen them).
+            found=""
             for attempt in $(seq 1 60); do
-              if listed; then break; fi
+              if listed; then found=1; break; fi
               echo "creature-lab $version is not in PyPI's index yet (look $attempt of 60)"
               sleep 30
             done
-            listed || { echo "creature-lab $version never reached PyPI's index" >&2; exit 1; }
+            [ -n "$found" ] || { echo "creature-lab $version never reached PyPI's index" >&2; exit 1; }
             spec="creature-lab[robots]==$version"
           fi
           echo "PACKAGE=$spec" >> "$GITHUB_ENV"
