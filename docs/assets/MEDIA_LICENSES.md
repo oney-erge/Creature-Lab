@@ -9,8 +9,9 @@
 | `g1-two-policies.webp`, `.gif` | A screen recording of the browser app showing Unitree's G1 model (29 joints) with two policies trained for Creature Lab | BSD 3-Clause model; recording and policies Apache-2.0 |
 | `g1-terrain.webp`, `.gif` | A screen recording of the browser app showing Unitree's G1 model (29 joints) on stairs and stepping stones | BSD 3-Clause model; recording and policies Apache-2.0 |
 | `creature-lab-demo.webp`, `.gif` | A screen recording of the browser app showing Unitree's G1 model | BSD 3-Clause model; recording Apache-2.0 |
-| The tour video ([oneyerge.com/media/creature-lab-tour.mp4](https://oneyerge.com/media/creature-lab-tour.mp4), not in the repository) | Screen recordings of the app with both robots | **CC BY-NC-SA 4.0** (it shows the Microduck) |
-| `social-preview.png` | The image for the GitHub link card (a frame of the G1 render plus text) | BSD 3-Clause model; image Apache-2.0 |
+| The video ([youtu.be/NGshQr28xy0](https://youtu.be/NGshQr28xy0), not in the repository) | Screen recordings of the app: Unitree's G1 model with Unitree's walking policy, the 29-joint G1 with two policies trained for Creature Lab, the sample robot, a quadruped drafted and imported from a URDF, and the creature designer | BSD 3-Clause models, credited on screen; recording Apache-2.0 |
+| The earlier tour video ([oneyerge.com/media/creature-lab-tour.mp4](https://oneyerge.com/media/creature-lab-tour.mp4), not in the repository, no longer linked) | Screen recordings of the app with both robots | **CC BY-NC-SA 4.0** (it shows the Microduck) |
+| `social-preview.png` | The image for the GitHub link card (the logo, the tagline and the install line) | Apache-2.0 |
 | `creature-lab-logo.svg`, `demo.gif`, `quickstart.ipynb` | Creature Lab's own work | Apache-2.0 |
 
 The Microduck files (including the app screenshot) are adaptations (renders) of the Microduck 3D meshes by

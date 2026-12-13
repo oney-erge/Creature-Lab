@@ -1,6 +1,6 @@
 [project]
 name = "creature-lab"
-version = "0.9.0"
+version = "0.9.1"
 description = "Turn a robot's fall into a regression test: check up a walking policy (Isaac Lab, mjlab, unitree_rl_gym, any ONNX or PyTorch file) in MuJoCo, see why each fall happened, and rerun the case on every checkpoint, here or in CI."
 readme = "README.md"
 requires-python = ">=3.11"

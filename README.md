@@ -15,10 +15,10 @@
 </p>
 
 <p align="center">
-  <a href="https://oneyerge.com/media/creature-lab-tour.mp4"><img src="https://raw.githubusercontent.com/oney-erge/Creature-Lab/main/docs/assets/creature-lab-demo.webp" width="800" alt="The Creature Lab app: a Unitree G1 humanoid takes a 150 N shove mid-stride and falls in slow motion while the side panel explains why. One click on 'A gentler shove' runs it again, and the two runs play side by side: at 100 N it keeps walking." /></a>
+  <a href="https://youtu.be/NGshQr28xy0"><img src="https://raw.githubusercontent.com/oney-erge/Creature-Lab/main/docs/assets/creature-lab-demo.webp" width="800" alt="The Creature Lab app: a Unitree G1 humanoid takes a 150 N shove mid-stride and falls in slow motion while the side panel explains why. One click on 'A gentler shove' runs it again, and the two runs play side by side: at 100 N it keeps walking." /></a>
 </p>
 
-<p align="center"><a href="https://oneyerge.com/Creature-Lab/"><strong>Try the recorded demo</strong></a> · <a href="https://oneyerge.com/media/creature-lab-tour.mp4">Watch the tour</a></p>
+<p align="center"><a href="https://oneyerge.com/Creature-Lab/"><strong>Try the recorded demo</strong></a> · <a href="https://youtu.be/NGshQr28xy0">Watch the video</a></p>
 
 In the online demo, select **Play the crash test**. The same humanoid takes the same 400 N
 sideways shove under two different controllers. One falls and the other keeps walking.
