@@ -4,26 +4,36 @@ from __future__ import annotations
 
 from importlib import resources
 from pathlib import Path
+from typing import Any
 
 import numpy as np
+
+
+def onnx_session(path: Path) -> Any:
+    """An ONNX Runtime session on one thread. A walking policy is far too small to split: with the
+    default, a thread per core waits in a busy loop for work and burns two thirds of the run's
+    processor time."""
+    try:
+        import onnxruntime
+    except ImportError as error:  # pragma: no cover - exercised by the CLI message
+        raise RuntimeError(
+            "onnxruntime is missing; install it with: uv sync --extra robots"
+        ) from error
+    options = onnxruntime.SessionOptions()
+    options.log_severity_level = 3
+    options.intra_op_num_threads = 1
+    options.inter_op_num_threads = 1
+    return onnxruntime.InferenceSession(
+        str(path), sess_options=options, providers=["CPUExecutionProvider"]
+    )
 
 
 class OnnxPolicy:
     """A Microduck-style ONNX policy: 61 observations in, 14 joint offsets out."""
 
     def __init__(self, path: Path) -> None:
-        try:
-            import onnxruntime
-        except ImportError as error:  # pragma: no cover - exercised by the CLI message
-            raise RuntimeError(
-                "onnxruntime is missing; install it with: uv sync --extra robots"
-            ) from error
         self.path = Path(path)
-        options = onnxruntime.SessionOptions()
-        options.log_severity_level = 3
-        self._session = onnxruntime.InferenceSession(
-            str(self.path), sess_options=options, providers=["CPUExecutionProvider"]
-        )
+        self._session = onnx_session(self.path)
         self._input = self._session.get_inputs()[0].name
         self._output = self._session.get_outputs()[0].name
         meta = self._session.get_modelmeta().custom_metadata_map
@@ -55,18 +65,8 @@ class FeedForwardOnnxPolicy:
     """
 
     def __init__(self, path: Path) -> None:
-        try:
-            import onnxruntime
-        except ImportError as error:  # pragma: no cover - exercised by the CLI message
-            raise RuntimeError(
-                "onnxruntime is missing; install it with: uv sync --extra robots"
-            ) from error
         self.path = Path(path)
-        options = onnxruntime.SessionOptions()
-        options.log_severity_level = 3
-        self._session = onnxruntime.InferenceSession(
-            str(self.path), sess_options=options, providers=["CPUExecutionProvider"]
-        )
+        self._session = onnx_session(self.path)
         inputs, outputs = self._session.get_inputs(), self._session.get_outputs()
         if len(inputs) != len(outputs) or not inputs:
             raise ValueError(

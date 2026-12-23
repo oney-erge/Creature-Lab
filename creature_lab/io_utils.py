@@ -7,8 +7,13 @@ import tempfile
 from pathlib import Path, PurePath
 
 
-def atomic_write_text(path: Path, text: str) -> None:
-    """Atomically replace ``path`` with UTF-8 ``text`` on the same filesystem."""
+def atomic_write_text(path: Path, text: str, *, durable: bool = True) -> None:
+    """Atomically replace ``path`` with UTF-8 ``text`` on the same filesystem.
+
+    ``durable`` also waits until the disk has it, so a power cut cannot lose it: for what a person
+    made. Pass False for a result that running again gives back, where the wait (up to a third of
+    a second per file on a laptop) is most of the time the file takes.
+    """
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, temporary = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
@@ -16,8 +21,9 @@ def atomic_write_text(path: Path, text: str) -> None:
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
             handle.write(text)
-            handle.flush()
-            os.fsync(handle.fileno())
+            if durable:
+                handle.flush()
+                os.fsync(handle.fileno())
         os.replace(temp_path, path)
     except BaseException:
         temp_path.unlink(missing_ok=True)

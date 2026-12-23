@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import copy
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from creature_lab.robots.batch import in_batch, once
 from creature_lab.robots.terrain import Terrain, add_terrain
 
 if TYPE_CHECKING:
@@ -60,11 +62,17 @@ def write_studio_scene(folder: Path, name: str, robot_file: str, *, tile_m: floa
 
 
 def load_model(scene: Path, terrain: Terrain | None = None) -> mujoco.MjModel:
-    """Compile a studio scene, with ``terrain`` (stairs, a ramp, ...) added when there is one."""
+    """Compile a studio scene, with ``terrain`` (stairs, a ramp, ...) added when there is one.
+
+    The model is the caller's own to change. In a batch the plain scene, which most of its runs
+    use, is compiled once and copied.
+    """
     import mujoco
 
     if terrain is None:
-        return mujoco.MjModel.from_xml_path(str(scene))
+        path = str(scene)
+        model = once(("model", path), lambda: mujoco.MjModel.from_xml_path(path))
+        return copy.copy(model) if in_batch() else model
     spec = mujoco.MjSpec.from_file(str(scene))
     add_terrain(spec, terrain)
     return spec.compile()

@@ -19,6 +19,10 @@ import math
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from creature_lab.robots.types import Scenario
 
 #: Directions searched, in degrees: 0 pushes the robot the way it walks, 90 to its left.
 DIRECTIONS = tuple(range(0, 360, 45))
@@ -115,23 +119,54 @@ def push_map(
     directions: tuple[int, ...] = DIRECTIONS,
     phases: int = PHASES,
     progress: Callable[[str], None] | None = None,
+    workers: int | None = 1,
 ) -> PushMap:
-    """Search every direction and moment for the smallest shove that topples ``policy``."""
-    from creature_lab.robots.analysis import analyze
-    from creature_lab.robots.api import run_scenario
+    """Search every direction and moment for the smallest shove that topples ``policy``, with
+    ``workers`` searches at a time (``batch.Simulations``)."""
+    from creature_lab.robots.batch import Simulations
     from creature_lab.robots.catalog import robot_info
-    from creature_lab.robots.types import Scenario
 
     info = robot_info(robot)
     top = max_n or 2.0 * max(info.levels.shoves_n)
     say = progress or (lambda message: None)
     result = PushMap(robot=robot, policy=policy, max_n=top)
 
-    def falls(force: float, angle: int, at: float) -> bool:
+    with Simulations(workers) as sims:
+        searches = {}
+        for angle in directions:
+            moments = 2 * phases if angle in (90, 270) else phases
+            searches[angle] = [
+                sims.submit(
+                    _smallest_shove,
+                    robot,
+                    policy,
+                    top,
+                    angle,
+                    round(PUSH_AT_S + phase * info.gait_period_s / moments, 3),
+                )
+                for phase in range(moments)
+            ]
+        for angle, cells in searches.items():
+            say(f"shoves {direction_words(angle)}")
+            result.cells.extend(cell.result() for cell in cells)
+    return result
+
+
+def _smallest_shove(robot: str, policy: str, top: float, angle: int, at: float) -> Cell:
+    """One cell of the map: halve the range until the shove that topples it is known to within
+    ``RESOLUTION``."""
+    from creature_lab.robots.analysis import analyze
+    from creature_lab.robots.api import run_scenario
+    from creature_lab.robots.catalog import robot_info
+    from creature_lab.robots.types import Scenario
+
+    command = robot_info(robot).walk_command
+
+    def falls(force: float) -> bool:
         scenario = Scenario(
             robot=robot,
             policy=policy,
-            command=info.walk_command,
+            command=command,
             push_n=force,
             push_angle_deg=float(angle),
             push_at_s=at,
@@ -139,23 +174,16 @@ def push_map(
         ).with_case_seed()
         return analyze(run_scenario(scenario)).fell
 
-    for angle in directions:
-        say(f"shoves {direction_words(angle)}")
-        moments = 2 * phases if angle in (90, 270) else phases
-        for phase in range(moments):
-            at = round(PUSH_AT_S + phase * info.gait_period_s / moments, 3)
-            if not falls(top, angle, at):
-                result.cells.append(Cell(angle, at, top, None))
-                continue
-            low, high = 0.0, top
-            while high - low > RESOLUTION * high:
-                middle = (low + high) / 2
-                if falls(middle, angle, at):
-                    high = middle
-                else:
-                    low = middle
-            result.cells.append(Cell(angle, at, round(low, 1), round(high, 1)))
-    return result
+    if not falls(top):
+        return Cell(angle, at, top, None)
+    low, high = 0.0, top
+    while high - low > RESOLUTION * high:
+        middle = (low + high) / 2
+        if falls(middle):
+            high = middle
+        else:
+            low = middle
+    return Cell(angle, at, round(low, 1), round(high, 1))
 
 
 def save_weakest_tests(found: PushMap, folder: Path) -> list[Path]:
@@ -292,10 +320,12 @@ def motor_margins(
     policy: str,
     *,
     progress: Callable[[str], None] | None = None,
+    workers: int | None = 1,
 ) -> list[MotorMargin]:
     """For each motor, the least share of its torque the policy can walk with, most needed first."""
-    from creature_lab.robots.analysis import analyze, joint_text
+    from creature_lab.robots.analysis import joint_text
     from creature_lab.robots.api import run_scenario
+    from creature_lab.robots.batch import Simulations
     from creature_lab.robots.catalog import robot_info
     from creature_lab.robots.types import Scenario
 
@@ -304,26 +334,34 @@ def motor_margins(
     base = Scenario(robot=robot, policy=policy, command=info.walk_command)
     joints = run_scenario(base.model_copy(update={"seconds": 0.1})).joint_names
 
-    def walks(joint: str, strength: float) -> bool:
+    margins = []
+    with Simulations(workers) as sims:
+        searches = [sims.submit(_least_strength, base, joint) for joint in joints]
+        for joint, search in zip(joints, searches, strict=True):
+            say(f"the {joint_text(joint)} motor")
+            margins.append(MotorMargin(joint, search.result()))
+    return sorted(margins, key=lambda margin: -margin.needs)
+
+
+def _least_strength(base: Scenario, joint: str) -> float:
+    """The least share of its torque this joint's motor needs for the policy to walk."""
+    from creature_lab.robots.analysis import analyze
+    from creature_lab.robots.api import run_scenario
+
+    def walks(strength: float) -> bool:
         scenario = base.model_copy(update={"weak_joint": joint, "weak_strength": strength})
         result = analyze(run_scenario(scenario.with_case_seed()))
         return not result.fell and not result.stalled
 
-    margins = []
-    for joint in joints:
-        say(f"the {joint_text(joint)} motor")
-        if not walks(joint, 1.0):
-            margins.append(MotorMargin(joint, 1.0))
-            continue
-        low, high = 0.05, 1.0  # high: walks; low: assumed not to
-        if walks(joint, low):
-            margins.append(MotorMargin(joint, low))
-            continue
-        while high - low > 0.04:
-            middle = (low + high) / 2
-            if walks(joint, middle):
-                high = middle
-            else:
-                low = middle
-        margins.append(MotorMargin(joint, round(high, 2)))
-    return sorted(margins, key=lambda margin: -margin.needs)
+    low, high = 0.05, 1.0  # high: walks; low: assumed not to
+    if not walks(high):
+        return high
+    if walks(low):
+        return low
+    while high - low > 0.04:
+        middle = (low + high) / 2
+        if walks(middle):
+            high = middle
+        else:
+            low = middle
+    return round(high, 2)

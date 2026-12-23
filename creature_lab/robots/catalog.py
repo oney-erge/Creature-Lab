@@ -241,9 +241,10 @@ def builtin_robots() -> dict[str, RobotInfo]:
 
 def all_robots() -> dict[str, RobotInfo]:
     """The built-in robots, then any robot packs the user has added (``robots add``)."""
+    from creature_lab.robots.batch import once
     from creature_lab.robots.pack import registered_infos
 
-    return {**builtin_robots(), **registered_infos()}
+    return once("robots", lambda: {**builtin_robots(), **registered_infos()})
 
 
 def robot_info(key: str) -> RobotInfo:

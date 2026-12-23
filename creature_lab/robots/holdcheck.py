@@ -222,7 +222,9 @@ def run_holdcheck(
         weak_motor=weak,
         sizing=sizing,
     )
-    atomic_write_text(out_dir / "holdcheck.json", result.model_dump_json(indent=2) + "\n")
+    atomic_write_text(
+        out_dir / "holdcheck.json", result.model_dump_json(indent=2) + "\n", durable=False
+    )
     return result
 
 

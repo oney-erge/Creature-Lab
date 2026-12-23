@@ -425,5 +425,5 @@ policy only.</p></footer></main>"""
         f"<body>{body}</body></html>"
     )
     path = Path(out_dir) / "report.html"
-    atomic_write_text(path, page)
+    atomic_write_text(path, page, durable=False)
     return path

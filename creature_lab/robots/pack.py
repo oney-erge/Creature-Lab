@@ -88,6 +88,9 @@ class PackError(ValueError):
         super().__init__("\n".join(problems))
         self.problems = problems
 
+    def __reduce__(self):  # so that it comes back whole from a worker process
+        return type(self), (self.problems,)
+
 
 class PackLicense(StrictModel):
     notice: str = Field(min_length=1, description="Shown before use and on every report.")
@@ -605,6 +608,12 @@ def pack_for(key: str) -> Pack:
     A bundled robot must be downloaded (its model and meshes); asking checks that, and copies its
     pack files into place, so a run never uses a stale policy file from an older version.
     """
+    from creature_lab.robots.batch import once
+
+    return once(("pack", key), lambda: _read_pack_for(key))
+
+
+def _read_pack_for(key: str) -> Pack:
     from creature_lab.robots.fetch import is_installed, robot_dir
 
     if key in bundled_keys():

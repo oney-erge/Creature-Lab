@@ -112,6 +112,18 @@ TechniqueOption = Annotated[
 ]
 
 
+WorkersOption = Annotated[
+    int | None,
+    typer.Option(
+        "--workers",
+        min=1,
+        max=61,
+        help="Tests run at a time. Without it: half the logical processors, at most 8 (or "
+        "CREATURE_LAB_WORKERS). The results are the same for any number.",
+    ),
+]
+
+
 def _sandbox(disturb: list[str] | None, technique: list[str] | None) -> tuple[list, list]:
     """Load the plug-ins and read ``--disturb`` / ``--technique`` into settings-complete uses."""
     from creature_lab.robots.plugins import PluginError, load_plugins, parse_spec
@@ -793,6 +805,7 @@ def checkup(
             "beyond chance.",
         ),
     ] = 1,
+    workers: WorkersOption = None,
 ) -> None:
     """Run the full check-up and write an HTML report (and optionally a film).
 
@@ -832,6 +845,7 @@ def checkup(
             weak_joint_name=weak_joint,
             phases=phases,
             repeats=repeats,
+            workers=workers,
         )
         results.append(PolicyResult(result, folder))
         if weak_joint is None and result.inputs is not None:
@@ -840,6 +854,7 @@ def checkup(
         add_twins(
             {item.checkup.policy: item.folder for item in results},
             progress=lambda m: console.print(f"  {m}"),
+            workers=workers,
         )
     table = Table(title=f"{info.title} check-up")
     for column in ("Policy", "Baseline", "Never falls up to", "Never stays down up to"):
@@ -975,6 +990,7 @@ def weakest_command(
         ),
     ] = False,
     yes: Annotated[bool, typer.Option("--yes", help="Accept the license notice.")] = False,
+    workers: WorkersOption = None,
 ) -> None:
     """Find the weakest point: the smallest shove that topples the policy, from eight directions
     at four moments of the stride (eight from each side), as a push map and two tests. With
@@ -1003,7 +1019,11 @@ def weakest_command(
         raise typer.Exit(code=2) from error
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     folder = out or Path("outputs") / "weakest" / f"{robot}-{chosen}-{stamp}"
-    found = push_map(key, chosen, max_n=max_n, progress=lambda m: console.print(f"  {m}"))
+
+    def show(message: str) -> None:
+        console.print(f"  {message}")
+
+    found = push_map(key, chosen, max_n=max_n, progress=show, workers=workers)
     folder.mkdir(parents=True, exist_ok=True)
     table = Table(
         title=f"{info.title} · {info.policy(chosen).title}: smallest shove that topples it"
@@ -1026,7 +1046,7 @@ def weakest_command(
     data = found.to_dict()
     tests = save_weakest_tests(found, folder)
     if motors:
-        margins = motor_margins(key, chosen, progress=lambda m: console.print(f"  {m}"))
+        margins = motor_margins(key, chosen, progress=show, workers=workers)
         data["motors"] = [{"joint": m.joint, "needs": m.needs} for m in margins]
         motor_table = Table(title="How weak each motor can get before it cannot walk 10 s")
         motor_table.add_column("Motor")
@@ -1280,6 +1300,7 @@ def physics_check_command(
             "--fail-on-fragile", help="For CI: exit 1 when any verdict changes with the physics."
         ),
     ] = False,
+    workers: WorkersOption = None,
 ) -> None:
     """Is it the simulator? Rerun every saved run of a check-up with the physics step halved,
     softer and stiffer contacts, and elliptic friction cones, and say which verdicts change
@@ -1290,7 +1311,9 @@ def physics_check_command(
     _require_extra()
     try:
         folder = find_checkup(results, policy)
-        check = physics_check(folder, progress=lambda m: console.print(f"  {escape(m)}"))
+        check = physics_check(
+            folder, progress=lambda m: console.print(f"  {escape(m)}"), workers=workers
+        )
     except (CompareError, FileNotFoundError) as error:
         console.print(f"[red]error:[/red] {escape(str(error))}")
         raise typer.Exit(code=2) from error

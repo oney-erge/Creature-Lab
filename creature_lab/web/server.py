@@ -1037,7 +1037,9 @@ def create_app(
                 test, _ = make_reference_test(library.tests_root / KEY / "sample-source")
                 name = regression.store(test)
                 if library.newest_folder(KEY) is None:
-                    run_checkup(KEY, "stand", library.root / f"{KEY}-sample" / "stand")
+                    run_checkup(
+                        KEY, "stand", library.root / f"{KEY}-sample" / "stand", workers=None
+                    )
             answer = _run_and_register(name, "leaning", "stand")
         except (RecipeError, PluginError) as error:
             raise _recipe_error(error) from error

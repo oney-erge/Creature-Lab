@@ -195,7 +195,7 @@ class LiveSession:
     # ---- the frame ------------------------------------------------------------------------
     def frame(self) -> dict:
         """Where everything is now: body poses (bodies x 7), the balance markers, motor loads."""
-        from creature_lab.robots.rollout import _ground_contacts
+        from creature_lab.robots.rollout import _ground_contacts, _touches
         from creature_lab.robots.types import SUPPORT_VERTICES
         from creature_lab.web.scene import OVERLAY_STRIDE
 
@@ -207,7 +207,7 @@ class LiveSession:
             root = int(model.body_rootid[body.trunk])
             com = data.subtree_com[root].copy()
             com_vel = data.subtree_linvel[root].copy()
-            outline, *_ = _ground_contacts(body)
+            outline, *_ = _ground_contacts(body, _touches(body))
             loads = np.asarray(body.servo_load(), dtype=float)
             upright = float(data.xmat[body.trunk].reshape(3, 3)[2, 2])
             trunk = data.xpos[body.trunk].copy()

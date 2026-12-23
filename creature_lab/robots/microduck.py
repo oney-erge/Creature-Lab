@@ -93,11 +93,10 @@ class Microduck(MujocoRobot):
         mujoco.mj_forward(model, data)
 
     def _projected_gravity(self) -> np.ndarray:
-        w, x, y, z = self.data.xquat[self.trunk]
-        v = np.array([x, y, z])
-        g = np.array([0.0, 0.0, -1.0])
-        t = np.cross(v, g) * 2
-        return (g - w * t + np.cross(v, t)).astype(np.float32)
+        # The world's (0, 0, -1) turned into the trunk's frame, on plain floats (see rollout.py).
+        w, x, y, z = self.data.xquat[self.trunk].tolist()
+        tx, ty = -y * 2, x * 2
+        return np.array([-w * tx - z * ty, -w * ty + z * tx, x * ty - y * tx - 1.0], np.float32)
 
     def control(self, time_s: float) -> None:
         data = self.data
