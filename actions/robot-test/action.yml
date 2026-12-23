@@ -21,9 +21,9 @@ inputs:
     required: false
     default: ""
   version:
-    description: The Creature Lab version to install from PyPI.
+    description: The Creature Lab version to install from PyPI; empty installs the version of the tag this action is used at.
     required: false
-    default: "0.9.0"
+    default: ""
   accept-license:
     description: "'true' accepts the robot's license for this run (only where you have read it)."
     required: false
@@ -47,6 +47,9 @@ runs:
         ACCEPT: ${{ inputs.accept-license }}
       run: |
         set -u
+        if [ -z "$VERSION" ]; then
+          VERSION=$(python3 -c "import sys,tomllib;print(tomllib.load(open(sys.argv[1],'rb'))['project']['version'])" "$GITHUB_ACTION_PATH/../../pyproject.toml")
+        fi
         lab() { uvx --python 3.12 --from "creature-lab[robots]==${VERSION}" creature-lab "$@"; }
         if [ -d "$ROBOT" ]; then
           lab robots add "$ROBOT"

@@ -37,7 +37,7 @@ most clients, `servers` in VS Code):
   "mcpServers": {
     "creature-lab": {
       "command": "uvx",
-      "args": ["--from", "creature-lab[robots,mcp]", "creature-lab", "mcp"]
+      "args": ["--python", "3.12", "--from", "creature-lab[robots,mcp]", "creature-lab", "mcp"]
     }
   }
 }
