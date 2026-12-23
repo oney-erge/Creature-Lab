@@ -381,3 +381,17 @@ def test_a_sample_added_by_0_8_under_the_old_name_moves_to_its_own(tmp_path, mon
 
     assert "stick_biped" not in _read_registry() and not old.exists()
     assert KEY in all_robots()
+
+
+def test_the_ci_examples_use_the_action_at_this_version():
+    # The action installs the version of the tag it is used at, so a stale tag here would hand
+    # readers an old Creature Lab.
+    import re
+    from pathlib import Path
+
+    from creature_lab import VERSION
+
+    root = Path(__file__).resolve().parents[1]
+    for name in ("docs/REGRESSION_TESTS.md", "examples/ci/robot-regression-action.yml"):
+        text = (root / name).read_text(encoding="utf-8")
+        assert re.findall(r"actions/robot-test@v(\S+)", text) == [VERSION], name

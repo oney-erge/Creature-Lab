@@ -504,9 +504,9 @@ class EditorSession:
             for motor in data["motors"]:
                 previous = motors.get(motor["joint"])
                 if previous is not None:
-                    for field in ("amplitude", "frequency", "phase", "offset", "max_force"):
-                        if getattr(previous, field) is not None:
-                            motor[field] = getattr(previous, field)
+                    for name in ("amplitude", "frequency", "phase", "offset", "max_force"):
+                        if getattr(previous, name) is not None:
+                            motor[name] = getattr(previous, name)
                 if is_gait_param:
                     motor[key] = max(0.0, value)
             generated = CreatureSpec.model_validate(data)

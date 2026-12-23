@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **Setup recovers from a failed lock write.** When the disk is full or the folder is read-only,
+  the Windows launcher now reports that error and lets go of its lock, instead of leaving it open
+  and saying another setup is running. It also refuses to delete an incomplete environment that
+  is, or contains, a link to another folder.
+- **MCP setup for Claude Desktop, Cursor and VS Code** asks for Python 3.12, as the Claude Code
+  command already did, so it no longer fails where `uvx` picks an older Python.
+- **The GitHub Action** installs the Creature Lab version of the tag you use it at. Its default
+  had stayed at 0.9.0.
+
 ## 0.9.1 (2026-12-12)
 
 What was merged after 0.9.0, before the Product Hunt launch.

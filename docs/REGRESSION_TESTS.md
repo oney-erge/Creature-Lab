@@ -102,7 +102,7 @@ The shortest way in is the reusable action, in
 [examples/ci/robot-regression-action.yml](../examples/ci/robot-regression-action.yml):
 
 ```yaml
-- uses: oney-erge/Creature-Lab/actions/robot-test@v0.9.0
+- uses: oney-erge/Creature-Lab/actions/robot-test@v0.9.1
   with:
     robot: unitree-g1-29dof        # or your robot pack's folder in the repository
     test: tests/robot/shove_400N.test.json

@@ -1,0 +1,26 @@
+name: Web bundle
+
+# Dependabot cannot rebuild creature_lab/web/static, so its web-ui pull requests failed the
+# "committed bundle matches the source" check. This rebuilds it for them; the logic lives in
+# oney-erge/.github/.github/workflows/web-bundle.yml.
+on:
+  pull_request:
+    paths:
+      - web-ui/package-lock.json
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-bundle-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bundle:
+    permissions:
+      contents: write
+      actions: write
+    uses: oney-erge/.github/.github/workflows/web-bundle.yml@main
+    with:
+      source: web-ui
+      bundle: creature_lab/web/static
