@@ -35,7 +35,10 @@ uv run creature-lab mcp
   `robots loop` are its companions; `robots compare` and `robots card` read saved results to flag
   regressions in CI and to write a README robustness card). `--phases N` shoves each strength N
   times (8) and `--repeats N` runs every other test N times from slightly different starts (1), so
-  `robots compare --alpha 0.05` can call only changes beyond chance. `robots weakest <robot>`
+  `robots compare --alpha 0.05` can call only changes beyond chance. Tests run several at a time,
+  on half the logical processors and at most 8: `--workers N` (also on `robots weakest` and
+  `robots physics-check`) or `CREATURE_LAB_WORKERS=N` changes that, and the results are the same
+  for any number. `robots weakest <robot>`
   searches eight directions and four moments of the stride (eight from each side) for the smallest
   shove that topples it,
   writes a push map and two regression tests (`--motors`: each motor's least share of torque,

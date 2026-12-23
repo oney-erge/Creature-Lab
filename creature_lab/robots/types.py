@@ -272,7 +272,9 @@ class RobotRun:
             "joint_names": self.joint_names,
             "provenance": self.provenance,
         }
-        atomic_write_text(folder / "robot_run.json", json.dumps(meta, indent=2) + "\n")
+        atomic_write_text(
+            folder / "robot_run.json", json.dumps(meta, indent=2) + "\n", durable=False
+        )
         return folder
 
     @classmethod

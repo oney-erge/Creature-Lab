@@ -7,6 +7,9 @@
   remains `cancelling` until the worker observes exit. A finished report may win the race. If
   saving the request fails, no signal is sent; if signaling fails, the user sees the failure and
   can retry. Downloads have no safe stop control.
+- A check-up's own simulations run in worker processes of that subprocess
+  (`creature_lab.robots.batch`). Each watches its parent and ends when the parent does, so a stopped
+  check-up leaves none behind. Workers write no files; only the subprocess publishes results.
 - Job snapshots are atomically written under the check-up folder's `.jobs`. A check-up that was
   active at restart becomes `interrupted` with an unknown outcome; the server neither signals an
   old PID nor starts another attempt until the user confirms the process has stopped. Downloads
@@ -18,6 +21,6 @@
 
 These are process-local boundaries, not cross-process fencing. Older application versions do
 not honor the new recovery records, so stop the current server and review any interrupted work
-before a downgrade. `tests/test_web_server.py`, `tests/test_editor_jobs.py` and
+before a downgrade. `tests/test_web_server.py`, `tests/test_robot_batch.py`, `tests/test_editor_jobs.py` and
 `tests/test_editor_controls.py` exercise selected boundaries; real robot policies and hardware
 have separate verification requirements.

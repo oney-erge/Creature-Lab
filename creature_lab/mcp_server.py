@@ -331,6 +331,7 @@ class Tools:
                 folder,
                 disturbances=disturbances or [],
                 techniques=techniques or [],
+                workers=None,
             )
         except LicenseNotAccepted as error:
             return {
@@ -631,7 +632,7 @@ class Tools:
 
         key = robot_key(robot)
         chosen = policy or robot_info(key).default_policy
-        found = push_map(key, chosen)
+        found = push_map(key, chosen, workers=None)
         folder = self.runs_dir / f"weakest-{key}-{_stamp()}"
         tests = save_weakest_tests(found, folder)
         folder.mkdir(parents=True, exist_ok=True)

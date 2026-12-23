@@ -125,6 +125,7 @@ dev = [
     "pytest>=8.0",
     "ruff>=0.6",
     "httpx>=0.27",  # FastAPI TestClient for the web app tests
+    "pytest-xdist>=3.9.0",
 ]
 
 [project.scripts]

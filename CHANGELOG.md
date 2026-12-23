@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Check-ups run several tests at a time**, on half the logical processors (at most 8). The
+  results are byte for byte the ones a single worker gives. `--workers N` on `robots checkup`,
+  `weakest` and `physics-check`, or `CREATURE_LAB_WORKERS`, sets the number; in Python,
+  `run_checkup(..., workers=8)`.
+- **Each run costs less.** Contacts are measured once per step instead of three times, an ONNX policy
+  runs on one thread (a thread per core used to wait in a busy loop), a robot's files are read and
+  checked once per check-up, and saved simulation results no longer wait for the disk.
+- **The progress of a check-up in the app** counts every test. Terrain, weak motors and late
+  commands were missing from the total, so the bar reached 99% early.
 - **Setup recovers from a failed lock write.** When the disk is full or the folder is read-only,
   the Windows launcher now reports that error and lets go of its lock, instead of leaving it open
   and saying another setup is running. It also refuses to delete an incomplete environment that

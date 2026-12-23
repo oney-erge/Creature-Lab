@@ -37,7 +37,7 @@ Run:
 uv sync --all-extras
 uv run ruff check .
 uv run ruff format --check .
-uv run pytest
+uv run pytest -n auto --dist loadfile
 ```
 
 Validate the zoo:

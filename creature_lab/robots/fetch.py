@@ -89,6 +89,12 @@ def missing_files(info: RobotInfo) -> list[dict]:
 
 
 def is_installed(key: str) -> bool:
+    from creature_lab.robots.batch import once
+
+    return once(("installed", key), lambda: _check_installed(key))
+
+
+def _check_installed(key: str) -> bool:
     info = robot_info(key)
     if info.folder is not None:  # a robot pack: nothing to download, but its folder must exist
         return (info.folder / info.staging.model_file).is_file()

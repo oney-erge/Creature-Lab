@@ -46,13 +46,9 @@ def read_policy(path: Path) -> Metadata:
     empty = Metadata([], [], [], [], [], [], [], [], None, None)
     if path.suffix.lower() != ".onnx":
         return empty
-    import onnxruntime
+    from creature_lab.robots.policies import onnx_session
 
-    options = onnxruntime.SessionOptions()
-    options.log_severity_level = 3
-    session = onnxruntime.InferenceSession(
-        str(path), sess_options=options, providers=["CPUExecutionProvider"]
-    )
+    session = onnx_session(path)
     meta = session.get_modelmeta().custom_metadata_map
     obs_shape = session.get_inputs()[0].shape
     act_shape = session.get_outputs()[0].shape

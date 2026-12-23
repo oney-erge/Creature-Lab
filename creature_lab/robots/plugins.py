@@ -378,6 +378,16 @@ def _load_entry_points() -> None:
             _problems[f"package:{package}"] = f"{type(error).__name__}: {error}"
 
 
+def loaded() -> bool:
+    """Have the plug-in folders been read in this process?"""
+    return _signature is not None
+
+
+def has_session_plugins() -> bool:
+    """Is any plug-in declared in this session (a notebook, a script), so in no file?"""
+    return any(plugin.source == SESSION for plugin in _registry.values())
+
+
 def problems() -> dict[str, str]:
     return dict(_problems)
 

@@ -28,7 +28,7 @@ jobs:
       - run: |
           uv run ruff check .
           uv run ruff format --check .
-          uv run pytest
+          uv run pytest -n auto --dist loadfile
           uv run creature-lab zoo check-showcases
           uv build
       - name: Check the release tag matches the package version

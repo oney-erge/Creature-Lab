@@ -6,6 +6,7 @@ import hashlib
 import math
 from abc import ABC, abstractmethod
 from collections import deque
+from typing import NamedTuple
 
 import mujoco
 import numpy as np
@@ -20,6 +21,12 @@ _MIN_CONTACT_N = 0.02
 _SOLE_HEIGHT_M = 0.006
 #: A mesh footprint is reduced to its outermost points in this many directions.
 _SOLE_DIRECTIONS = 16
+_DIRECTIONS = np.stack(
+    [
+        turn(np.linspace(0.0, 2.0 * math.pi, _SOLE_DIRECTIONS, endpoint=False))
+        for turn in (np.cos, np.sin)
+    ]
+)
 #: A ground contact whose surface normal leans more than 45 degrees from straight up is pressing
 #: on the side or edge of a step, stone or tile rather than on its top.
 _EDGE_NORMAL_Z = math.cos(math.radians(45.0))
@@ -152,6 +159,7 @@ class MujocoRobot(ABC):
         }
         self._root = int(model.body_rootid[self.trunk])
         self._contact_buffer = np.zeros(6)
+        self._vertices: dict[int, np.ndarray] = {}
         self._weak_index: int | None = None
         if scenario.weak_joint is not None:
             if scenario.weak_joint not in self.joint_names:
@@ -204,59 +212,106 @@ def _convex_hull(points: np.ndarray) -> np.ndarray:
     return np.array(lower[:-1] + upper[:-1], dtype=float)
 
 
-def _sole_footprint(model: mujoco.MjModel, data: mujoco.MjData, geom: int) -> np.ndarray:
+def _mesh_vertices(robot: MujocoRobot, geom: int) -> np.ndarray:
+    """A mesh geom's vertices in its own frame, in the double precision the poses are in."""
+    if geom not in robot._vertices:
+        model = robot.model
+        mesh = model.geom_dataid[geom]
+        start, count = model.mesh_vertadr[mesh], model.mesh_vertnum[mesh]
+        robot._vertices[geom] = model.mesh_vert[start : start + count].astype(np.float64)
+    return robot._vertices[geom]
+
+
+def _sole_footprint(robot: MujocoRobot, geom: int) -> np.ndarray:
     """(n, 2) floor positions of a mesh geom's vertices within ``_SOLE_HEIGHT_M`` of the floor.
 
     MuJoCo reports a mesh touching the floor at a few deepest vertices, often within a
     millimetre of each other, so a flat foot looks like a point. Its footprint is the sole.
     """
-    mesh = model.geom_dataid[geom]
-    start, count = model.mesh_vertadr[mesh], model.mesh_vertnum[mesh]
-    vertices = model.mesh_vert[start : start + count] @ data.geom_xmat[geom].reshape(3, 3).T
-    vertices = vertices + data.geom_xpos[geom]
-    sole = vertices[vertices[:, 2] < _SOLE_HEIGHT_M, :2]
+    data, vertices = robot.data, _mesh_vertices(robot, geom)
+    rotation, centre = data.geom_xmat[geom].reshape(3, 3), data.geom_xpos[geom]
+    # Heights first: a sole is a small part of a mesh of thousands of vertices.
+    low = vertices[vertices @ rotation[2] + centre[2] < _SOLE_HEIGHT_M]
+    sole = low @ rotation[:2].T + centre[:2]
     if len(sole) <= _SOLE_DIRECTIONS:
         return sole
     # Thousands of vertices make the hull slow, and the outline keeps only a few corners: the
     # outermost vertex in each of a few evenly spaced directions is the same shape to ~2%.
-    angles = np.linspace(0.0, 2.0 * math.pi, _SOLE_DIRECTIONS, endpoint=False)
-    directions = np.stack([np.cos(angles), np.sin(angles)])
-    return sole[np.unique(np.argmax(sole @ directions, axis=0))]
+    return sole[np.unique(np.argmax(sole @ _DIRECTIONS, axis=0))]
 
 
-def _ground_contacts(robot: MujocoRobot) -> tuple[np.ndarray, float, float, float]:
+class _Touch(NamedTuple):
+    """One point where the robot touches the ground (the floor or a course) in this frame."""
+
+    geom: int
+    #: Where it is in the world (m).
+    x: float
+    y: float
+    z: float
+    #: The world z part of the contact normal: 1 on the flat, 0 against a vertical side.
+    normal_z: float
+    #: The normal force (N).
+    force: float
+    #: How fast this point of the robot moves along the ground (m/s); 0 for a touch too light
+    #: to count (``_MIN_CONTACT_N``).
+    slide: float
+
+
+def _touches(robot: MujocoRobot) -> list[_Touch]:
+    """This frame's contacts between the robot and the ground, each measured once.
+
+    Runs 500 times a test, so it stays on plain floats: for three numbers numpy costs more than
+    the arithmetic.
+    """
+    model, data, ground, buffer = robot.model, robot.data, robot._ground, robot._contact_buffer
+    contacts = data.contact
+    pairs = zip(contacts.geom1.tolist(), contacts.geom2.tolist(), strict=True)
+    found = []
+    velocity = np.zeros(6)
+    for index, (first, second) in enumerate(pairs):
+        if (first in ground) == (second in ground):  # neither, or ground with ground
+            continue
+        geom = second if first in ground else first
+        mujoco.mj_contactForce(model, data, index, buffer)
+        force = float(buffer[0])
+        x, y, z = contacts.pos[index].tolist()
+        slide = 0.0
+        if force >= _MIN_CONTACT_N:
+            mujoco.mj_objectVelocity(model, data, mujoco.mjtObj.mjOBJ_GEOM, geom, velocity, 0)
+            wx, wy, wz, vx, vy, _ = velocity.tolist()
+            cx, cy, cz = data.geom_xpos[geom].tolist()
+            # Velocity of the touching point itself: centre velocity plus spin about the centre.
+            slide = math.hypot(
+                vx + (wy * (z - cz) - wz * (y - cy)), vy + (wz * (x - cx) - wx * (z - cz))
+            )
+        found.append(_Touch(geom, x, y, z, float(contacts.frame[index, 2]), force, slide))
+    return found
+
+
+def _ground_contacts(
+    robot: MujocoRobot, touches: list[_Touch]
+) -> tuple[np.ndarray, float, float, float]:
     """This frame's support outline (NaN-padded), fastest contact-point slide (m/s), lowest
     touching point (m, NaN if none) and force on the sides and edges of the terrain (N)."""
-    model, data, ground = robot.model, robot.data, robot._ground
+    model = robot.model
     points = []
     slide = 0.0
     lowest = math.inf
     edge = 0.0
-    velocity = np.zeros(6)
     soles: set[int] = set()
-    for index in range(data.ncon):
-        contact = data.contact[index]
-        on_ground = contact.geom1 in ground
-        if not on_ground and contact.geom2 not in ground:
+    for touch in touches:
+        if touch.force < _MIN_CONTACT_N:
             continue
-        mujoco.mj_contactForce(model, data, index, robot._contact_buffer)
-        if robot._contact_buffer[0] < _MIN_CONTACT_N:
-            continue
-        geom = contact.geom2 if on_ground else contact.geom1
-        lowest = min(lowest, float(contact.pos[2]))
-        if abs(contact.frame[2]) < _EDGE_NORMAL_Z:
-            edge += float(robot._contact_buffer[0])
-        if model.geom_type[geom] == mujoco.mjtGeom.mjGEOM_MESH:
-            if geom not in soles:
-                soles.add(geom)
-                points.extend(_sole_footprint(model, data, geom))
+        lowest = min(lowest, touch.z)
+        if abs(touch.normal_z) < _EDGE_NORMAL_Z:
+            edge += touch.force
+        if model.geom_type[touch.geom] == mujoco.mjtGeom.mjGEOM_MESH:
+            if touch.geom not in soles:
+                soles.add(touch.geom)
+                points.extend(_sole_footprint(robot, touch.geom))
         else:
-            points.append(contact.pos[:2].copy())
-        mujoco.mj_objectVelocity(model, data, mujoco.mjtObj.mjOBJ_GEOM, geom, velocity, 0)
-        # Velocity of the touching point itself: centre velocity plus spin about the centre.
-        offset = contact.pos - data.geom_xpos[geom]
-        point_velocity = velocity[3:] + np.cross(velocity[:3], offset)
-        slide = max(slide, math.hypot(point_velocity[0], point_velocity[1]))
+            points.append((touch.x, touch.y))
+        slide = max(slide, touch.slide)
     outline = np.full((SUPPORT_VERTICES, 2), np.nan)
     if points:
         hull = _convex_hull(np.array(points))
@@ -316,29 +371,19 @@ def _find_feet(robot: MujocoRobot) -> list[tuple[str, np.ndarray]]:
     ][:8]
 
 
-def _foot_state(robot: MujocoRobot, feet: list[tuple[str, np.ndarray]]) -> np.ndarray:
+def _foot_state(
+    robot: MujocoRobot, feet: list[tuple[str, np.ndarray]], touches: list[_Touch]
+) -> np.ndarray:
     """Per foot: ground force (N), slip speed of its touching points (m/s), x, y, lowest z."""
     model, data = robot.model, robot.data
     out = np.zeros((len(feet), 5))
     owner = {int(geom): index for index, (_, geoms) in enumerate(feet) for geom in geoms}
-    velocity = np.zeros(6)
-    for index in range(data.ncon):
-        contact = data.contact[index]
-        first, second = int(contact.geom1), int(contact.geom2)
-        if (first in robot._ground) == (second in robot._ground):
+    for touch in touches:
+        foot = owner.get(touch.geom)
+        if foot is None or touch.force < _MIN_CONTACT_N:
             continue
-        geom = second if first in robot._ground else first
-        foot = owner.get(geom)
-        if foot is None:
-            continue
-        mujoco.mj_contactForce(model, data, index, robot._contact_buffer)
-        force = float(robot._contact_buffer[0])
-        if force < _MIN_CONTACT_N:
-            continue
-        out[foot, 0] += force
-        mujoco.mj_objectVelocity(model, data, mujoco.mjtObj.mjOBJ_GEOM, geom, velocity, 0)
-        point = velocity[3:] + np.cross(velocity[:3], contact.pos - data.geom_xpos[geom])
-        out[foot, 1] = max(out[foot, 1], math.hypot(point[0], point[1]))
+        out[foot, 0] += touch.force
+        out[foot, 1] = max(out[foot, 1], touch.slide)
     for index, (_, geoms) in enumerate(feet):
         body = int(model.geom_bodyid[geoms[0]])
         out[index, 2:4] = data.xpos[body, :2]
@@ -366,19 +411,11 @@ def _joint_facts(robot: MujocoRobot) -> dict:
     }
 
 
-def _ground_force(robot: MujocoRobot) -> float:
+def _ground_force(touches: list[_Touch]) -> float:
     """The vertical force of the ground (the floor and any course) on the robot, in newtons."""
-    model, data = robot.model, robot.data
     total = 0.0
-    for index in range(data.ncon):
-        contact = data.contact[index]
-        # Only contacts between the ground and the robot (not ground with ground).
-        if (int(contact.geom1) in robot._ground) == (int(contact.geom2) in robot._ground):
-            continue
-        mujoco.mj_contactForce(model, data, index, robot._contact_buffer)
-        # The contact frame's first axis is the normal; its world z part is what holds it up.
-        normal = contact.frame[:3]
-        total += abs(float(robot._contact_buffer[0] * normal[2]))
+    for touch in touches:  # the world z part of the normal is what holds the robot up
+        total += abs(touch.force * touch.normal_z)
     return total
 
 
@@ -451,7 +488,8 @@ def run_robot(robot: MujocoRobot) -> RobotRun:
         data.xfrc_applied[robot.loaded, :2] = 0.0
         sandbox.after_physics()
         mujoco.mj_subtreeVel(model, data)
-        outline, slide, lowest, edge = _ground_contacts(robot)
+        touches = _touches(robot)
+        outline, slide, lowest, edge = _ground_contacts(robot, touches)
         columns["qpos"].append(data.qpos.copy())
         columns["qvel"].append(data.qvel.copy())
         load = robot.servo_load()
@@ -470,8 +508,8 @@ def run_robot(robot: MujocoRobot) -> RobotRun:
         lowest_z.append(lowest)
         edge_force.append(edge)
         commands.append(robot.command_at(time_s))
-        ground_force.append(_ground_force(robot))
-        feet_rows.append(_foot_state(robot, feet))
+        ground_force.append(_ground_force(touches))
+        feet_rows.append(_foot_state(robot, feet, touches))
     return RobotRun(
         scenario=scenario,
         joint_names=robot.joint_names,

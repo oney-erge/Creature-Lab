@@ -95,7 +95,7 @@ jobs:
           uv run ruff check .
           uv run ruff format --check .
       - name: Full test suite
-        run: uv run pytest
+        run: uv run pytest -n auto --dist loadfile
       - name: CLI and behavioral contracts
         run: |
           uv run creature-lab doctor
@@ -106,16 +106,18 @@ jobs:
         run: uv build
       - name: Smoke-test the installed wheel outside the checkout
         run: |
-          python3 -m venv /tmp/wheel-venv
-          /tmp/wheel-venv/bin/pip install --quiet "$(ls dist/*.whl)[sim]"
+          # MuJoCo, which installs as a wheel: compiling PyBullet here took over two minutes, and
+          # the jobs above already run with it.
+          uv venv --quiet --python 3.11 /tmp/wheel-venv
+          uv pip install --quiet --python /tmp/wheel-venv "$(ls dist/*.whl)[mujoco]"
           mkdir -p /tmp/wheel-smoke
           cd /tmp/wheel-smoke
           /tmp/wheel-venv/bin/creature-lab doctor
           /tmp/wheel-venv/bin/creature-lab zoo run quadruped --runs-dir ./runs
       - name: The plain install (no extras) starts
         run: |
-          python3 -m venv /tmp/bare-venv
-          /tmp/bare-venv/bin/pip install --quiet "$(ls dist/*.whl)"
+          uv venv --quiet --python 3.11 /tmp/bare-venv
+          uv pip install --quiet --python /tmp/bare-venv "$(ls dist/*.whl)"
           /tmp/bare-venv/bin/creature-lab --help > /dev/null
           /tmp/bare-venv/bin/creature-lab robots --help > /dev/null
 
@@ -151,7 +153,7 @@ jobs:
       - name: Sync runtime and test dependencies
         run: uv sync --extra ${{ matrix.physics-extra }} --extra viz --extra export --extra evolve
       - name: Platform test suite
-        run: uv run pytest -m "not optional_backend"
+        run: uv run pytest -n auto --dist loadfile -m "not optional_backend"
       - name: Launcher and CLI smoke
         run: |
           uv run python scripts/start.py --dry-run

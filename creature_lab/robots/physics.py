@@ -99,10 +99,11 @@ def physics_check(
     *,
     variants: tuple[str, ...] = tuple(VARIANTS),
     progress: Callable[[str], None] | None = None,
+    workers: int | None = 1,
 ) -> PhysicsCheck:
     """Rerun every saved run in a check-up folder (one policy's: it holds ``checkup.json`` and
     ``runs/``) under each physics variant, and say which verdicts change."""
-    from creature_lab.robots.api import run_scenario
+    from creature_lab.robots.batch import Simulations
 
     say = progress or (lambda message: None)
     folder = Path(folder)
@@ -111,16 +112,26 @@ def physics_check(
         raise FileNotFoundError(f"no saved runs in {folder / 'runs'}: is it a check-up folder?")
     first = RobotRun.read(runs[0]).scenario
     result = PhysicsCheck(robot=first.robot, policy=first.policy)
-    for run_folder in runs:
-        saved = RobotRun.read(run_folder)
-        scenario = saved.scenario
-        title = scenario.title or run_folder.name
-        if scenario.push_n:
-            title += f" at {scenario.push_at_s:.2f} s"
-        say(title)
-        others = {}
-        for name in variants:
-            again = run_scenario(scenario.model_copy(update={"physics": name}))
-            others[name] = _ending(analyze(again))
-        result.cases.append(CaseCheck(run_folder.name, title, _ending(analyze(saved)), others))
+    with Simulations(workers) as sims:
+        reruns = [
+            {name: sims.submit(_rerun, run_folder, name) for name in variants}
+            for run_folder in runs
+        ]
+        for run_folder, tasks in zip(runs, reruns, strict=True):
+            saved = RobotRun.read(run_folder)
+            scenario = saved.scenario
+            title = scenario.title or run_folder.name
+            if scenario.push_n:
+                title += f" at {scenario.push_at_s:.2f} s"
+            say(title)
+            others = {name: task.result() for name, task in tasks.items()}
+            result.cases.append(CaseCheck(run_folder.name, title, _ending(analyze(saved)), others))
     return result
+
+
+def _rerun(run_folder: Path, physics: str):
+    """How a saved run ends when it is simulated another way."""
+    from creature_lab.robots.api import run_scenario
+
+    scenario = RobotRun.read(run_folder).scenario
+    return _ending(analyze(run_scenario(scenario.model_copy(update={"physics": physics}))))

@@ -1,5 +1,7 @@
 """The support area of a mesh foot is its sole, not the few points MuJoCo reports touching."""
 
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 
@@ -22,21 +24,21 @@ _XML = """
 """
 
 
-def test_a_flat_mesh_foot_outlines_its_whole_sole():
+def _footprint(up_m: float) -> np.ndarray:
     model = mujoco.MjModel.from_xml_string(_XML)
     data = mujoco.MjData(model)
+    data.qpos[2] += up_m
     mujoco.mj_forward(model, data)
-    geom = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "foot")
-    footprint = _sole_footprint(model, data, geom)
+    robot = SimpleNamespace(model=model, data=data, _vertices={})
+    return _sole_footprint(robot, mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "foot"))
+
+
+def test_a_flat_mesh_foot_outlines_its_whole_sole():
+    footprint = _footprint(up_m=0.0)
     extent_cm = np.ptp(footprint, axis=0) * 100
     assert len(footprint) >= 4
     assert extent_cm == pytest.approx([5.0, 4.0], abs=0.5)
 
 
 def test_a_lifted_foot_has_no_footprint():
-    model = mujoco.MjModel.from_xml_string(_XML)
-    data = mujoco.MjData(model)
-    data.qpos[2] = 0.05  # 5 cm up: nothing within the sole height of the floor
-    mujoco.mj_forward(model, data)
-    geom = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "foot")
-    assert len(_sole_footprint(model, data, geom)) == 0
+    assert len(_footprint(up_m=0.05)) == 0  # nothing within the sole height of the floor

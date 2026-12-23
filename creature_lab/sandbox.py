@@ -207,10 +207,14 @@ def run_checkup(
     techniques: Iterable[PluginSpec] = (),
     progress: Callable[[str], None] | None = None,
     weak_joint: str | None = None,
+    workers: int | None = 1,
 ) -> Checkup:
     """The full check-up (every shove, terrain and damage test) with the plug-ins on every test.
 
-    Give the same ``weak_joint`` to every check-up you mean to compare."""
+    Give the same ``weak_joint`` to every check-up you mean to compare. ``workers=8`` runs eight
+    tests at a time, in processes started fresh: a script that asks for it needs the usual
+    ``if __name__ == "__main__":`` guard, and plug-ins declared in the script itself run one test
+    at a time all the same."""
     from creature_lab.robots.catalog import robot_info
     from creature_lab.robots.checkup import run_checkup as full_checkup
 
@@ -229,6 +233,7 @@ def run_checkup(
         disturbances=uses("disturbance", disturbances),
         techniques=uses("technique", techniques),
         weak_joint_name=weak_joint,
+        workers=workers,
     )
 
 

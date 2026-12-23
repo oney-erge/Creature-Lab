@@ -13,6 +13,7 @@ import re
 import threading
 from collections.abc import Callable
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 
 from creature_lab.io_utils import atomic_write_text
@@ -91,7 +92,9 @@ class PushMaps:
         try:
             search = self._search
             if search is None:
-                from creature_lab.robots.weakest import push_map as search
+                from creature_lab.robots.weakest import push_map
+
+                search = partial(push_map, workers=None)
             found = search(robot, policy, progress=progress)
             stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
             safe = re.sub(r"[^a-z0-9_-]+", "-", f"{robot}-{policy}".lower())

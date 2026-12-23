@@ -54,7 +54,7 @@ Run relevant checks before finishing code changes:
 ```bash
 uv run ruff check .
 uv run ruff format --check .
-uv run pytest
+uv run pytest -n auto --dist loadfile
 ```
 
 For documentation or agent-guidance-only changes, verify referenced paths and run
@@ -92,6 +92,11 @@ uv run creature-lab validate examples/tripod.json --task examples/crawl_forward.
   three.js front end; `npm run build` writes the bundle to `creature_lab/web/static/`, which is
   committed, so rebuild and commit it with any front-end change. Keep `web-ui/src/types.ts`
   and `decode.ts` in step with `server.py` and `scene.py`.
+- `creature_lab/robots/batch.py` runs many simulations of one batch, here or in worker processes,
+  behind one interface (`Simulations`), and reads the robot's files once (`once`). Anything that
+  runs more than a few tests goes through it; results must not depend on the number of workers.
+  Work handed to it is a function at the top of a module. The parent saves files, the workers
+  never do: they end at once when the parent is gone.
 - `creature_lab/robots/plugins.py` is the sandbox: disturbance, technique and fall-rule plug-ins,
   their registry and loader (numpy-only; plug-ins reach MuJoCo through the run's `World`).
   Plug-ins are code: load them only from `plugin_examples.py`, folders a person added
