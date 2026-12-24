@@ -66,7 +66,7 @@ evolve = [
 robots = [
     # `creature-lab robots checkup`: published robot models and policies, rendered to video.
     # Capped at the newest MuJoCo the tests run on; raise it after the weekly newest-MuJoCo run passes.
-    "mujoco>=3.0,<4.2",
+    "mujoco>=3.0,<4.3",
     "onnxruntime>=1.18",  # runs the Microduck ONNX policies
     "numpy>=1.26",
     "imageio>=2.31",
@@ -91,7 +91,7 @@ app = [
     "creature-lab[viz,web,robots,import]",
 ]
 mujoco = [
-    "mujoco>=3.0,<4.2",  # MuJoCo backend + MJCF export round-trip (`run --backend mujoco`)
+    "mujoco>=3.0,<4.3",  # MuJoCo backend + MJCF export round-trip (`run --backend mujoco`)
 ]
 mcp = [
     # `creature-lab mcp`: Creature Lab as tools for AI assistants (docs/MCP.md). Version 2's
