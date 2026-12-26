@@ -60,6 +60,18 @@ def test_a_shove_that_moves_the_balance_point_outside_the_feet_is_blamed():
     assert any("outside" in item.value for item in result.evidence)
 
 
+@pytest.mark.parametrize("push_n", [0.0, 3.0])
+def test_a_fall_without_a_support_polygon_has_no_balance_measurement(push_n):
+    run = synthetic_run(fall_at=4.6, push_n=push_n)
+    run.support[:] = np.nan
+    result = analyze(run)
+    assert result.fell
+    assert result.min_balance_margin_cm is None and result.min_balance_margin_s is None
+    assert all(e.label != "Balance point vs feet" for e in result.evidence)
+    if push_n:
+        assert "without a measurable support area" in result.cause_text
+
+
 def test_feet_sliding_while_a_shove_knocks_it_over_on_a_normal_floor_blame_the_shove():
     result = analyze(synthetic_run(fall_at=4.6, push_n=3.0, pushed_outside=True, slide=0.1))
     assert result.cause == "pushed"
