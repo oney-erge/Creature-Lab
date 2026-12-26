@@ -1530,7 +1530,10 @@ def try_command(
     grip: Annotated[float, typer.Option("--grip", help="Floor grip; 1 is normal.")] = 1.0,
     payload: Annotated[float, typer.Option("--payload", help="Kilograms on the trunk.")] = 0.0,
     delay: Annotated[
-        float, typer.Option("--delay", help="Milliseconds every command is late.")
+        float,
+        typer.Option(
+            "--delay", help="Command delay in ms, rounded to the nearest 20 ms control step."
+        ),
     ] = 0.0,
     terrain: Annotated[
         str | None,
@@ -1707,6 +1710,12 @@ def run_test_command(
             "where --policy does not.",
         ),
     ] = None,
+    check_physics: Annotated[
+        bool,
+        typer.Option(
+            "--check-physics", help="Also test the candidate under other physics settings."
+        ),
+    ] = False,
     rerun_reference: Annotated[
         bool,
         typer.Option(
@@ -1740,7 +1749,12 @@ def run_test_command(
         chosen = policy or (test.reference.policy if test.reference else None)
         chosen = chosen or robot_info(test.robot).default_policy
         result = run_test(
-            test, chosen, against=against, rerun_reference=rerun_reference, out_dir=out
+            test,
+            chosen,
+            against=against,
+            rerun_reference=rerun_reference,
+            check_physics=check_physics,
+            out_dir=out,
         )
     except (RecipeError, KeyError, FileNotFoundError, PluginError) as error:
         console.print(f"[red]error:[/red] {error}")

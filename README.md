@@ -115,7 +115,8 @@ ONNX export whose memory was lost.
   inconclusive with the reason. Additionally, each change carries its p-value and
   `compare --alpha 0.05` counts only the changes that are beyond chance.
 - Simulator sensitivity: `robots physics-check` repeats the cases with different physics settings
-  and marks the results that change as fragile.
+  and marks the results that change as fragile. For one saved test, use `robots test` with
+  `--check-physics`.
 - Training advice: each kind of failure points to the training setting to change in mjlab, Isaac Lab
   or legged_gym (`robots train-next`).
 - Training runs: `robots watch` tests every checkpoint of a run and says which one to keep, which is

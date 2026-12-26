@@ -126,6 +126,28 @@ class RegressionTest(StrictModel):
         """The case under ``policy``; its random disturbances are seeded from the case alone."""
         return Scenario(robot=self.robot, policy=policy, **self.case).with_case_seed()
 
+    def conditions(self) -> str:
+        """Describe inputs separately from observed outcomes, even for a custom test name."""
+        case = self.scenario("candidate")
+        parts = []
+        if case.push_n:
+            direction = (
+                case.push_side
+                if case.push_angle_deg is None
+                else f"{case.push_angle_deg:g} degrees"
+            )
+            parts.append(
+                f"{case.push_n:g} N {direction} at {case.push_at_s:g} s for {case.push_for_s:g} s"
+            )
+        if case.terrain and case.terrain.kind == "ramp":
+            parts.append(f"{case.terrain.level:g} degree ramp")
+        if case.delay_ms:
+            delay = f"{case.applied_delay_ms:g} ms command delay"
+            if case.delay_ms != case.applied_delay_ms:
+                delay += f" ({case.delay_ms:g} ms requested)"
+            parts.append(delay)
+        return ", ".join(parts)
+
     def to_json(self) -> str:
         return self.model_dump_json(indent=2) + "\n"
 
@@ -343,6 +365,24 @@ class CaseResult:
     reference_rerun: bool
     status: Status
     reasons: list[str]
+    physics_results: dict[str, bool] = field(default_factory=dict)
+
+    def details(self) -> list[str]:
+        lines = []
+        if conditions := self.test.conditions():
+            lines.append(f"Conditions: {conditions}.")
+        if self.physics_results and self.candidate:
+            from creature_lab.robots.physics import VARIANTS
+
+            changed = [
+                VARIANTS[k] for k, ok in self.physics_results.items() if ok != self.candidate.passed
+            ]
+            lines.append(
+                "Candidate verdict changed with " + ", ".join(changed) + "."
+                if changed
+                else "Candidate verdict held under all tested physics settings."
+            )
+        return lines
 
     @property
     def exit_code(self) -> int:
@@ -361,7 +401,7 @@ class CaseResult:
             "still_failing": "Still failing",
             "inconclusive": "Inconclusive",
         }[self.status]
-        lines = [f"{head}: {t.name}"]
+        lines = [f"{head}: {t.name}", *self.details()]
         if self.candidate is not None:
             lines.append(f"  {self.candidate.policy}: {self.candidate.why}")
         if self.reference is not None:
@@ -390,6 +430,9 @@ class CaseResult:
             "status": self.status,
             "exit_code": self.exit_code,
             "test": self.test.name,
+            "case": self.test.case,
+            "applied_delay_ms": self.test.scenario("candidate").applied_delay_ms,
+            "physics_results": self.physics_results,
             "robot": self.test.robot,
             "rule": self.test.rule.text(),
             "candidate": attempt(self.candidate),
@@ -413,6 +456,7 @@ class CaseResult:
             f"### {icon} {self.status.replace('_', ' ').capitalize()}: {self.test.name}",
             "",
             f"Rule: the robot {self.test.rule.text()}.",
+            *self.details(),
             "",
             "| Policy | Result | What happened |",
             "| --- | --- | --- |",
@@ -495,6 +539,7 @@ def run_test(
     *,
     against: str | None = None,
     rerun_reference: bool = False,
+    check_physics: bool = False,
     out_dir: Path | None = None,
 ) -> CaseResult:
     """Run ``test`` on ``policy``.
@@ -556,7 +601,18 @@ def run_test(
         status = "regression"
     else:
         status = "still_failing"
-    return CaseResult(test, candidate, reference, rerun, status, reasons)
+    result = CaseResult(test, candidate, reference, rerun, status, reasons)
+    if check_physics and not unsure:
+        from creature_lab.robots.api import run_scenario
+        from creature_lab.robots.physics import VARIANTS
+
+        # Keep the original seed and rule. These extra runs never replace the CI verdict.
+        scenario = test.scenario(policy)
+        for name in VARIANTS:
+            if name != scenario.physics:
+                run = run_scenario(scenario.model_copy(update={"physics": name}))
+                result.physics_results[name] = judge(test.rule, run, analyze(run))[0]
+    return result
 
 
 def _setup_differences(test: RegressionTest, setup: dict) -> list[str]:

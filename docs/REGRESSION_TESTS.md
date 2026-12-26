@@ -60,6 +60,20 @@ recorded in the test; `--rerun-reference` runs it again to check the setup still
 `--out DIR` keeps `result.json`, `summary.md` and each policy's run (replay it in the app);
 `--markdown`, `--json` and `--badge` write a pull-request block, the result and a README badge.
 
+### Repeating a pass under other physics settings
+
+Run `creature-lab robots test tests/robot/shove_400N.test.json --policy candidate --check-physics`.
+The candidate runs again with a smaller time step, softer contacts, stiffer contacts and
+elliptic friction cones. The starting conditions, random seed and pass rule stay the same.
+A change in the verdict indicates sensitivity to that setting. The original result still
+determines the exit code. An inconclusive comparison skips this check.
+
+The terminal and Markdown summaries include the specified shove, ramp and command delay.
+The command queue advances in 20 ms steps. For example, a 35 ms request gives a 40 ms delay.
+In `result.json`, `case` holds the saved inputs, `applied_delay_ms` gives the simulated delay
+and `physics_results` maps each additional setting tested to the candidate's pass or fail result.
+The last field is empty when no additional settings ran.
+
 ## Everything the test contains
 
 ```json

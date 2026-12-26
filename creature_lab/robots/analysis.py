@@ -316,8 +316,8 @@ def _analyze_builtin(run: RobotRun) -> RunAnalysis:
                 f", with the {joint_text(scenario.weak_joint)} motor at "
                 f"{100 * scenario.weak_strength:.0f}% strength."
             )
-        if scenario.delay_ms > 0:
-            verdict = verdict.rstrip(".") + f", with every command {scenario.delay_ms:g} ms late."
+        if scenario.applied_delay_ms > 0:
+            verdict = verdict.rstrip(".") + f", with a {scenario.applied_delay_ms:g} ms delay."
         if pushed:
             peak = float(tilt_deg[time >= push_window[0]].max())
             went_on = f"kept walking ({distance:.1f} m)" if policy.walks else "stayed on its feet"
@@ -444,7 +444,7 @@ def _analyze_builtin(run: RobotRun) -> RunAnalysis:
             f"{100 * weak_saturated:.0f}% of the last 0.8 s, so the leg could not hold the body "
             "where the policy wanted it."
         )
-    elif scenario.delay_ms > 0 and scenario.grip >= 1.0 and not push_near:
+    elif scenario.applied_delay_ms > 0 and scenario.grip >= 1.0 and not push_near:
         cause = "delay"
         slid = (
             f" Its feet slid (median {slide_median:.2f} m/s) as its balance went."
@@ -452,7 +452,7 @@ def _analyze_builtin(run: RobotRun) -> RunAnalysis:
             else ""
         )
         cause_text = (
-            f"Every command reached the motors {scenario.delay_ms:g} ms late, so each correction "
+            f"Commands arrived {scenario.applied_delay_ms:g} ms late, so each correction "
             "landed after the moment it was meant for. Nothing pushed it and the floor had its "
             f"normal grip.{slid}"
         )

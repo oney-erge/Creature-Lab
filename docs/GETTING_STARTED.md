@@ -82,6 +82,9 @@ creature-lab robots checkpoint add my-robot logs/model_2000.pt --key candidate
 creature-lab robots test tests/robot/shove_400N.test.json --policy candidate
 ```
 
+Add `--check-physics` to test the candidate under four other simulation settings.
+The original result still determines the exit code.
+
 `robots test` exits 0 when it passes, 1 for a regression, 3 when the comparison would not be fair
 (another model, timing or start pose), 2 when it could not run. In the app, **Save as regression
 test** under any replay does the same. [The pull-request workflow](../examples/ci/robot-regression.yml)
