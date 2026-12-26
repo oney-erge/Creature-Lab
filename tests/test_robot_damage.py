@@ -109,14 +109,30 @@ def test_a_weak_motor_never_pushes_past_its_reduced_limit(stick_biped):
     assert np.abs(run.load[:, index]).max() >= 0.95  # shown at its own, lower limit
 
 
-def test_late_commands_reach_the_motors_whole_control_steps_later(stick_biped):
-    scenario = Scenario(robot="stick_biped", policy="stand", seconds=0.2, delay_ms=40.0)
+@pytest.mark.parametrize("physics", [None, "half_step"])
+def test_recorded_body_pose_matches_the_integrated_state(stick_biped, physics):
+    scenario = Scenario(robot="stick_biped", policy="stand", seconds=0.2, physics=physics)
+    robot = PackRobot(scenario, load_pack(stick_biped))
+    robot.data.qvel[0] = 0.5
+    robot.data.qvel[4] = 1.5
+    mujoco.mj_forward(robot.model, robot.data)
+    run = run_robot(robot)
+    assert robot.data.time == pytest.approx(scenario.seconds)
+    np.testing.assert_allclose(run.trunk_pos, run.qpos[:, :3], atol=1e-12)
+    np.testing.assert_allclose(run.upright, 1 - 2 * np.sum(run.qpos[:, 4:6] ** 2, axis=1))
+
+
+@pytest.mark.parametrize("delay", [0, 20, 40])
+def test_late_commands_reach_the_motors_whole_control_steps_later(stick_biped, delay):
+    scenario = Scenario(robot="stick_biped", policy="stand", seconds=0.2, delay_ms=delay)
     robot = PackRobot(scenario, load_pack(stick_biped))
     decided, applied = [], []
     control, step = robot.control, robot.physics_step
 
     def deciding(time_s: float) -> None:
         control(time_s)
+        # The example policy otherwise always returns the same target.
+        robot._target = robot._target + 0.01 * (len(decided) + 1)
         decided.append(robot._target.copy())
 
     def applying() -> None:
@@ -126,8 +142,7 @@ def test_late_commands_reach_the_motors_whole_control_steps_later(stick_biped):
     robot.control, robot.physics_step = deciding, applying
     start = robot._target.copy()
     run_robot(robot)
-    held = applied[:: robot.substeps]  # the target in force during each control step
-    np.testing.assert_array_equal(held[0], start)
-    np.testing.assert_array_equal(held[1], start)
-    for k in range(2, len(held)):
-        np.testing.assert_array_equal(held[k], decided[k - 2])
+    assert len(applied) == len(decided) * robot.substeps
+    for index, target in enumerate(applied):
+        k = index // robot.substeps - delay // 20
+        np.testing.assert_array_equal(target, start if k < 0 else decided[k])

@@ -217,10 +217,10 @@ class PackRobot(MujocoRobot):
 
     # ---- control --------------------------------------------------------------------------
     def control(self, time_s: float) -> None:
-        observation = (
+        self.last_observation = (
             np.concatenate([term(time_s) for term in self._terms]) if self._terms else np.zeros(0)
         )
-        action = self.policy.act(observation)
+        action = self.policy.act(self.last_observation)
         if not np.all(np.isfinite(action)):
             raise PackError(["the policy returned a NaN or infinite action"])
         self._action = action

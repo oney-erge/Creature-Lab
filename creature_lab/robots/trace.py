@@ -27,8 +27,8 @@ from creature_lab.robots.pack import Pack
 #: Observation numbers may differ by this much (training exports round to three decimals).
 OBS_ATOL = 5e-3
 OBS_RTOL = 1e-2
-#: A sensor is read after the physics step, so its value lags the recorded state by one step: a
-#: sign or a scale that is wrong shows, a step's worth of motion does not.
+#: Older traces may contain readings from before the last physics substep.
+#: Keep the wider tolerance for comparisons against those recordings.
 SENSOR_ATOL = 0.3
 SENSOR_RTOL = 0.3
 ACTION_ATOL = 2e-3
@@ -126,7 +126,8 @@ def _term_sizes(robot) -> list[tuple[str, int]]:
     """Each observation term's name and how many numbers it gives, from the live robot."""
     sizes = []
     terms = robot.pack.spec.observation_for(robot.scenario.policy)
-    for term, build in zip(terms, robot._terms, strict=True):
+    # Use separate buffers so measuring widths cannot seed the recorded history.
+    for term, build in zip(terms, robot._build_terms(), strict=True):
         sizes.append((term.term, int(np.size(build(0.0)))))
     return sizes
 
@@ -194,7 +195,13 @@ def check_trace(pack: Pack, policy: str, trace: Path) -> TraceReport:
             )
         )
     else:
-        wanted = sorted(set(range(min(_FIRST, steps))) | set(range(0, steps, 10)))
+        terms = pack.spec.observation_for(policy)
+        # History must see consecutive states, even beyond the initial dense samples.
+        wanted = (
+            range(steps)
+            if any(term.history > 1 for term in terms)
+            else sorted(set(range(min(_FIRST, steps))) | set(range(0, steps, 10)))
+        )
         worst: dict[int, tuple[float, int, float, float]] = {}
         for step in wanted:
             data = robot.data
@@ -242,7 +249,7 @@ def check_trace(pack: Pack, policy: str, trace: Path) -> TraceReport:
                     )
                 )
             else:
-                note = " (loosely: sensors lag a step)" if kind == "sensor" else ""
+                note = " (sensor tolerance)" if kind == "sensor" else ""
                 report.checked.append(f"{kind} matches{note}")
 
     # 3. The policy file answers what the training network answered.
@@ -340,14 +347,14 @@ def record_trace(pack: Pack, policy: str, out: Path, seconds: float = 4.0) -> Pa
         time_s = step / CONTROL_HZ
         rows["qpos"].append(robot.data.qpos.copy())
         rows["qvel"].append(robot.data.qvel.copy())
-        rows["obs"].append(np.concatenate([term(time_s) for term in robot._terms]))
         robot.control(time_s)
+        # Sampling a history term twice would advance it twice in one tick.
+        rows["obs"].append(robot.last_observation.copy())
         rows["action"].append(np.asarray(robot._action, dtype=np.float64))
         rows["target"].append(robot._target.copy())
         rows["command"].append(np.array([robot.scenario.command]))
         rows["time"].append(np.array(time_s))
-        for _ in range(robot.substeps):
-            robot.physics_step()
+        robot.advance_control_interval()
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(
