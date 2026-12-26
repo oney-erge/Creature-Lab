@@ -63,6 +63,17 @@ class MujocoRobot(ABC):
     def physics_step(self) -> None:
         """Apply actuator forces and advance physics by one step."""
 
+    def advance_control_interval(self) -> None:
+        """Advance one command period and sample the state at its end."""
+        for _ in range(self.substeps):
+            if self.scenario.motor_curve:
+                self.limit_motors()
+            self.physics_step()
+        # mj_step integrates qpos and qvel last. Body frames, contacts and sensors
+        # still refer to the previous substep. Refresh them without advancing time
+        # while the forces for this interval are still applied.
+        mujoco.mj_forward(self.model, self.data)
+
     @abstractmethod
     def servo_load(self) -> np.ndarray:
         """Signed actuator torque as a fraction of its limit, one value per joint."""
@@ -444,10 +455,7 @@ def run_robot(robot: MujocoRobot) -> RobotRun:
         data.xfrc_applied[robot.loaded, 0] = force_x
         data.xfrc_applied[robot.loaded, 1] = force
         sandbox.before_physics(time_s)
-        for _ in range(robot.substeps):
-            if scenario.motor_curve:
-                robot.limit_motors()
-            robot.physics_step()
+        robot.advance_control_interval()
         data.xfrc_applied[robot.loaded, :2] = 0.0
         sandbox.after_physics()
         mujoco.mj_subtreeVel(model, data)

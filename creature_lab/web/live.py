@@ -167,8 +167,7 @@ class LiveSession:
             push = self._push = None
         if push is not None:
             data.xfrc_applied[push.body, :3] = push.force
-        for _ in range(body.substeps):
-            body.physics_step()
+        body.advance_control_interval()
         if push is not None:
             data.xfrc_applied[push.body, :3] = 0.0
         if not np.all(np.isfinite(data.qpos)):

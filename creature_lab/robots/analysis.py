@@ -368,9 +368,7 @@ def _analyze_builtin(run: RobotRun) -> RunAnalysis:
     # On a floor with its normal grip, feet sliding while a shove carries the balance point outside
     # them are part of being shoved over, not the cause: the shove is blamed. On a slippery floor,
     # or with the balance point still over the feet, sliding stays the cause.
-    shoved_over = (
-        push_near and scenario.grip >= 1.0 and not math.isnan(min_margin) and min_margin < 0
-    )
+    shoved_over = push_near and scenario.grip >= 1.0 and min_margin is not None and min_margin < 0
 
     evidence = [
         Evidence(
@@ -390,7 +388,7 @@ def _analyze_builtin(run: RobotRun) -> RunAnalysis:
             detail="Share of the same 0.8 s with any motor at 95% or more of its limit.",
         ),
     ]
-    if not math.isnan(min_margin):
+    if min_margin is not None:
         where = "outside" if min_margin < 0 else "inside"
         evidence.insert(
             1,
@@ -464,14 +462,19 @@ def _analyze_builtin(run: RobotRun) -> RunAnalysis:
         )
     elif push_near:
         cause = "pushed"
-        where = f"{abs(min_margin):.1f} cm outside" if min_margin < 0 else "to the edge of"
+        if min_margin is None:
+            effect = "was followed by a fall without a measurable support area"
+        elif min_margin < 0:
+            effect = f"moved the balance point {abs(min_margin):.1f} cm outside the feet"
+        else:
+            effect = "was followed by a fall despite the balance point staying over the feet"
         slid = (
             f" Its feet slid (median {slide_median:.2f} m/s) as it went."
             if slide_median > SLIP_MEDIAN_MPS
             else ""
         )
         cause_text = (
-            f"A {shove} at {scenario.push_at_s:.1f} s moved the balance point {where} the feet, "
+            f"A {shove} at {scenario.push_at_s:.1f} s {effect}, "
             f"and no step caught it in time.{slid}"
         )
     elif saturated >= 0.3:
@@ -527,7 +530,7 @@ def _analyze_builtin(run: RobotRun) -> RunAnalysis:
         peak_tilt_deg=float(tilt_deg.max()),
         cause=cause,
         cause_text=cause_text,
-        min_balance_margin_cm=None if math.isnan(min_margin) else min_margin,
+        min_balance_margin_cm=min_margin,
         min_balance_margin_s=min_margin_time,
         slide_median_mps=slide_median,
         saturated_fraction=saturated,

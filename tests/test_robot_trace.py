@@ -52,6 +52,20 @@ def test_a_trace_from_the_pack_itself_matches_in_every_part(pack, trace):
     assert "the joint targets" in text and "projected_gravity matches" in text
 
 
+def test_trace_records_the_velocity_history_the_policy_received(pack, tmp_path):
+    terms = pack.spec.observation
+    velocity = terms[0].model_copy(update={"term": "base_lin_vel", "scale": 1.0, "history": 2})
+    # Replace two three-value terms with two consecutive velocity samples.
+    moving = _with(pack, observation=[velocity, terms[1], *terms[3:]])
+    path = record_trace(moving, "stand", tmp_path / "velocity.npz", seconds=1.0)
+    with np.load(path) as data:
+        obs = data["obs"]
+        assert np.max(np.abs(np.diff(obs[:, 3:6], axis=0))) > 0.01
+        np.testing.assert_array_equal(obs[1:, :3], obs[:-1, 3:6])
+    report = check_trace(moving, "stand", path)
+    assert report.ok, report.summary()
+
+
 def test_flipped_gravity_is_named_with_the_axis_and_the_numbers(pack, trace):
     flipped = [
         t.model_copy(update={"scale": _scaled(t.scale, -1.0)})

@@ -72,14 +72,16 @@ always stood (16/16 to 11/16) and fail with commands 40 ms late (5/5 to 0/5, p =
 
 ### Ramp slope and command delay
 
-![Go2 crossings out of 20 starts for each slope and command delay](assets/go2-slope-delay.png)
+![Go2 passes out of 20 starts for each slope and command delay](assets/go2-slope-delay.png)
 
-On the 16° ramp, the rough-ground policy crossed in all 20 trials and the flat-ground policy
-in 6. With a 40 ms command delay, the flat-ground policy crossed in 7 trials and the
-rough-ground policy in none.
+The two Go2 policies changed places on the 16° ramp.
 
-Both failed all 20 trials at 20 ms on this ramp. A single
-delay threshold would miss this change.
+With no delay in the commands, the Go2 passed all 20 trials with the rough-ground policy and
+4 with the flat-ground policy. At 40 ms the flat-ground policy passed 9 trials and the
+rough-ground policy failed all 20.
+
+Counting falls alone can be misleading. At 20 ms the Go2 fell only once with the flat-ground
+policy, but it also passed only once. At 40 ms it passed more often but fell 10 times.
 
 The [example](../examples/ramp_delay.py) uses the same 20 starting poses throughout.
 One walk starts from the nominal pose and 19 start with each joint up to 0.05 radians from
@@ -337,11 +339,11 @@ The trace is a NumPy `.npz` with one row per control step:
 | `action` | the raw action the policy returned |
 | `command`, `target`, `joint_names`, `time` | optional: the command each step, the joint targets the actions became, the policy's joint order, the time |
 
-For each step it rebuilds the observation from the recorded state under the pack's wiring and
-compares it with `obs`, term by term (sensor terms loosely: a sensor is read after the physics
-step, so it lags the state by one step); feeds `obs` to the policy file and compares the answers
-with `action`; and compares `target` with `default + action x scale`. It names the first term,
-joint or number that differs, with the expected and measured values:
+The check rebuilds the observation from the recorded state and compares it with `obs`
+term by term. It allows for older recordings where a sensor reading could be one physics
+step behind. It also compares the policy's answer with `action` and the joint targets with
+`default + action x scale`. It names the first term, joint or number that differs, with the
+expected and measured values:
 `observation term 5 (joint_vel), left_hip_pitch_joint: expected -1.478, got -29.56`.
 `robots record-trace my-robot --out t.npz` writes a trace of a pack that already works, in this
 format, to see one and to check the check. To record one in your training environment, dump those
