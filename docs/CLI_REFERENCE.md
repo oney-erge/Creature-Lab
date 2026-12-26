@@ -65,7 +65,8 @@ uv run creature-lab mcp
   save the run as a test, rerun the test on a second checkpoint): no download, about a second.
 - `robots save-test <run>` saves a run as a regression test (`--rule stays_up|walks|recovers_speed`,
   `--within`, `--name`, `--view URL` where anyone can watch the case, `--out`); `robots test <file> --policy X [--against Y]` reruns it on a
-  policy or checkpoint (`--out`, `--json`, `--markdown`, `--badge`, `--rerun-reference`; exit 0
+  policy or checkpoint (`--out`, `--json`, `--markdown`, `--badge`, `--rerun-reference`,
+  `--check-physics` for a separate sensitivity check of the candidate; exit 0
   pass, 1 fail or regression, 3 inconclusive, 2 could not run); `robots checkpoint add|list|remove`
   brings a policy file of your own (`.onnx`, `.npz`, or a PyTorch `.pt`: a TorchScript export or
   an rsl_rl checkpoint, read without PyTorch), including to the built-in Unitree G1.

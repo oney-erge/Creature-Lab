@@ -99,6 +99,36 @@ def test_a_test_records_its_timing_start_and_rules_and_a_rerun_from_another_pose
     assert any("version" in r for r in run_test(later, "stand").reasons)
 
 
+@pytest.mark.parametrize(("requested", "applied"), [(0, 0), (5, 0), (20, 20), (35, 40), (40, 40)])
+def test_case_conditions_and_actual_delay(lab, requested, applied):
+    test, _ = save_test(_run(lab, push_n=5, delay_ms=requested), name="balance")
+    result = run_test(test, "stand")
+    data = result.to_dict()
+    assert data["case"].get("delay_ms", 0) == requested
+    assert data["applied_delay_ms"] == applied
+    assert data["physics_results"] == {}
+    for text in (result.summary(), result.to_markdown()):
+        assert "5 N left at 2 s for 0.2 s" in text
+        assert ("ms requested" in text) == (requested != applied)
+        if requested:
+            assert f"{applied} ms command delay" in text
+
+
+def test_physics_check_retains_original_rule_and_verdict(lab):
+    from creature_lab.robots.physics import VARIANTS
+
+    test, _ = save_test(_run(lab, push_n=5), rule="walks")
+    usual = run_test(test, "stand")
+    checked = run_test(test, "stand", check_physics=True)
+    assert checked.status == usual.status
+    assert set(checked.to_dict()["physics_results"]) == set(VARIANTS)
+    assert "Candidate verdict" in checked.to_markdown()
+    checked.physics_results["half_step"] = not checked.candidate.passed
+    assert "physics step halved" in checked.summary()
+    changed = test.model_copy(update={"rule_version": 999})
+    assert not run_test(changed, "stand", check_physics=True).physics_results
+
+
 def test_a_view_link_travels_with_the_test_into_every_result(lab):
     test, _ = save_test(
         _run(lab, push_n=5.0), view="https://example.org/demo/#/robots/stick_biped/case/stand/5"

@@ -70,6 +70,40 @@ actions to within 3e-6. The rough-ground policy added as a checkpoint, both chec
 (0/5 to 5/5, p = 0.01 each), and also made it fall to side shoves from 67 N that the flat policy
 always stood (16/16 to 11/16) and fail with commands 40 ms late (5/5 to 0/5, p = 0.01).
 
+### Ramp slope and command delay
+
+![Go2 crossings out of 20 starts for each slope and command delay](assets/go2-slope-delay.png)
+
+On the 16° ramp, the rough-ground policy crossed in all 20 trials and the flat-ground policy
+in 6. With a 40 ms command delay, the flat-ground policy crossed in 7 trials and the
+rough-ground policy in none.
+
+Both failed all 20 trials at 20 ms on this ramp. A single
+delay threshold would miss this change.
+
+The [example](../examples/ramp_delay.py) uses the same 20 starting poses throughout.
+One walk starts from the nominal pose and 19 start with each joint up to 0.05 radians from
+its nominal angle. The script checks the initial state of each pair.
+
+Each walk lasts 10 s at a commanded speed of 0.5 m/s. To pass, the robot has to
+finish beyond the end of the ramp without falling, stalling or leaving the lane over the ramp.
+Level ground uses the same lane and finish line.
+
+To reproduce the 1,600 simulated walks, use the [Go2 URDF](https://github.com/unitreerobotics/unitree_rl_gym/tree/276801e46c5d433564f24658bac64f254b7d2d4b/resources/robots/go2)
+with its meshes and the [two Isaac Lab exports](https://github.com/felipemohr/IsaacLab-Quadruped-Tasks/tree/6d2f0b39c162330f9697db132238b64855cb6ae3/models).
+From a checkout with the robots and import extras, set UNITREE and TASKS to the respective
+repository folders. Use a new pack folder and an unused robot key. This run used MuJoCo 4.1.0
+and ONNX Runtime 1.32.0 on the CPU.
+
+```bash
+creature-lab robots import "$UNITREE/resources/robots/go2/urdf/go2.urdf" --out pack --key go2 --no-check
+cp "$TASKS/models/go2_blind_flat/exported/policy.onnx" pack/flat.onnx
+cp "$TASKS/models/go2_blind_rough/exported/policy.onnx" pack/rough.onnx
+creature-lab robots init pack --isaaclab "$TASKS/models/go2_blind_flat" --key go2 --policy flat.onnx --policy rough.onnx --force
+creature-lab robots validate pack --trial
+python examples/ramp_delay.py go2 flat rough --slopes 0 8 10 12 14 16 18 20 22 24 --delays 0 20 40 60 --repeats 20 --out paired.csv
+```
+
 ### Trained with unitree_rl_gym (or legged_gym's deploy step)
 
 unitree_rl_gym keeps everything a pack needs in its deploy config. One command drafts the pack

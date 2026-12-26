@@ -125,6 +125,11 @@ class Scenario(StrictModel):
         return round(self.delay_ms * CONTROL_HZ / 1000.0)
 
     @property
+    def applied_delay_ms(self) -> float:
+        """Latency of the command queue, after rounding to whole control steps."""
+        return self.delay_steps * 1000.0 / CONTROL_HZ
+
+    @property
     def push_sign(self) -> float:
         return 1.0 if self.push_side == "left" else -1.0
 
